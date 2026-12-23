@@ -27,6 +27,7 @@ description: Global workspace rules for Nuka (v5.4.0) - architecture invariants,
    - All cryptographic tags/AAD/signatures follow `nuka-<domain>-v1\0`. `app_aead_kek` is strictly decoupled from `sqlcipher_key_epoch`. JCS (RFC 8785) forbids `float`.
    - `nuka-server` keeps `<= 192 MiB RSS` idle, `0 bytes ort`, `0 aws-lc-*`, `RedactingJsonLayer` + `Redacted<T>`, and strips 100% of `<think>...</think>` before persistence or UI.
    - All external/MCP/third-party content sets `is_tainted = 1` monotonically and traverses Barrier 1. Never auto-retry L3 actions (`UNKNOWN_EXTERNAL_OUTCOME` requires hardware `ES256` reconciliation).
+6. **Git Branching & Release Hygiene:** Perform daily development on `develop` (or short-lived `feat/*` branches into `develop`). Never commit or push directly to `main` (promote from `develop` via Pull Request using a merge commit only). Author commits with the GitHub `noreply` email, keep generated `.docx` deliverables in `docs_oficiales/` out of Git (publish as GitHub Release assets only), and never force-push or delete protected refs (`main`, `develop`, `v*`).
 
 ---
 
