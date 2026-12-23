@@ -23,7 +23,12 @@ Required Notice: Copyright 2026 Carles Peiró (@CarlesPV)
 - [design/](design/) y [assets/branding_v3/](assets/branding_v3/) - Sistema de diseno v3.0, maquetas interactivas, tokens y activos visuales de marca y mascota.
 - [AGENTS.md](AGENTS.md) y `.agents/` - Reglas globales del workspace, hooks y skills especializadas para el flujo hibrido de 6 puertas.
 
-> Los entregables formales en formato Microsoft Word (`.docx`) no se versionan en Git; se distribuyen como adjuntos en *GitHub Releases*.
+> Los entregables formales en formato Microsoft Word (`.docx`) no se versionan en Git; se distribuyen como adjuntos en *GitHub Releases* (ver pre-release [v5.4.0-spec](https://github.com/CarlesPV/Nuka/releases/tag/v5.4.0-spec)).
+
+## Flujo de Ramas
+
+- **`main`:** rama estable por defecto (protegida; solo se actualiza desde `develop` mediante Pull Request con *merge commit*).
+- **`develop`:** rama principal de integracion y desarrollo activo.
 
 ## Licencia y Propiedad Intelectual
 
