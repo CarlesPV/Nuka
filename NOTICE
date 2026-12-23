@@ -1,0 +1,78 @@
+Nuka - Plataforma de IA Modular (v5.4.0)
+Required Notice: Copyright 2026 Carles Peiró (@CarlesPV)
+
+Este producto esta licenciado bajo PolyForm Noncommercial License 1.0.0 (ver LICENSE)
+para uso no comercial de codigo fuente y documentacion tecnica, y bajo Licencia
+Comercial separada para uso empresarial (ver COMMERCIAL_LICENSE.md).
+
+===============================================================================
+EXCLUSION DE MARCA, MASCOTA Y ACTIVOS VISUALES (TODOS LOS DERECHOS RESERVADOS)
+===============================================================================
+
+El nombre "Nuka", logotipos, iconos, wordmarks, sistema visual, maquetas y el
+personaje/mascota (`assets/branding_v3/`, `design/` y `nuka_mascot_*`) estan
+protegidos bajo Todos los Derechos Reservados (`Copyright 2026 Carles Peiró (@CarlesPV)`)
+y quedan expresamente excluidos de redistribucion o uso derivado bajo
+PolyForm Noncommercial License 1.0.0. Las tipografias `Plus Jakarta Sans` y
+`JetBrains Mono` mantienen sus licencias propias OFL-1.1.
+
+===============================================================================
+AVISOS DE TERCEROS Y OFERTA DE CODIGO FUENTE (MPL-2.0 §3.2)
+===============================================================================
+
+Nuka incorpora y/o interactua en tiempo de ejecucion con componentes de terceros
+bajo licencias permisivas comerciales (MIT, Apache-2.0, BSD-2/3, ISC, Zlib, OFL-1.1)
+y un conjunto nominal acotado bajo MPL-2.0 (copyleft debil a nivel de archivo).
+Ningun componente AGPL, GPL, LGPL estatico, CC BY-SA, CC-BY-NC ni CC-BY forma
+parte del producto distribuible comercial.
+
+1. Componentes MPL-2.0 (Oferta de Codigo Fuente conforme a MPL-2.0 seccion 3.2)
+-------------------------------------------------------------------------------
+El codigo fuente correspondiente de los archivos cubiertos por MPL-2.0 se ofrece
+de forma integra en sus repositorios upstream y en el paquete de codigo fuente de
+cada lanzamiento comercial F4.0+:
+
+- Rust (13 crates fijados a version =0.6.1, default-features = false):
+  * symphonia, symphonia-core, symphonia-bundle-mp3, symphonia-bundle-flac,
+    symphonia-codec-aac, symphonia-codec-pcm, symphonia-codec-vorbis,
+    symphonia-format-isomp4, symphonia-format-mkv, symphonia-format-ogg,
+    symphonia-format-riff, symphonia-metadata, symphonia-utils-xiph
+    (https://github.com/pdeljanov/Symphonia)
+- Python (lista blanca nominal en entornos runtime limpios):
+  * certifi (MPL-2.0) - https://github.com/certifi/python-certifi
+  * tqdm (MPL-2.0 AND MIT) - https://github.com/tqdm/tqdm
+  * pathspec (MPL-2.0) - https://github.com/cpburnz/python-pathspec
+
+2. Componentes Principales Bajo Licencias Permisivas (Referencia SBOM)
+-------------------------------------------------------------------------------
+- RustCore / Crypto / Persistencia:
+  * rusqlite >= 0.44.0 (MIT), SQLite >= 3.55.0 (Public Domain), SQLCipher >= 4.21.0 (BSD-3-Clause), OpenSSL 3.x (Apache-2.0)
+  * sqlite-vec 0.1.9 estable (MIT OR Apache-2.0), rmcp >= 3.15.0 (MIT), pasetors 0.8.1 (MIT), rubato 0.16 (MIT OR Apache-2.0)
+  * tokio 1.55 / axum 0.8.9 / reqwest 0.13.5 / tracing / pulldown-cmark 0.13.6 / rustls 0.23.48 / ring 0.17.14 / jiff / schemars 1.2 / utoipa 5.5 (MIT/Apache-2.0/ISC/Unlicense)
+  * ort (MIT OR Apache-2.0, =2.0.0-rc.15 default-features=false load-dynamic -> 2.0.0 GA pre-F4.0), c2pa (MIT OR Apache-2.0, solo F4.0+)
+- Motores e IA Local:
+  * llama.cpp (MIT), whisper.cpp (MIT: whisper-small, whisper-large-v3-turbo), Silero VAD (MIT)
+  * onnxruntime / libonnxruntime.so (MIT)
+  * Qwen3.5-4B / Qwen3.5-2B / Qwen3.5-9B / Qwen3-Embedding-0.6B (Apache-2.0)
+  * Gemma 4 E4B / Gemma 4 E2B / Gemma 4 26B-A4B (Apache-2.0)
+  * BAAI/bge-reranker-v2-m3 (Apache-2.0), fastino/gliner2-privacy-filter-PII-multi (Apache-2.0)
+  * kokoro-v1.0.onnx + voices-v1.0.bin (Apache-2.0), CMUdict (BSD-2-Clause), microWakeWord (Apache-2.0)
+  * Meta AudioSeal (MIT, solo F4.0+)
+  * docling-slim / docling-parse (MIT), RapidOCR (Apache-2.0), pypdfium2 (Apache-2.0 OR BSD-3-Clause),
+    qpdf (Apache-2.0), charset-normalizer (MIT)
+  * sherpa-onnx (Apache-2.0), pyannote-segmentation-3.0 (MIT), 3dspeaker ERes2Net (Apache-2.0)
+- Cliente, Infraestructura y Operaciones:
+  * Flutter / Dart (BSD-3-Clause), Plus Jakarta Sans (OFL-1.1), JetBrains Mono (OFL-1.1)
+  * ntfy (Apache-2.0, eleccion explicita), Valkey (BSD-3-Clause), restic (BSD-2-Clause)
+  * Qdrant (Apache-2.0, adaptador opcional F4.0 > 100k chunks con LUKS)
+- Redistribuibles Condicionales Solo Fase 4.0+ (Binarios GPU Linux LTS):
+  * NVIDIA CUDA Redistributable Libraries (NVIDIA CUDA EULA, aplicable exclusivamente
+    a la distribucion binaria comercial GPU Linux LTS en Fase 4.0+)
+
+3. Servicios Externos BYO Fuera del Producto Distribuible y del SBOM Comercial
+-------------------------------------------------------------------------------
+- SearXNG (AGPL-3.0): estrictamente contenedor externo BYO operado por el usuario
+  via loopback 127.0.0.1:8888; no se empaqueta ni distribuye con Nuka.
+- Herramientas solo desarrollo/evaluacion (evals/ y tools/, fuera de SBOM):
+  Promptfoo (MIT), Garak (Apache-2.0), PyRIT (MIT), DeepEval (Apache-2.0),
+  datasets Mozilla Common Voice (CC0) y Meta VoxPopuli (CC0).

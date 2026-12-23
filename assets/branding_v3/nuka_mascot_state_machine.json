@@ -1,0 +1,233 @@
+{
+  "specVersion": "5.4.0",
+  "designSystemVersion": "3.0.0",
+  "artboard": "NukaMascotV3",
+  "stateMachine": "NukaStateMachine",
+  "sourceSvg": "nuka_mascot_rig.svg",
+  "exportNote": "Especificación visual y contrato de estados de referencia v5.4.0 (base visual v3.0) para NukaMascotPainter (Flutter CustomPainter + AnimationController nativo en Dart a tasa nativa 60/120 Hz con reducedMotion y backgroundThrottle, 0 EUR perpetuo, 0 marca de agua; el SVG sirve como rig geométrico base).",
+  "targetImplementation": "client_flutter/lib/features/nuka_mascot/nuka_mascot_painter.dart",
+  "canvas": {
+    "width": 140,
+    "height": 140,
+    "headVerticalOffsetPx": 5,
+    "showBackgroundDefault": true,
+    "freeStandingSupported": true,
+    "squircleRadiusPx": 30,
+    "squircleSizePx": 128,
+    "themes": {
+      "light": { "gradient": ["#F5F0E9", "#E5DDD2"], "stroke": "#D4C9BC", "appCanvas": "#F3EEE7" },
+      "dark": { "gradient": ["#1E2729", "#111618"], "appCanvas": "#0F1415" }
+    }
+  },
+  "effectsThemePalette": {
+    "light": {
+      "fx_listen_arcs": "#0369A1",
+      "fx_think_b1": "#64748B",
+      "fx_think_b2": "#556578",
+      "fx_think_cloud": "#475569",
+      "fx_sleep_zzz": "#556578",
+      "fx_pet_hearts": "#E11D48",
+      "fx_shiny_sparkles": "#B45309"
+    },
+    "dark": {
+      "fx_listen_arcs": "#7DD3FC",
+      "fx_think_b1": "#94A3B8",
+      "fx_think_b2": "#CBD5E1",
+      "fx_think_cloud": "#E2E8F0",
+      "fx_sleep_zzz": "#94A3B8",
+      "fx_pet_hearts": "#FB7185",
+      "fx_shiny_sparkles": "#FBBF24"
+    }
+  },
+  "statePrecedence": [
+    "offline",
+    "error",
+    "shiny",
+    "listening",
+    "speaking",
+    "thinking",
+    "waiting_approval",
+    "petting",
+    "happy",
+    "sleeping",
+    "idle"
+  ],
+  "pettingPolicy": {
+    "blockingStates": ["offline", "error", "listening", "speaking", "thinking", "waiting_approval", "shiny"],
+    "releaseHoldMs": 1400,
+    "recheckPendingL3OnRelease": true
+  },
+  "autoReturnMs": {
+    "happy": 2500,
+    "error": 3000,
+    "shiny": 4500
+  },
+  "autoReturnTarget": {
+    "happy": { "default": "idle", "whenPendingL3": "waiting_approval" },
+    "error": { "default": "idle", "whenPendingL3": "waiting_approval" },
+    "shiny": {
+      "whenActiveTurn": "interrupted_server_state",
+      "whenPendingL3": "waiting_approval",
+      "default": "idle",
+      "note": "Si había un turno activo (listening/thinking/speaking) al dispararse shiny, retorna a ese estado activo; en caso contrario retorna a waiting_approval (5) si pending_l3_count > 0 (agrupando los estados de cola backend PENDING_REVIEW y WAITING_DATA/INQUIRY) o a idle (0)."
+    }
+  },
+  "shinyPresentation": {
+    "mode": "centered_modal_overlay",
+    "backdropBlurPx": 12,
+    "mascotShowBackground": false,
+    "recommendedSizePx": 224,
+    "dismissOnOutsideTap": true,
+    "dismissOnEscape": true,
+    "onEarlyDismiss": "execute_autoReturnTarget_without_petting",
+    "respectsHigherPrecedence": ["offline", "error"]
+  },
+  "sleepingPolicy": {
+    "triggers": ["idle_timeout_15m", "lopdgdd_art88_quiet_hours"],
+    "idleTimeoutMs": 900000,
+    "note": "Transiciona desde idle (0) a sleeping (7) tras 15 min de inactividad o al entrar en ventana de desconexión digital LOPDGDD Art. 88."
+  },
+  "accessibilityAndPowerPolicy": {
+    "respectsReducedMotion": true,
+    "reducedMotionSource": "MediaQuery.disableAnimations",
+    "backgroundThrottle": "pause_animation_controller_when_app_lifecycle_paused",
+    "targetFrameRate": "device_native_60_120hz",
+    "wcagTarget": "WCAG_2_1_AA"
+  },
+  "textTriggerNormalization": {
+    "shinyExactPhrases": ["hola shiny", "hola, shiny"],
+    "caseInsensitive": true,
+    "stripLeadingTrailingPunctuation": true,
+    "collapseWhitespace": true,
+    "channels": ["text", "ptt"],
+    "note": "Activar tanto por texto escrito como por voz PTT (case-insensitive, tolerando signos iniciales/finales como '¡Hola, Shiny!' y espacios repetidos). No activar por aparición suelta de la palabra inglesa 'shiny' dentro de una frase."
+  },
+  "wssAdapterMapping": {
+    "trigger_shiny": "triggerShiny"
+  },
+  "inputs": [
+    {
+      "name": "isLightTheme",
+      "type": "boolean",
+      "default": true,
+      "description": "Por defecto modo claro cálido (#F3EEE7); modo oscuro (#0F1415) opcional."
+    },
+    {
+      "name": "showBackground",
+      "type": "boolean",
+      "default": true,
+      "description": "False para renderizar a Nuka libre sobre el lienzo (Inicio y overlay Shiny)."
+    },
+    {
+      "name": "reducedMotion",
+      "type": "boolean",
+      "default": false,
+      "description": "Vinculado a MediaQuery.disableAnimations; desactiva loops continuos y aplica poses estáticas accesibles."
+    },
+    {
+      "name": "state",
+      "type": "number",
+      "values": {
+        "0": "idle",
+        "1": "listening",
+        "2": "thinking",
+        "3": "speaking",
+        "4": "happy",
+        "5": "waiting_approval",
+        "6": "offline",
+        "7": "sleeping",
+        "8": "error"
+      },
+      "description": "9 estados numerados de servidor (0..8); petting opera como overlay local del cliente y shiny opera como overlay disparable localmente en texto y mediante evento servidor WSS trigger_shiny en voz PTT."
+    },
+    {
+      "name": "isPetting",
+      "type": "boolean",
+      "description": "True mientras el usuario pulsa/acaricia la cabeza en estados no bloqueantes (ver pettingPolicy.blockingStates)."
+    },
+    {
+      "name": "triggerShiny",
+      "type": "trigger",
+      "description": "Easter egg activado únicamente al escribir o decir la frase exacta 'Hola, Shiny' / 'Hola Shiny' (disparo local en texto y mapeado desde evento servidor WSS trigger_shiny en voz PTT)."
+    }
+  ],
+  "states": {
+    "idle": {
+      "uiLabel": "En calma",
+      "eyes": "eyes_normal",
+      "mouth": "mouth_idle",
+      "loop": ["breathe_3.4s", "blink_4.4s", "ear_twitch_right_9s"]
+    },
+    "listening": {
+      "uiLabel": "Escuchando",
+      "eyes": "eyes_normal",
+      "mouth": "mouth_idle",
+      "effects": ["fx_listen_arcs"],
+      "loop": ["curious_tilt_2.2s", "ear_perk_asymmetric_1.2s", "wave_pulse_1.3s"]
+    },
+    "thinking": {
+      "uiLabel": "Pensando",
+      "eyes": "eyes_normal",
+      "mouth": "mouth_idle",
+      "effects": ["fx_think_bubbles"],
+      "loop": ["husky_head_tilt_2.6s", "pupils_look_up_side_2.6s", "think_bubbles_cascade_2.2s"]
+    },
+    "speaking": {
+      "uiLabel": "Hablando",
+      "eyes": "eyes_normal",
+      "mouth": "mouth_talk",
+      "loop": ["speak_bounce_0.78s", "jaw_talk_0.36s", "blink_4.4s"]
+    },
+    "happy": {
+      "uiLabel": "Contenta",
+      "eyes": "eyes_happy",
+      "mouth": "mouth_idle",
+      "durationMs": 2500,
+      "loop": ["happy_bounce_0.72s", "ear_perk_happy"]
+    },
+    "waiting_approval": {
+      "uiLabel": "Pendiente de ti",
+      "eyes": "eyes_normal",
+      "mouth": "mouth_idle",
+      "effects": ["fx_approval_badge"],
+      "loop": ["attentive_nod_2.4s", "approval_pulse_1.8s"]
+    },
+    "offline": {
+      "uiLabel": "Sin conexión",
+      "eyes": "eyes_normal",
+      "mouth": "mouth_idle",
+      "effects": ["fx_offline_badge"],
+      "loop": ["calm_breathe_4.2s", "blink_5.2s"]
+    },
+    "sleeping": {
+      "uiLabel": "Descansando",
+      "eyes": "eyes_sleep",
+      "mouth": "mouth_idle",
+      "effects": ["fx_sleep_zzz"],
+      "loop": ["sleep_breathe_4.6s", "ears_relaxed", "zzz_float_2.8s"]
+    },
+    "error": {
+      "uiLabel": "Algo falló",
+      "eyes": "eyes_confused",
+      "mouth": "mouth_confused",
+      "effects": ["fx_error_badge"],
+      "durationMs": 3000,
+      "oneshot": ["confused_tilt_0.6s", "ear_asymmetric_drop"]
+    },
+    "petting": {
+      "uiLabel": "Caricia",
+      "eyes": "eyes_happy",
+      "mouth": "mouth_idle",
+      "effects": ["cheek_blush", "fx_pet_hearts"],
+      "loop": ["nuzzle_rock_1.1s", "ears_back_happy"]
+    },
+    "shiny": {
+      "uiLabel": "Hola, Shiny",
+      "eyes": "eyes_shiny",
+      "mouth": "mouth_shiny_tongue",
+      "effects": ["fx_shiny_sparkles"],
+      "durationMs": 4500,
+      "loop": ["shiny_wiggle_0.9s", "ear_perk_0.7s", "tongue_pant_0.45s", "sparkles_1.1s"]
+    }
+  }
+}

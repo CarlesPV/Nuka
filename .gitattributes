@@ -1,0 +1,21 @@
+# Enforce LF line endings for Linux LTS / WSL2 scripts, Rust, Python, SQL, and CI configs
+* text=auto eol=lf
+*.sh text eol=lf
+*.rs text eol=lf
+*.py text eol=lf
+*.sql text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+justfile text eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.docx binary
+*.pdf binary
+*.ttf binary
+*.woff2 binary

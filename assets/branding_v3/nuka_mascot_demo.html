@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>Nuka - Mascota IA (v5.4.0)</title>
+  <style>
+    :root {
+      --bg: #f3eee7;
+      --surface: #ece5dc;
+      --card-bg: rgba(252, 250, 247, 0.86);
+      --card-border: rgba(38, 30, 26, 0.14);
+      --fg: #231c18;
+      --muted: #70645c;
+      --primary: #0369a1;
+      --primary-fg: #ffffff;
+      --fx-listen: #0369a1;
+      --fx-think-1: #64748b;
+      --fx-think-2: #556578;
+      --fx-think-3: #475569;
+      --fx-zzz: #556578;
+      --fx-pet: #e11d48;
+      --fx-shiny: #b45309;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f1415;
+      --surface: #1b2325;
+      --card-bg: rgba(27, 35, 37, 0.55);
+      --card-border: rgba(245, 242, 237, 0.14);
+      --fg: #f5f2ed;
+      --muted: #98a6a9;
+      --primary: #38bdf8;
+      --primary-fg: #081216;
+      --fx-listen: #7dd3fc;
+      --fx-think-1: #94a3b8;
+      --fx-think-2: #cbd5e1;
+      --fx-think-3: #e2e8f0;
+      --fx-zzz: #94a3b8;
+      --fx-pet: #fb7185;
+      --fx-shiny: #fbbf24;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .state-btn, .theme-btn {
+      border: 1px solid transparent;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--surface);
+      color: var(--fg);
+      transition: opacity 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .state-btn:hover, .theme-btn:hover { opacity: 0.9; }
+    .theme-btn { border-color: var(--card-border); }
+
+    .state-btn.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .right-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cmd-input {
+      width: 165px;
+      padding: 6px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      border: 1px solid var(--card-border);
+      background: var(--surface);
+      color: var(--fg);
+      outline: none;
+    }
+
+    .cmd-input:focus { border-color: var(--primary); }
+
+    .status-bar {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .mascot-card {
+      width: 100%;
+      max-width: 270px;
+      margin: 6px auto 0;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      border-radius: 18px;
+      border: 1px solid var(--card-border);
+      background: var(--card-bg);
+      color: inherit;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      transition: border-color 0.2s ease, background-color 0.25s ease;
+    }
+
+    .mascot-card:active { cursor: grabbing; }
+    .mascot-card:hover { border-color: var(--primary); }
+    .mascot-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    .mascot-svg {
+      width: 100%;
+      max-width: 204px;
+      aspect-ratio: 1 / 1;
+      overflow: visible;
+    }
+
+    .mascot-title {
+      margin-top: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--fg);
+    }
+
+    /* Fondo del squircle segun tema (Claro por defecto) */
+    .bg-rect-dark { opacity: 0; transition: opacity 0.25s ease; }
+    .bg-rect-light { opacity: 1; transition: opacity 0.25s ease; }
+    [data-theme="dark"] .bg-rect-dark { opacity: 1; }
+    [data-theme="dark"] .bg-rect-light { opacity: 0; }
+    .listen-arcs { stroke: var(--fx-listen); }
+    .think-b1 { fill: var(--fx-think-1); }
+    .think-b2 { fill: var(--fx-think-2); }
+    .think-cloud { fill: var(--fx-think-3); }
+    .sleep-zzz { fill: var(--fx-zzz); }
+    .pet-hearts { fill: var(--fx-pet); }
+    .shiny-sparkles { fill: var(--fx-shiny); }
+
+    /* Animaciones */
+    @keyframes breathe {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-2px) scale(1.015); }
+    }
+    @keyframes calmBreathe {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-1.2px) scale(1.008); }
+    }
+    @keyframes sleepBreathe {
+      0%, 100% { transform: translateY(2px) scale(0.99); }
+      50% { transform: translateY(0px) scale(1.012); }
+    }
+    @keyframes blink {
+      0%, 91%, 100% { transform: scaleY(1); }
+      95.5% { transform: scaleY(0.07); }
+    }
+    @keyframes earTwitchIdle {
+      0%, 86%, 100% { transform: rotate(0deg); }
+      89% { transform: rotate(7deg) translateY(-1.5px); }
+      92% { transform: rotate(0deg); }
+    }
+    @keyframes curiousTilt {
+      0%, 100% { transform: rotate(3.5deg) translateY(-1px); }
+      50% { transform: rotate(5.5deg) translateY(-2px); }
+    }
+    @keyframes earPerkLeft {
+      0%, 100% { transform: rotate(0deg); }
+      35% { transform: rotate(-6deg) translateY(-2px); }
+      70% { transform: rotate(-2deg) translateY(-1px); }
+    }
+    @keyframes earPerkRight {
+      0%, 100% { transform: rotate(0deg); }
+      45% { transform: rotate(8deg) translateY(-2.5px); }
+      75% { transform: rotate(3deg) translateY(-1px); }
+    }
+    @keyframes earWavePulse {
+      0%, 100% { opacity: 0.25; transform: scale(0.92); }
+      50% { opacity: 0.95; transform: scale(1.06); }
+    }
+    @keyframes speakBounce {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      25% { transform: translateY(-2.4px) scale(1.016); }
+      50% { transform: translateY(0px) scale(0.996); }
+      75% { transform: translateY(-1.4px) scale(1.01); }
+    }
+    @keyframes jawTalk {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1.06); }
+    }
+    @keyframes huskyThinkTilt {
+      0%, 100% { transform: rotate(-8deg) translateY(-1px); }
+      50% { transform: rotate(-12deg) translateY(-2px); }
+    }
+    @keyframes lookUpSide {
+      0%, 100% { transform: translate(0px, 0px); }
+      30%, 70% { transform: translate(2.2px, -1.8px); }
+    }
+    @keyframes bubblePop {
+      0%, 100% { opacity: 0.3; transform: scale(0.85) translateY(1px); }
+      50% { opacity: 1; transform: scale(1.08) translateY(-1.5px); }
+    }
+    @keyframes attentiveNod {
+      0%, 100% { transform: translateY(0px) scale(1.01); }
+      50% { transform: translateY(2px) scale(1.025); }
+    }
+    @keyframes badgePulse {
+      0%, 100% { transform: scale(0.95); opacity: 0.85; }
+      50% { transform: scale(1.08); opacity: 1; }
+    }
+    @keyframes zzzFloat {
+      0% { opacity: 0; transform: translate(0px, 4px) scale(0.8); }
+      40% { opacity: 0.95; }
+      100% { opacity: 0; transform: translate(6px, -10px) scale(1.1); }
+    }
+    @keyframes confusedTilt {
+      0% { transform: rotate(0deg); }
+      30% { transform: rotate(9deg) translateY(1px); }
+      65% { transform: rotate(5deg) translateY(1px); }
+      100% { transform: rotate(7deg) translateY(1px); }
+    }
+    @keyframes nuzzleRock {
+      0%, 100% { transform: rotate(-3.5deg) translateY(2px) scale(1.02); }
+      50% { transform: rotate(3.5deg) translateY(3px) scale(1.03); }
+    }
+    @keyframes heartFloat {
+      0% { opacity: 0; transform: translateY(4px) scale(0.7); }
+      45% { opacity: 0.95; }
+      100% { opacity: 0; transform: translateY(-9px) scale(1.15); }
+    }
+    @keyframes shinyWiggle {
+      0%, 100% { transform: rotate(0deg) translateY(0px) scale(1); }
+      25% { transform: rotate(-5deg) translateY(-3px) scale(1.03); }
+      50% { transform: rotate(0deg) translateY(0px) scale(1.01); }
+      75% { transform: rotate(5deg) translateY(-3px) scale(1.03); }
+    }
+    @keyframes sparklePop {
+      0%, 100% { opacity: 0.25; transform: scale(0.75) rotate(0deg); }
+      50% { opacity: 1; transform: scale(1.2) rotate(18deg); }
+    }
+    @keyframes tonguePant {
+      0%, 100% { transform: scaleY(0.94); }
+      50% { transform: scaleY(1.08); }
+    }
+
+    .head-group { transform-origin: 70px 76px; transition: transform 0.3s ease; }
+    .ear-l { transform-origin: 48px 44px; transition: transform 0.3s ease; }
+    .ear-r { transform-origin: 92px 44px; transition: transform 0.3s ease; }
+    .eye-blink { transform-origin: 70px 65px; animation: blink 4.4s infinite; }
+    .pupils { transition: transform 0.3s ease; }
+
+    .normal-eyes { opacity: 1; transition: opacity 0.2s ease; }
+    .happy-eyes, .sleep-eyes, .confused-eyes, .shiny-eyes { opacity: 0; transition: opacity 0.2s ease; }
+
+    .idle-mouth { opacity: 1; transition: opacity 0.2s ease; }
+    .confused-mouth { opacity: 0; transition: opacity 0.2s ease; }
+    .talk-mouth { transform-origin: 70px 92px; opacity: 0; transition: opacity 0.2s ease; }
+    .shiny-tongue { transform-origin: 70px 92px; opacity: 0; transition: opacity 0.2s ease; }
+
+    .cheek-blush { opacity: 0; transition: opacity 0.25s ease; }
+    .listen-arcs { opacity: 0; transition: opacity 0.25s ease; transform-origin: 70px 45px; }
+    .think-bubbles, .approval-badge, .offline-badge, .sleep-zzz, .error-badge, .pet-hearts, .shiny-sparkles {
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    /* Reposo */
+    [data-state="idle"] .head-group { animation: breathe 3.4s ease-in-out infinite; }
+    [data-state="idle"] .ear-r { animation: earTwitchIdle 9s ease-in-out infinite; }
+
+    /* Escuchando */
+    [data-state="listening"] .head-group { animation: curiousTilt 2.2s ease-in-out infinite; }
+    [data-state="listening"] .ear-l { animation: earPerkLeft 1.2s ease-in-out infinite; }
+    [data-state="listening"] .ear-r { animation: earPerkRight 1.2s ease-in-out 0.1s infinite; }
+    [data-state="listening"] .listen-arcs { opacity: 1; animation: earWavePulse 1.3s ease-in-out infinite; }
+
+    /* Pensando */
+    [data-state="thinking"] .head-group { animation: huskyThinkTilt 2.6s ease-in-out infinite; }
+    [data-state="thinking"] .pupils { animation: lookUpSide 2.6s ease-in-out infinite; }
+    [data-state="thinking"] .think-bubbles { opacity: 1; }
+    [data-state="thinking"] .think-b1 { transform-origin: 98px 36px; animation: bubblePop 2.2s ease-in-out infinite; }
+    [data-state="thinking"] .think-b2 { transform-origin: 104px 29px; animation: bubblePop 2.2s ease-in-out 0.35s infinite; }
+    [data-state="thinking"] .think-cloud { transform-origin: 111px 19px; animation: bubblePop 2.2s ease-in-out 0.7s infinite; }
+
+    /* Hablando (neutro) */
+    [data-state="speaking"] .head-group { animation: speakBounce 0.78s ease-in-out infinite; }
+    [data-state="speaking"] .idle-mouth { opacity: 0; }
+    [data-state="speaking"] .talk-mouth { opacity: 1; animation: jawTalk 0.36s ease-in-out infinite; }
+
+    /* Feliz (alineado con nuka_mascot_state_machine.json: eyes_happy + mouth_idle) */
+    [data-state="happy"] .head-group { animation: speakBounce 0.72s ease-in-out infinite; }
+    [data-state="happy"] .normal-eyes { opacity: 0; }
+    [data-state="happy"] .happy-eyes { opacity: 1; }
+
+    /* Esperando aprobacion */
+    [data-state="waiting_approval"] .head-group { animation: attentiveNod 2.4s ease-in-out infinite; }
+    [data-state="waiting_approval"] .ear-l { transform: rotate(-4deg) translateY(-1.5px); }
+    [data-state="waiting_approval"] .ear-r { transform: rotate(4deg) translateY(-1.5px); }
+    [data-state="waiting_approval"] .approval-badge { opacity: 1; transform-origin: 113px 26px; animation: badgePulse 1.8s ease-in-out infinite; }
+
+    /* Offline (local) */
+    [data-state="offline"] .head-group { animation: calmBreathe 4.2s ease-in-out infinite; }
+    [data-state="offline"] .offline-badge { opacity: 1; }
+
+    /* Durmiendo */
+    [data-state="sleeping"] .head-group { animation: sleepBreathe 4.6s ease-in-out infinite; }
+    [data-state="sleeping"] .ear-l { transform: rotate(-12deg) translateY(2px); }
+    [data-state="sleeping"] .ear-r { transform: rotate(12deg) translateY(2px); }
+    [data-state="sleeping"] .normal-eyes { opacity: 0; }
+    [data-state="sleeping"] .sleep-eyes { opacity: 1; }
+    [data-state="sleeping"] .sleep-zzz { opacity: 1; }
+    [data-state="sleeping"] .zzz-1 { animation: zzzFloat 2.8s ease-in-out infinite; }
+    [data-state="sleeping"] .zzz-2 { animation: zzzFloat 2.8s ease-in-out 1.1s infinite; }
+
+    /* Error (mirada confusa sin X) */
+    [data-state="error"] .head-group { animation: confusedTilt 0.6s ease-out forwards; }
+    [data-state="error"] .ear-l { transform: rotate(-8deg) translateY(1px); }
+    [data-state="error"] .ear-r { transform: rotate(24deg) translate(2px, 5px); }
+    [data-state="error"] .normal-eyes { opacity: 0; }
+    [data-state="error"] .confused-eyes { opacity: 1; }
+    [data-state="error"] .idle-mouth { opacity: 0; }
+    [data-state="error"] .confused-mouth { opacity: 1; }
+    [data-state="error"] .error-badge { opacity: 1; }
+
+    /* Caricia / Acariciar */
+    [data-state="petting"] .head-group { animation: nuzzleRock 1.1s ease-in-out infinite; }
+    [data-state="petting"] .ear-l { transform: rotate(-16deg) translate(-1px, 3px); }
+    [data-state="petting"] .ear-r { transform: rotate(16deg) translate(1px, 3px); }
+    [data-state="petting"] .normal-eyes { opacity: 0; }
+    [data-state="petting"] .happy-eyes { opacity: 1; }
+    [data-state="petting"] .cheek-blush { opacity: 0.42; }
+    [data-state="petting"] .pet-hearts { opacity: 1; }
+    [data-state="petting"] .pet-h1 { animation: heartFloat 1.5s ease-out infinite; }
+    [data-state="petting"] .pet-h2 { animation: heartFloat 1.5s ease-out 0.6s infinite; }
+
+    /* Easter Egg: Shiny */
+    [data-state="shiny"] .head-group { animation: shinyWiggle 0.9s ease-in-out infinite; }
+    [data-state="shiny"] .ear-l { animation: earPerkLeft 0.7s ease-in-out infinite; }
+    [data-state="shiny"] .ear-r { animation: earPerkRight 0.7s ease-in-out 0.15s infinite; }
+    [data-state="shiny"] .normal-eyes { opacity: 0; }
+    [data-state="shiny"] .shiny-eyes { opacity: 1; }
+    [data-state="shiny"] .idle-mouth { opacity: 0; }
+    [data-state="shiny"] .shiny-tongue { opacity: 1; animation: tonguePant 0.45s ease-in-out infinite; }
+    [data-state="shiny"] .shiny-sparkles { opacity: 1; }
+    [data-state="shiny"] .spark-1 { transform-origin: 24px 32px; animation: sparklePop 1.1s ease-in-out infinite; }
+    [data-state="shiny"] .spark-2 { transform-origin: 116px 26px; animation: sparklePop 1.1s ease-in-out 0.35s infinite; }
+    [data-state="shiny"] .spark-3 { transform-origin: 114px 104px; animation: sparklePop 1.1s ease-in-out 0.65s infinite; }
+
+    body[data-paused="true"] * {
+      animation-play-state: paused !important;
+    }
+
+    /* Overlay modal centrado "Hola, Shiny" (nuka_mascot_state_machine.json shinyPresentation) */
+    .shiny-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(243, 238, 231, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      cursor: pointer;
+    }
+    [data-theme="dark"] .shiny-overlay {
+      background: rgba(15, 20, 21, 0.72);
+    }
+    .shiny-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .shiny-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+      padding: 24px;
+    }
+    .shiny-mascot-big {
+      width: 224px;
+      height: 224px;
+    }
+    .shiny-mascot-big .mascot-svg {
+      max-width: 224px;
+    }
+    .shiny-title {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--fg);
+      letter-spacing: -0.02em;
+    }
+    .shiny-sub {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    [data-reduced-motion="true"] *,
+    [data-reduced-motion="true"] *::before,
+    [data-reduced-motion="true"] *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body data-state="idle" data-theme="light">
+  <main class="container">
+    <div class="toolbar">
+      <div class="btn-group" role="group" aria-label="Estados de Nuka">
+        <button data-set-state="idle" class="state-btn active">En calma</button>
+        <button data-set-state="listening" class="state-btn">Escuchando</button>
+        <button data-set-state="thinking" class="state-btn">Pensando</button>
+        <button data-set-state="speaking" class="state-btn">Hablando</button>
+        <button data-set-state="happy" class="state-btn">Contenta</button>
+        <button data-set-state="waiting_approval" class="state-btn">Pendiente</button>
+        <button data-set-state="offline" class="state-btn">Sin conexión</button>
+        <button data-set-state="sleeping" class="state-btn">Descansando</button>
+        <button data-set-state="error" class="state-btn">Algo falló</button>
+      </div>
+      <div class="right-tools">
+        <input
+          id="cmd-input"
+          type="text"
+          class="cmd-input"
+          placeholder="Hola, Shiny..."
+          aria-label="Probar comando de voz o texto"
+        />
+        <button id="pending-l3-toggle" type="button" class="theme-btn" aria-pressed="false" title="Simular pending_l3_count > 0 para autoReturnTarget">L3: 0</button>
+        <button id="motion-toggle" type="button" class="theme-btn" aria-pressed="false">Reducir animaciones: OFF</button>
+        <button id="theme-toggle" type="button" class="theme-btn">Oscuro</button>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <span id="status-label" role="status" aria-live="polite" aria-atomic="true">Estado: En calma</span>
+    </div>
+
+    <button type="button" id="nuka-card" class="mascot-card" aria-pressed="false" aria-label="Acariciar a Nuka. Mantener pulsado, o usar Enter o Espacio. Estado actual: En calma">
+      <svg viewBox="0 0 140 140" class="mascot-svg">
+        <defs>
+          <linearGradient id="bgDark" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1E2729" />
+            <stop offset="100%" stop-color="#111618" />
+          </linearGradient>
+          <linearGradient id="bgLight" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#F5F0E9" />
+            <stop offset="100%" stop-color="#E5DDD2" />
+          </linearGradient>
+          <linearGradient id="earGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#3C261B" />
+            <stop offset="48%" stop-color="#845741" />
+            <stop offset="100%" stop-color="#A1725A" />
+          </linearGradient>
+          <radialGradient id="furGrad" cx="50%" cy="42%" r="58%">
+            <stop offset="0%" stop-color="#A9785E" />
+            <stop offset="65%" stop-color="#845741" />
+            <stop offset="100%" stop-color="#492E22" />
+          </radialGradient>
+          <radialGradient id="iceEye" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#E0F2FE" />
+            <stop offset="65%" stop-color="#7DD3FC" />
+            <stop offset="100%" stop-color="#38BDF8" />
+          </radialGradient>
+          <linearGradient id="tongueGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#F59AA6" />
+            <stop offset="60%" stop-color="#E56F82" />
+            <stop offset="100%" stop-color="#C94E63" />
+          </linearGradient>
+        </defs>
+
+        <!-- Fondo adaptable claro/oscuro con degradado sutil -->
+        <rect class="bg-rect-dark" x="6" y="6" width="128" height="128" rx="30" fill="url(#bgDark)" />
+        <rect class="bg-rect-light" x="6" y="6" width="128" height="128" rx="30" fill="url(#bgLight)" stroke="#D4C9BC" stroke-width="1.5" />
+
+        <!-- Ondas de escucha -->
+        <g class="listen-arcs" stroke="#7DD3FC" stroke-width="2.2" stroke-linecap="round" fill="none">
+          <path d="M23 35 Q18 27 23 19" />
+          <path d="M117 35 Q122 27 117 19" />
+        </g>
+
+        <!-- Burbujas pensantes -->
+        <g class="think-bubbles">
+          <circle class="think-b1" cx="98" cy="36" r="2.2" fill="#94A3B8" />
+          <circle class="think-b2" cx="104" cy="29" r="3.2" fill="#CBD5E1" />
+          <path class="think-cloud" d="M107 22 C105 22 104 20.5 104.6 19 C104.2 17.2 105.7 15.8 107.5 16.1 C108.4 14.6 110.8 14.5 112 15.8 C113.8 15.2 115.8 16.5 115.8 18.4 C117.1 19 117.2 21.1 115.6 21.8 C115.3 22 114.9 22 114.5 22 Z" fill="#E2E8F0" />
+        </g>
+
+        <!-- Corazones suaves de caricia -->
+        <g class="pet-hearts" fill="#FB7185">
+          <path class="pet-h1" d="M24 31 C24 28.5 27 28.5 27 31 C27 33 24 35 24 35 C24 35 21 33 21 31 C21 28.5 24 28.5 24 31 Z" />
+          <path class="pet-h2" d="M115 26 C115 23.8 117.6 23.8 117.6 26 C117.6 27.8 115 29.6 115 29.6 C115 29.6 112.4 27.8 112.4 26 C112.4 23.8 115 23.8 115 26 Z" />
+        </g>
+
+        <!-- Destellos Shiny -->
+        <g class="shiny-sparkles" fill="#FBBF24">
+          <path class="spark-1" d="M24 25 L26 30 L31 32 L26 34 L24 39 L22 34 L17 32 L22 30 Z" />
+          <path class="spark-2" d="M116 19 L118 24 L123 26 L118 28 L116 33 L114 28 L109 26 L114 24 Z" />
+          <path class="spark-3" d="M114 99 L115.5 102.5 L119 104 L115.5 105.5 L114 109 L112.5 105.5 L109 104 L112.5 102.5 Z" />
+        </g>
+
+        <!-- Cabeza centrada opticamente (+5 px) -->
+        <g transform="translate(0, 5)">
+          <g class="head-group">
+            <!-- Orejas -->
+            <g class="ear-l">
+              <path d="M39 54 L33 17 Q33 12 39 15 L60 39 Z" fill="url(#earGrad)" />
+              <path d="M41 49 L38 22 L54 39 Z" fill="#E8D8CC" />
+              <path d="M40 46 Q46 41 51 45" stroke="#FAF8F5" stroke-width="2.4" stroke-linecap="round" fill="none" />
+              <path d="M41 39 Q45 36 48 39" stroke="#FAF8F5" stroke-width="1.8" stroke-linecap="round" fill="none" />
+            </g>
+            <g class="ear-r">
+              <path d="M101 54 L107 17 Q107 12 101 15 L80 39 Z" fill="url(#earGrad)" />
+              <path d="M99 49 L102 22 L86 39 Z" fill="#E8D8CC" />
+              <path d="M100 46 Q94 41 89 45" stroke="#FAF8F5" stroke-width="2.4" stroke-linecap="round" fill="none" />
+              <path d="M99 39 Q95 36 92 39" stroke="#FAF8F5" stroke-width="1.8" stroke-linecap="round" fill="none" />
+            </g>
+
+            <!-- Cabeza marron natural -->
+            <path d="M34 62 C34 44 49 34 70 34 C91 34 106 44 106 62 L113 73 L105 79 L109 86 L95 93 C88 104 79 111 70 112 C61 111 52 104 45 93 L31 86 L35 79 L27 73 Z" fill="url(#furGrad)" />
+
+            <!-- Mascara blanca -->
+            <path d="M35 74 C36 58 44 52 54 53 C61 54 66 56 67 48 L70 37 L73 48 C74 56 79 54 86 53 C96 52 104 58 105 74 L109 79 L102 84 L105 88 L93 93 C86 103 78 110 70 111 C62 110 54 103 47 93 L35 88 L38 84 L31 79 Z" fill="#FAF8F5" />
+
+            <!-- Sombra hocico -->
+            <path d="M62 72 Q70 70 78 72 L76 83 Q70 85 64 83 Z" fill="#ECE4DB" opacity="0.6" />
+
+            <!-- Rubor al acariciar -->
+            <g class="cheek-blush" fill="#F48A94">
+              <ellipse cx="47" cy="76" rx="6" ry="3.2" />
+              <ellipse cx="93" cy="76" rx="6" ry="3.2" />
+            </g>
+
+            <!-- Ojos normales -->
+            <g class="normal-eyes eye-blink">
+              <path d="M44 65 Q53 57 62 64 Q53 71 44 65 Z" fill="#362620" />
+              <path d="M78 64 Q87 57 96 65 Q87 71 78 64 Z" fill="#362620" />
+              <g class="pupils">
+                <ellipse cx="53" cy="64.5" rx="5.1" ry="4" transform="rotate(-7 53 64.5)" fill="#FFFFFF" />
+                <ellipse cx="87" cy="64.5" rx="5.1" ry="4" transform="rotate(7 87 64.5)" fill="#FFFFFF" />
+                <circle cx="53.3" cy="64.5" r="3.6" fill="url(#iceEye)" />
+                <circle cx="86.7" cy="64.5" r="3.6" fill="url(#iceEye)" />
+                <circle cx="53.3" cy="64.5" r="1.7" fill="#0F172A" />
+                <circle cx="86.7" cy="64.5" r="1.7" fill="#0F172A" />
+                <circle cx="54.6" cy="63.1" r="1.15" fill="#FFFFFF" />
+                <circle cx="88" cy="63.1" r="1.15" fill="#FFFFFF" />
+              </g>
+            </g>
+
+            <!-- Ojos felices / caricia -->
+            <g class="happy-eyes" stroke="#362620" stroke-width="2.5" stroke-linecap="round" fill="none">
+              <path d="M45 65 Q53 58 60 64" />
+              <path d="M80 64 Q87 58 95 65" />
+            </g>
+
+            <!-- Ojos dormidos -->
+            <g class="sleep-eyes" stroke="#362620" stroke-width="2.4" stroke-linecap="round" fill="none">
+              <path d="M45 64 Q53 70 61 64" />
+              <path d="M79 64 Q87 70 95 64" />
+            </g>
+
+            <!-- Ojos confusos (Error sin X) -->
+            <g class="confused-eyes">
+              <path d="M44 65.5 Q53 60.5 62 64.5 Q53 70 44 65.5 Z" fill="#362620" />
+              <ellipse cx="53" cy="65.2" rx="4.7" ry="3.1" fill="#FFFFFF" />
+              <circle cx="51.6" cy="65.3" r="2.9" fill="url(#iceEye)" />
+              <circle cx="51.4" cy="65.3" r="1.4" fill="#0F172A" />
+              <circle cx="52.4" cy="64.3" r="0.9" fill="#FFFFFF" />
+              <path d="M44 61.5 L61 63.2" stroke="#845741" stroke-width="2.2" stroke-linecap="round" />
+
+              <path d="M78 63.5 Q87 55.5 96 64.5 Q87 71.5 78 63.5 Z" fill="#362620" />
+              <ellipse cx="87" cy="64" rx="5.2" ry="4.4" fill="#FFFFFF" />
+              <circle cx="85.8" cy="64.2" r="3.4" fill="url(#iceEye)" />
+              <circle cx="85.6" cy="64.2" r="1.6" fill="#0F172A" />
+              <circle cx="86.9" cy="62.8" r="1.1" fill="#FFFFFF" />
+              <path d="M79 57.5 Q87 54 95 58.5" stroke="#845741" stroke-width="1.8" stroke-linecap="round" fill="none" />
+            </g>
+
+            <!-- Ojos Shiny -->
+            <g class="shiny-eyes">
+              <path d="M45 65 Q53 58 60 64" stroke="#362620" stroke-width="2.6" stroke-linecap="round" fill="none" />
+              <path d="M78 64 Q87 57 96 65 Q87 71 78 64 Z" fill="#362620" />
+              <ellipse cx="87" cy="64.5" rx="5.1" ry="4" transform="rotate(7 87 64.5)" fill="#FFFFFF" />
+              <circle cx="86.7" cy="64.5" r="3.6" fill="url(#iceEye)" />
+              <circle cx="86.7" cy="64.5" r="1.7" fill="#0F172A" />
+              <circle cx="88.1" cy="63" r="1.4" fill="#FFFFFF" />
+            </g>
+
+            <!-- Snow Nose -->
+            <path d="M62.5 81 Q70 77 77.5 81 Q74.5 88.5 70 88.5 Q65.5 88.5 62.5 81 Z" fill="#462A22" />
+            <path d="M67 80.5 Q70 79 73 80.5 Q72.2 87 70 87 Q67.8 87 67 80.5 Z" fill="#D4848B" />
+            <ellipse cx="66.2" cy="83" rx="1.2" ry="0.8" transform="rotate(-20 66.2 83)" fill="#26140F" />
+            <ellipse cx="73.8" cy="83" rx="1.2" ry="0.8" transform="rotate(20 73.8 83)" fill="#26140F" />
+            <ellipse cx="69.5" cy="80.3" rx="1.8" ry="0.7" fill="#F2BCC2" opacity="0.75" />
+
+            <!-- Boca reposo pulida -->
+            <g class="idle-mouth">
+              <path d="M70 88.4 L70 91.6" stroke="#4D352B" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M58.5 91.2 C61.5 95.2 66.8 95.4 70 91.8 C73.2 95.4 78.5 95.2 81.5 91.2" stroke="#4D352B" stroke-width="1.9" stroke-linecap="round" fill="none" />
+              <path d="M65.5 96.4 Q70 98.2 74.5 96.4" stroke="#DDD2C7" stroke-width="1.2" stroke-linecap="round" fill="none" />
+            </g>
+
+            <!-- Boca confusa -->
+            <g class="confused-mouth">
+              <path d="M70 88.4 L70 91.6" stroke="#4D352B" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M61 93.4 Q66 91.2 70 92.4 Q74.5 93.8 79 91.2" stroke="#4D352B" stroke-width="1.9" stroke-linecap="round" fill="none" />
+            </g>
+
+            <!-- Boca hablando pulida -->
+            <g class="talk-mouth">
+              <path d="M70 88.4 L70 91.6" stroke="#4D352B" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M61.5 92.2 C63.5 99.8 66.8 102.6 70 102.6 C73.2 102.6 76.5 99.8 78.5 92.2 C75.4 94.5 72.3 94.3 70 92.2 C67.7 94.3 64.6 94.5 61.5 92.2 Z" fill="#2D1512" />
+              <path d="M64.2 93.4 L65.3 95.2 L66.3 93.6 Z M73.7 93.6 L74.7 95.2 L75.8 93.4 Z" fill="#FFFBF5" opacity="0.9" />
+              <path d="M64.8 97.6 C66.2 95.6 73.8 95.6 75.2 97.6 C74.4 101.2 72.3 102.5 70 102.5 C67.7 102.5 65.6 101.2 64.8 97.6 Z" fill="url(#tongueGrad)" />
+              <path d="M70 96.5 L70 100.8" stroke="#B64357" stroke-width="0.9" stroke-linecap="round" opacity="0.65" />
+            </g>
+
+            <!-- Lengua Shiny pulida -->
+            <g class="shiny-tongue">
+              <path d="M70 88.4 L70 91.6" stroke="#4D352B" stroke-width="1.6" stroke-linecap="round" />
+              <path d="M61 92 C63 98.4 66.5 100.5 70 100.5 C73.5 100.5 77 98.4 79 92 C75.5 94.4 72.4 94.1 70 92 C67.6 94.1 64.5 94.4 61 92 Z" fill="#2D1512" />
+              <path d="M65 94.5 C65 93 75 93 75 94.5 L74.4 101.2 C74.1 104.5 72.2 106.4 70 106.4 C67.8 106.4 65.9 104.5 65.6 101.2 Z" fill="url(#tongueGrad)" stroke="#BD495D" stroke-width="0.7" />
+              <path d="M70 94.8 L70 102.4" stroke="#B64357" stroke-width="1" stroke-linecap="round" opacity="0.65" />
+              <ellipse cx="67.8" cy="98.5" rx="1.1" ry="2.2" fill="#FFD1D8" opacity="0.55" />
+            </g>
+          </g>
+        </g>
+
+        <!-- Badges de estado -->
+        <g class="approval-badge">
+          <circle cx="113" cy="26" r="8.5" fill="#F59E0B" />
+          <text x="113" y="30" text-anchor="middle" fill="#111618" font-family="sans-serif" font-size="11.5" font-weight="800">?</text>
+        </g>
+
+        <g class="offline-badge">
+          <circle cx="113" cy="26" r="8.5" fill="#475569" />
+          <path d="M108.5 28.5 H117.5 C118.6 28.5 119.2 27.6 119 26.6 C118.8 25.8 118.1 25.3 117.3 25.3 C117.1 23.6 115.6 22.4 113.9 22.6 C112.8 22.7 111.9 23.4 111.5 24.3 C110.2 24.1 108.9 25 108.7 26.3 C107.8 26.6 107.6 28.5 108.5 28.5 Z" fill="none" stroke="#E2E8F0" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+          <line x1="108" y1="21.5" x2="118" y2="30.5" stroke="#F8FAFC" stroke-width="1.6" stroke-linecap="round" />
+        </g>
+
+        <g class="sleep-zzz" fill="#94A3B8" font-family="sans-serif" font-weight="700">
+          <text class="zzz-1" x="103" y="34" font-size="11">z</text>
+          <text class="zzz-2" x="112" y="24" font-size="14">Z</text>
+        </g>
+
+        <g class="error-badge">
+          <circle cx="113" cy="26" r="8.5" fill="#E11D48" />
+          <text x="113" y="30" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="11.5" font-weight="800">!</text>
+        </g>
+      </svg>
+      <span class="mascot-title">Nuka</span>
+    </button>
+  </main>
+
+  <div class="shiny-overlay" id="shiny-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Hola Shiny">
+    <div class="shiny-stage">
+      <div class="shiny-mascot-big" data-state="shiny">
+        <svg viewBox="0 0 140 140" class="mascot-svg" role="img" aria-label="Nuka en modo Shiny">
+          <defs>
+            <linearGradient id="sh_earGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3C261B" />
+              <stop offset="48%" stop-color="#845741" />
+              <stop offset="100%" stop-color="#A1725A" />
+            </linearGradient>
+            <radialGradient id="sh_furGrad" cx="50%" cy="42%" r="58%">
+              <stop offset="0%" stop-color="#A9785E" />
+              <stop offset="65%" stop-color="#845741" />
+              <stop offset="100%" stop-color="#492E22" />
+            </radialGradient>
+            <radialGradient id="sh_iceEye" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#E0F2FE" />
+              <stop offset="65%" stop-color="#7DD3FC" />
+              <stop offset="100%" stop-color="#38BDF8" />
+            </radialGradient>
+            <linearGradient id="sh_tongueGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#F59AA6" />
+              <stop offset="60%" stop-color="#E56F82" />
+              <stop offset="100%" stop-color="#C94E63" />
+            </linearGradient>
+          </defs>
+          <g class="shiny-sparkles">
+            <path class="spark-1" d="M24 25 L26 30 L31 32 L26 34 L24 39 L22 34 L17 32 L22 30 Z" />
+            <path class="spark-2" d="M116 19 L118 24 L123 26 L118 28 L116 33 L114 28 L109 26 L114 24 Z" />
+            <path class="spark-3" d="M114 99 L115.5 102.5 L119 104 L115.5 105.5 L114 109 L112.5 105.5 L109 104 L112.5 102.5 Z" />
+          </g>
+          <g transform="translate(0, 5)">
+            <g class="head-group">
+              <g class="ear-l">
+                <path d="M39 54 L33 17 Q33 12 39 15 L60 39 Z" fill="url(#sh_earGrad)" />
+                <path d="M41 49 L38 22 L54 39 Z" fill="#E8D8CC" />
+                <path d="M40 46 Q46 41 51 45" stroke="#FAF8F5" stroke-width="2.4" stroke-linecap="round" fill="none" />
+                <path d="M41 39 Q45 36 48 39" stroke="#FAF8F5" stroke-width="1.8" stroke-linecap="round" fill="none" />
+              </g>
+              <g class="ear-r">
+                <path d="M101 54 L107 17 Q107 12 101 15 L80 39 Z" fill="url(#sh_earGrad)" />
+                <path d="M99 49 L102 22 L86 39 Z" fill="#E8D8CC" />
+                <path d="M100 46 Q94 41 89 45" stroke="#FAF8F5" stroke-width="2.4" stroke-linecap="round" fill="none" />
+                <path d="M99 39 Q95 36 92 39" stroke="#FAF8F5" stroke-width="1.8" stroke-linecap="round" fill="none" />
+              </g>
+              <path d="M34 62 C34 44 49 34 70 34 C91 34 106 44 106 62 L113 73 L105 79 L109 86 L95 93 C88 104 79 111 70 112 C61 111 52 104 45 93 L31 86 L35 79 L27 73 Z" fill="url(#sh_furGrad)" />
+              <path d="M35 74 C36 58 44 52 54 53 C61 54 66 56 67 48 L70 37 L73 48 C74 56 79 54 86 53 C96 52 104 58 105 74 L109 79 L102 84 L105 88 L93 93 C86 103 78 110 70 111 C62 110 54 103 47 93 L35 88 L38 84 L31 79 Z" fill="#FAF8F5" />
+              <path d="M62 72 Q70 70 78 72 L76 83 Q70 85 64 83 Z" fill="#ECE4DB" opacity="0.6" />
+              <g class="shiny-eyes">
+                <path d="M45 65 Q53 58 60 64" stroke="#362620" stroke-width="2.6" stroke-linecap="round" fill="none" />
+                <path d="M78 64 Q87 57 96 65 Q87 71 78 64 Z" fill="#362620" />
+                <ellipse cx="87" cy="64.5" rx="5.1" ry="4" transform="rotate(7 87 64.5)" fill="#FFFFFF" />
+                <circle cx="86.7" cy="64.5" r="3.6" fill="url(#sh_iceEye)" />
+                <circle cx="86.7" cy="64.5" r="1.7" fill="#0F172A" />
+                <circle cx="88.1" cy="63" r="1.4" fill="#FFFFFF" />
+              </g>
+              <path d="M62.5 81 Q70 77 77.5 81 Q74.5 88.5 70 88.5 Q65.5 88.5 62.5 81 Z" fill="#462A22" />
+              <path d="M67 80.5 Q70 79 73 80.5 Q72.2 87 70 87 Q67.8 87 67 80.5 Z" fill="#D4848B" />
+              <ellipse cx="66.2" cy="83" rx="1.2" ry="0.8" transform="rotate(-20 66.2 83)" fill="#26140F" />
+              <ellipse cx="73.8" cy="83" rx="1.2" ry="0.8" transform="rotate(20 73.8 83)" fill="#26140F" />
+              <ellipse cx="69.5" cy="80.3" rx="1.8" ry="0.7" fill="#F2BCC2" opacity="0.75" />
+              <g class="shiny-tongue">
+                <path d="M70 88.4 L70 91.6" stroke="#4D352B" stroke-width="1.6" stroke-linecap="round" />
+                <path d="M61 92 C63 98.4 66.5 100.5 70 100.5 C73.5 100.5 77 98.4 79 92 C75.5 94.4 72.4 94.1 70 92 C67.6 94.1 64.5 94.4 61 92 Z" fill="#2D1512" />
+                <path d="M65 94.5 C65 93 75 93 75 94.5 L74.4 101.2 C74.1 104.5 72.2 106.4 70 106.4 C67.8 106.4 65.9 104.5 65.6 101.2 Z" fill="url(#sh_tongueGrad)" stroke="#BD495D" stroke-width="0.7" />
+                <path d="M70 94.8 L70 102.4" stroke="#B64357" stroke-width="1" stroke-linecap="round" opacity="0.65" />
+                <ellipse cx="67.8" cy="98.5" rx="1.1" ry="2.2" fill="#FFD1D8" opacity="0.55" />
+              </g>
+            </g>
+          </g>
+        </svg>
+      </div>
+      <div class="shiny-title">¡Hola, Shiny!</div>
+      <div class="shiny-sub">Toca en cualquier lugar o pulsa Escape para volver</div>
+    </div>
+  </div>
+
+  <script src="nuka_mascot_demo.js"></script>
+</body>
+</html>

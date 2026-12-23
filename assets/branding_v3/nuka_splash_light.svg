@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920" role="img" aria-label="Nuka - Splash screen tema claro">
+  <defs>
+    <radialGradient id="spGlowL" cx="50%" cy="46%" r="42%">
+      <stop offset="0%" stop-color="#0369A1" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#F3EEE7" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="spEarL" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3C261B" />
+      <stop offset="48%" stop-color="#845741" />
+      <stop offset="100%" stop-color="#A1725A" />
+    </linearGradient>
+    <radialGradient id="spFurL" cx="50%" cy="42%" r="58%">
+      <stop offset="0%" stop-color="#A9785E" />
+      <stop offset="65%" stop-color="#845741" />
+      <stop offset="100%" stop-color="#492E22" />
+    </radialGradient>
+    <radialGradient id="spEyeL" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E0F2FE" />
+      <stop offset="65%" stop-color="#7DD3FC" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </radialGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="#F3EEE7" />
+  <rect width="1080" height="1920" fill="url(#spGlowL)" />
+  <g transform="translate(360, 720) scale(2.57)">
+    <g transform="translate(0, 5)">
+      <path d="M39 54 L33 17 Q33 12 39 15 L60 39 Z" fill="url(#spEarL)" />
+      <path d="M41 49 L38 22 L54 39 Z" fill="#E8D8CC" />
+      <path d="M101 54 L107 17 Q107 12 101 15 L80 39 Z" fill="url(#spEarL)" />
+      <path d="M99 49 L102 22 L86 39 Z" fill="#E8D8CC" />
+      <path d="M34 62 C34 44 49 34 70 34 C91 34 106 44 106 62 L113 73 L105 79 L109 86 L95 93 C88 104 79 111 70 112 C61 111 52 104 45 93 L31 86 L35 79 L27 73 Z" fill="url(#spFurL)" />
+      <path d="M35 74 C36 58 44 52 54 53 C61 54 66 56 67 48 L70 37 L73 48 C74 56 79 54 86 53 C96 52 104 58 105 74 L109 79 L102 84 L105 88 L93 93 C86 103 78 110 70 111 C62 110 54 103 47 93 L35 88 L38 84 L31 79 Z" fill="#FAF8F5" />
+      <path d="M44 65 Q53 57 62 64 Q53 71 44 65 Z" fill="#362620" />
+      <path d="M78 64 Q87 57 96 65 Q87 71 78 64 Z" fill="#362620" />
+      <ellipse cx="53" cy="64.5" rx="5.1" ry="4" transform="rotate(-7 53 64.5)" fill="#FFFFFF" />
+      <ellipse cx="87" cy="64.5" rx="5.1" ry="4" transform="rotate(7 87 64.5)" fill="#FFFFFF" />
+      <circle cx="53.3" cy="64.5" r="3.6" fill="url(#spEyeL)" />
+      <circle cx="86.7" cy="64.5" r="3.6" fill="url(#spEyeL)" />
+      <circle cx="53.3" cy="64.5" r="1.7" fill="#0F172A" />
+      <circle cx="86.7" cy="64.5" r="1.7" fill="#0F172A" />
+      <path d="M62.5 81 Q70 77 77.5 81 Q74.5 88.5 70 88.5 Q65.5 88.5 62.5 81 Z" fill="#462A22" />
+      <path d="M67 80.5 Q70 79 73 80.5 Q72.2 87 70 87 Q67.8 87 67 80.5 Z" fill="#D4848B" />
+      <path d="M70 88.4 L70 91.6" stroke="#4D352B" stroke-width="1.6" stroke-linecap="round" />
+      <path d="M58.5 91.2 C61.5 95.2 66.8 95.4 70 91.8 C73.2 95.4 78.5 95.2 81.5 91.2" stroke="#4D352B" stroke-width="1.9" stroke-linecap="round" fill="none" />
+    </g>
+  </g>
+  <text x="540" y="1165" text-anchor="middle" fill="#231C18" font-family="'Plus Jakarta Sans', 'Segoe UI', Roboto, system-ui, sans-serif" font-size="76" font-weight="700" letter-spacing="-2">Nuka</text>
+</svg>

@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;" />
+  <title>Nuka - Wireframes Lo-Fi (v3.0)</title>
+  <link rel="stylesheet" href="nuka_design_system.css" />
+  <style>
+    .wf-page {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 30px 24px 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+    }
+
+    .wf-intro {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .wf-intro h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+    .wf-intro p { margin: 0; font-size: 14px; color: var(--muted); max-width: 640px; line-height: 1.5; }
+
+    .wf-sec { display: flex; flex-direction: column; gap: 16px; }
+    .wf-sec h2 { margin: 0; font-size: 18px; font-weight: 700; }
+
+    .ia-card {
+      padding: 20px;
+      border-radius: var(--r-lg);
+      border: 1px solid var(--border);
+      background: var(--card-solid);
+      overflow-x: auto;
+    }
+
+    .wf-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 22px;
+    }
+    .wf-grid.mode-mobile { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+
+    .wf-bundle {
+      padding: 20px;
+      border-radius: var(--r-lg);
+      border: 1px solid var(--border);
+      background: var(--card-solid);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .wf-bundle h3 { margin: 0; font-size: 15.5px; }
+    .wf-bundle-sub { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+
+    .wf-pair {
+      display: flex;
+      gap: 20px;
+      align-items: flex-start;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* Lo-Fi Phone 9:20 */
+    .wf-phone {
+      width: 244px;
+      aspect-ratio: 9 / 20;
+      border: 2px solid var(--border-strong);
+      border-radius: 28px;
+      padding: 12px 11px 8px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .wf-notch {
+      width: 58px;
+      height: 5px;
+      border-radius: 99px;
+      background: var(--border-strong);
+      margin: 0 auto 2px;
+    }
+
+    /* Lo-Fi Desktop 16:9 */
+    .wf-desktop {
+      width: 100%;
+      max-width: 760px;
+      aspect-ratio: 16 / 9;
+      border: 2px solid var(--border-strong);
+      border-radius: 14px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .wf-dbar {
+      height: 26px;
+      border-bottom: 1px solid var(--border-strong);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .wf-dbody {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 118px 1fr;
+      min-height: 0;
+    }
+    .wf-rail {
+      border-right: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      padding: 9px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .wf-dmain {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .wf-split {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    /* Neutral Lo-Fi blocks */
+    .bx {
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: var(--card-solid);
+      padding: 6px 8px;
+      font-size: 10px;
+      color: var(--fg-secondary);
+      line-height: 1.4;
+    }
+    .bx-soft { background: var(--surface); border-color: var(--border); }
+    .bx-dash { border-style: dashed; background: transparent; color: var(--muted); }
+    .bx-fill { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; text-align: center; }
+    .bx-pill { border-radius: 999px; }
+    .bx-circle { border-radius: 999px; display: flex; align-items: center; justify-content: center; text-align: center; flex-direction: column; }
+
+    .wf-row { display: flex; gap: 6px; align-items: center; }
+    .wf-between { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .wf-col { display: flex; flex-direction: column; gap: 6px; }
+
+    .wf-line {
+      border-top: 1px dashed var(--border-strong);
+      margin: 6px 0;
+      text-align: center;
+      height: 1px;
+    }
+    .wf-line span {
+      position: relative;
+      top: -8px;
+      background: var(--bg);
+      padding: 0 7px;
+      font-size: 8.5px;
+      color: var(--muted);
+    }
+
+    .wf-bnav {
+      margin-top: auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 3px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-strong);
+    }
+    .wf-tab {
+      text-align: center;
+      font-size: 8px;
+      padding: 5px 2px;
+      border-radius: 8px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .wf-tab.on { background: var(--surface-2); color: var(--fg); font-weight: 700; }
+
+    .wf-rtab {
+      font-size: 9.5px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .wf-rtab.on { background: var(--surface-2); color: var(--fg); font-weight: 700; }
+
+    .wf-notes {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 8px 16px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--fg-secondary);
+    }
+    .wf-note { display: flex; gap: 8px; align-items: flex-start; line-height: 1.45; }
+    .num {
+      width: 18px;
+      height: 18px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      color: var(--fg);
+      font-size: 10px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .hide-mobile .wf-phone { display: none; }
+    .hide-desktop .wf-desktop { display: none; }
+
+    .flow-card {
+      padding: 18px;
+      border-radius: var(--r-lg);
+      border: 1px solid var(--border);
+      background: var(--card-solid);
+      overflow-x: auto;
+    }
+    .flow-card h3 { margin: 0 0 10px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header class="suite-nav">
+    <a class="suite-brand" href="index.html">
+      <span class="brand-dot" data-nuka-mascot data-state="idle"></span>
+      <span>Nuka</span>
+    </a>
+    <nav class="suite-links" aria-label="Navegación de la suite">
+      <a class="suite-link" href="index.html">Inicio</a>
+      <a class="suite-link" href="moodboard.html">Moodboard</a>
+      <a class="suite-link active" href="wireframes.html">Wireframes</a>
+      <a class="suite-link" href="demo.html">Demo</a>
+    </nav>
+    <div class="suite-controls">
+      <div class="ctrl-seg" role="group" aria-label="Vista">
+        <button class="ctrl-btn active" data-vp="both" aria-pressed="true">Lado a lado</button>
+        <button class="ctrl-btn" data-vp="mobile" aria-pressed="false">Android 9:20</button>
+        <button class="ctrl-btn" data-vp="desktop" aria-pressed="false">Windows 16:9</button>
+      </div>
+      <div class="ctrl-seg" role="group" aria-label="Tema">
+        <button class="ctrl-btn active" data-set-theme="light"><span data-icon="sun" data-size="14"></span>Claro</button>
+        <button class="ctrl-btn" data-set-theme="dark"><span data-icon="moon" data-size="14"></span>Oscuro</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wf-page" id="wf-root">
+    <div class="wf-intro">
+      <div>
+        <h1>Wireframes estructurales (4 pestañas simples)</h1>
+        <p>
+          Estructura depurada para usuarios de 16 a 60 años: <strong>Inicio</strong>, <strong>Chat</strong>, <strong>Pendientes</strong> y <strong>Ajustes</strong>. Sin pestañas sobrantes ni tecnicismos en primer plano.
+        </p>
+      </div>
+    </div>
+
+    <!-- IA MAP -->
+    <section class="wf-sec">
+      <h2>Mapa de navegación</h2>
+      <div class="ia-card">
+        <svg viewBox="0 0 820 170" width="100%" style="min-width:600px;display:block">
+          <style>
+            .n { fill: var(--bg); stroke: var(--border-strong); stroke-width: 1.5; }
+            .t { fill: var(--fg); font-family: system-ui, sans-serif; font-size: 12px; font-weight: 700; text-anchor: middle; }
+            .s { fill: var(--muted); font-family: system-ui, sans-serif; font-size: 10px; text-anchor: middle; }
+            .e { stroke: var(--border-strong); stroke-width: 1.4; fill: none; }
+          </style>
+          <rect x="300" y="10" width="220" height="42" rx="12" class="n" />
+          <text x="410" y="29" class="t">App Nuka</text>
+          <text x="410" y="43" class="s">Android 9:20 · Windows 11 16:9</text>
+
+          <path d="M410 52 L410 72 M110 72 L710 72 M110 72 L110 92 M310 72 L310 92 M510 72 L510 92 M710 72 L710 92" class="e" />
+
+          <rect x="24" y="92" width="172" height="62" rx="12" class="n" />
+          <text x="110" y="114" class="t">1. Inicio</text>
+          <text x="110" y="130" class="s">Nuka libre + Hablar</text>
+          <text x="110" y="144" class="s">1 aviso si hay pendientes</text>
+
+          <rect x="224" y="92" width="172" height="62" rx="12" class="n" />
+          <text x="310" y="114" class="t">2. Chat</text>
+          <text x="310" y="130" class="s">Mensajería limpia</text>
+          <text x="310" y="144" class="s">Externo + Chat limpio</text>
+
+          <rect x="424" y="92" width="172" height="62" rx="12" class="n" />
+          <text x="510" y="114" class="t">3. Pendientes</text>
+          <text x="510" y="130" class="s">Confirmar / Editar / No</text>
+          <text x="510" y="144" class="s">Aviso web + Datos extra</text>
+
+          <rect x="624" y="92" width="172" height="62" rx="12" class="n" />
+          <text x="710" y="114" class="t">4. Ajustes</text>
+          <text x="710" y="130" class="s">Tema · Privacidad · Funciones</text>
+          <text x="710" y="144" class="s">Recuerdos + Estado local</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- 4 SCREENS -->
+    <section class="wf-sec">
+      <h2>Pantallas clave</h2>
+      <div class="wf-grid" id="wf-grid">
+        <!-- 1. INICIO -->
+        <article class="wf-bundle">
+          <div>
+            <h3>1 · Inicio (Voz y calma)</h3>
+            <p class="wf-bundle-sub">Nuka respira directamente sobre el lienzo claro. Un solo botón principal y cero ruido.</p>
+          </div>
+          <div class="wf-pair">
+            <div class="wf-phone">
+              <div class="wf-notch"></div>
+              <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">
+                <div class="bx bx-circle bx-dash" style="width:120px;height:120px">
+                  <strong>1 · Nuka</strong>
+                  <span style="font-size:8.5px;color:var(--muted)">sin recuadro</span>
+                </div>
+                <div style="text-align:center;font-size:11px;font-weight:700">¿En qué te ayudo hoy?</div>
+                <div class="bx bx-fill bx-pill" style="width:92%;padding:11px">2 · Mantener para hablar</div>
+                <div style="font-size:9px;color:var(--muted)">3 · Manos libres [OFF]</div>
+                <div class="bx bx-dash bx-pill" style="font-size:8.5px">4 · Detener (solo si habla/escucha)</div>
+              </div>
+              <div class="bx bx-soft wf-between" style="font-size:9px">
+                <span>5 · 2 confirmaciones pendientes</span><span>→</span>
+              </div>
+              <div class="wf-bnav">
+                <div class="wf-tab on">Inicio</div>
+                <div class="wf-tab">Chat</div>
+                <div class="wf-tab">Pendientes</div>
+                <div class="wf-tab">Ajustes</div>
+              </div>
+            </div>
+
+            <div class="wf-desktop">
+              <div class="wf-dbar"><span>Nuka - Windows 11</span><span>- □ ×</span></div>
+              <div class="wf-dbody">
+                <div class="wf-rail">
+                  <div class="wf-rtab on">Inicio</div>
+                  <div class="wf-rtab">Chat</div>
+                  <div class="wf-rtab">Pendientes (2)</div>
+                  <div class="wf-rtab">Ajustes</div>
+                </div>
+                <div class="wf-dmain">
+                  <div class="wf-split">
+                    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">
+                      <div class="bx bx-circle bx-dash" style="width:118px;height:118px"><strong>1 · Nuka</strong><span style="font-size:8.5px">libre en lienzo</span></div>
+                      <div style="font-size:12px;font-weight:700">¿En qué te ayudo hoy?</div>
+                      <div class="bx bx-fill bx-pill" style="width:70%;padding:9px">2 · Mantener para hablar</div>
+                      <div style="font-size:9px;color:var(--muted)">3 · Manos libres · 4 · Detener (contextual)</div>
+                    </div>
+                    <div class="wf-col" style="justify-content:center">
+                      <div class="bx bx-soft"><strong>5 · Pendientes (2)</strong><br />Pagar 120 € a Proveedor BCN</div>
+                      <div class="bx"><strong>Recientes</strong><br />• Viaje y factura semanal<br />• Cena viernes (ES / EN)</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="wf-notes">
+            <div class="wf-note"><span class="num">1</span>Nuka libre sobre el fondo crema (mantiene gesto de caricia).</div>
+            <div class="wf-note"><span class="num">2</span>Botón principal grande y táctil (≥ 48 dp).</div>
+            <div class="wf-note"><span class="num">3</span>Conmutador discreto de manos libres debajo.</div>
+            <div class="wf-note"><span class="num">4</span>"Detener" solo aparece cuando hace falta (al escuchar o hablar).</div>
+            <div class="wf-note"><span class="num">5</span>Máximo 1 aviso en móvil solo si hay pendientes; columna serena en Windows.</div>
+          </div>
+        </article>
+
+        <!-- 2. CHAT -->
+        <article class="wf-bundle">
+          <div>
+            <h3>2 · Chat limpio + Contenido externo + "Hola, Shiny" centrado</h3>
+            <p class="wf-bundle-sub">Sin etiquetas técnicas por burbuja. Separador humano y overlay centrado para el Easter Egg.</p>
+          </div>
+          <div class="wf-pair">
+            <div class="wf-phone">
+              <div class="wf-notch"></div>
+              <div class="wf-between" style="padding:2px 2px">
+                <strong style="font-size:10.5px">1 · [nuka] Esta semana</strong>
+                <span style="font-size:9px;color:var(--muted)">Chat limpio</span>
+              </div>
+              <div class="bx bx-soft" style="align-self:flex-end;width:76%">¿A qué hora es la cena?</div>
+              <div class="bx" style="width:86%">
+                <div style="font-size:8.5px;color:var(--muted);margin-bottom:3px">2 · ▸ Ver qué consulté</div>
+                El viernes a las 21:00.
+                <div style="text-align:right;font-size:8px;color:var(--muted)">3 · [bandera sutil]</div>
+              </div>
+              <div class="wf-line"><span>4 · Contenido externo · protegido</span></div>
+              <div class="bx bx-soft" style="font-size:9px">Correo de Proveedor BCN (120 €)…<br /><strong>5 · Empezar chat limpio →</strong></div>
+              <div class="wf-row" style="margin-top:auto">
+                <div class="bx bx-pill" style="flex:1">Escribe un mensaje…</div>
+                <div class="bx bx-fill bx-pill" style="padding:6px 10px">↑</div>
+              </div>
+              <div class="wf-bnav">
+                <div class="wf-tab">Inicio</div>
+                <div class="wf-tab on">Chat</div>
+                <div class="wf-tab">Pendientes</div>
+                <div class="wf-tab">Ajustes</div>
+              </div>
+            </div>
+
+            <div class="wf-desktop">
+              <div class="wf-dbar"><span>Nuka - Chat</span><span>- □ ×</span></div>
+              <div class="wf-dbody">
+                <div class="wf-rail">
+                  <div class="wf-rtab">Inicio</div>
+                  <div class="wf-rtab on">Chat</div>
+                  <div class="wf-rtab">Pendientes (2)</div>
+                  <div class="wf-rtab">Ajustes</div>
+                </div>
+                <div class="wf-dmain" style="position:relative">
+                  <div class="wf-between">
+                    <strong style="font-size:11px">1 · [nuka] Preparativos de la semana</strong>
+                    <span class="bx bx-pill" style="padding:3px 9px">5 · Empezar chat limpio</span>
+                  </div>
+                  <div class="wf-col" style="flex:1;max-width:520px;width:100%;margin:0 auto">
+                    <div class="bx bx-soft" style="align-self:flex-end;width:62%">¿A qué hora reservamos el viernes?</div>
+                    <div class="bx" style="width:74%">
+                      <div style="font-size:8.5px;color:var(--muted)">2 · ▸ Ver qué consulté</div>
+                      A las 21:00. Idiomas ES/EN nativos; otros en texto local.
+                    </div>
+                    <div class="wf-line"><span>4 · A partir de aquí hay contenido externo · protegido</span></div>
+                    <div class="bx bx-soft" style="width:80%">Resumen del correo externo · Revisar en Pendientes →</div>
+                  </div>
+                  <div class="bx bx-dash" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:172px;font-size:8.5px;text-align:center;background:var(--card-solid);box-shadow:var(--shadow-sm)">
+                    <strong>6 · "Hola, Shiny"</strong><br />Overlay centrado con blur<br />Nuka grande · 4,5 s
+                  </div>
+                  <div class="wf-row" style="max-width:520px;width:100%;margin:0 auto">
+                    <div class="bx bx-pill" style="flex:1">Escribe un mensaje…</div>
+                    <div class="bx bx-fill bx-pill" style="padding:6px 12px">Enviar</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="wf-notes">
+            <div class="wf-note"><span class="num">1</span>Avatar compacto reactivo de Nuka en cabecera.</div>
+            <div class="wf-note"><span class="num">2</span>Trazas limpias de herramientas en texto discreto "Ver qué consulté" (0 tokens &lt;think&gt; en UI).</div>
+            <div class="wf-note"><span class="num">3</span>Icono de reporte tenue por mensaje (sin texto repetido).</div>
+            <div class="wf-note"><span class="num">4</span>Divisor humano claro al entrar correo o contenido externo.</div>
+            <div class="wf-note"><span class="num">5</span>Botón directo "Empezar chat limpio" (hilo nuevo sin arrastre).</div>
+            <div class="wf-note"><span class="num">6</span>"Hola, Shiny" abre overlay centrado en toda la pantalla (4,5 s).</div>
+          </div>
+        </article>
+
+        <!-- 3. PENDIENTES -->
+        <article class="wf-bundle">
+          <div>
+            <h3>3 · Pendientes (Confirmaciones estilo banca)</h3>
+            <p class="wf-bundle-sub">Máxima claridad humana + alerta de web sospechosa + verificación discreta al pie.</p>
+          </div>
+          <div class="wf-pair">
+            <div class="wf-phone">
+              <div class="wf-notch"></div>
+              <strong style="font-size:11px">Pendientes (2)</strong>
+              <div class="bx wf-col" style="padding:9px">
+                <strong>1 · Pagar 120 € a Proveedor BCN</strong>
+                <span style="font-size:8.5px;color:var(--muted)">Caduca en 12 min</span>
+                <div class="bx bx-dash" style="font-size:8.5px">2 · ¡Ojo! Imita a pagos-bcn.es<br />Real: <code>xn--pags-bcn-j4a.es</code></div>
+                <span style="font-size:8.5px">3 · <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg> Verificado en tu dispositivo</span>
+                <div class="wf-row">
+                  <div class="bx" style="flex:1;text-align:center">Rechazar</div>
+                  <div class="bx" style="flex:1;text-align:center">Editar</div>
+                  <div class="bx bx-fill" style="flex:1.2">Confirmar</div>
+                </div>
+                <span style="font-size:8px;color:var(--muted);text-align:center">4 · Ver detalles técnicos ▾</span>
+              </div>
+              <div class="bx wf-col" style="padding:9px">
+                <strong>5 · ¿Qué fecha propones?</strong>
+                <div class="wf-row">
+                  <div class="bx" style="flex:1">28 de diciembre</div>
+                  <div class="bx bx-fill" style="padding:6px 10px">Enviar</div>
+                </div>
+              </div>
+              <div class="wf-bnav">
+                <div class="wf-tab">Inicio</div>
+                <div class="wf-tab">Chat</div>
+                <div class="wf-tab on">Pendientes</div>
+                <div class="wf-tab">Ajustes</div>
+              </div>
+            </div>
+
+            <div class="wf-desktop">
+              <div class="wf-dbar"><span>Nuka - Pendientes</span><span>- □ ×</span></div>
+              <div class="wf-dbody">
+                <div class="wf-rail">
+                  <div class="wf-rtab">Inicio</div>
+                  <div class="wf-rtab">Chat</div>
+                  <div class="wf-rtab on">Pendientes (2)</div>
+                  <div class="wf-rtab">Ajustes</div>
+                </div>
+                <div class="wf-dmain">
+                  <div class="wf-split" style="grid-template-columns:0.85fr 1.15fr">
+                    <div class="wf-col">
+                      <div class="bx bx-soft"><strong>Pagar 120 € a Proveedor BCN</strong><br /><span style="color:var(--muted)">Caduca en 12 min</span></div>
+                      <div class="bx"><strong>Responder a Proveedor BCN</strong><br /><span style="color:var(--muted)">Falta una fecha</span></div>
+                    </div>
+                    <div class="bx wf-col" style="padding:12px">
+                      <strong>1 · Pagar 120 € a Proveedor BCN</strong>
+                      <div class="bx bx-dash">2 · ¡Ojo! Esta web parece imitar a pagos-bcn.es · Real: <code>xn--pags-bcn-j4a.es</code></div>
+                      <span style="font-size:9px">3 · <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg> Verificado en tu dispositivo</span>
+                      <div class="wf-row" style="margin-top:auto">
+                        <div class="bx" style="flex:1;text-align:center">Rechazar</div>
+                        <div class="bx" style="flex:1;text-align:center">Editar</div>
+                        <div class="bx bx-fill" style="flex:1.2">Confirmar</div>
+                      </div>
+                      <span style="font-size:8.5px;color:var(--muted)">4 · Ver detalles técnicos (JSON / hash) ▾</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="wf-notes">
+            <div class="wf-note"><span class="num">1</span>Acción e importe claros de un vistazo.</div>
+            <div class="wf-note"><span class="num">2</span>Alerta en lenguaje directo ante direcciones web sospechosas.</div>
+            <div class="wf-note"><span class="num">3</span>Confianza sencilla ("Verificado en tu dispositivo" con icono SVG <code>shieldCheck</code>).</div>
+            <div class="wf-note"><span class="num">4</span>Payload canónico y firma técnica guardados tras enlace discreto.</div>
+            <div class="wf-note"><span class="num">5</span>Pregunta directa de datos faltantes sin pasos innecesarios.</div>
+          </div>
+        </article>
+
+        <!-- 4. AJUSTES -->
+        <article class="wf-bundle">
+          <div>
+            <h3>4 · Ajustes (3 bloques nativos limpios)</h3>
+            <p class="wf-bundle-sub">Apariencia e idioma, Privacidad y seguridad (con Recuerdos y Estado local) y Funciones.</p>
+          </div>
+          <div class="wf-pair">
+            <div class="wf-phone">
+              <div class="wf-notch"></div>
+              <strong style="font-size:11px">Ajustes</strong>
+              <div style="font-size:8.5px;color:var(--muted);font-weight:700">1 · Apariencia e idioma</div>
+              <div class="bx wf-between"><span>Aspecto</span><span>[Claro | Oscuro]</span></div>
+              <div class="bx wf-between"><span>Idioma y voz</span><span>Español →</span></div>
+              <div style="font-size:8.5px;color:var(--muted);font-weight:700;margin-top:2px">2 · Privacidad y seguridad</div>
+              <div class="bx wf-between"><span>Confirmar pagos/envíos</span><span>[ON]</span></div>
+              <div class="bx wf-between"><span>Separar correos ext.</span><span>[ON]</span></div>
+              <div class="bx wf-between"><span>Qué recuerda Nuka</span><span>→</span></div>
+              <div class="bx wf-between"><span>Estado en casa</span><span>Conectado →</span></div>
+              <div style="font-size:8.5px;color:var(--muted);font-weight:700;margin-top:2px">3 · Funciones</div>
+              <div class="bx wf-between"><span>Voz · Agenda · Próximas</span><span>→</span></div>
+              <div class="wf-bnav">
+                <div class="wf-tab">Inicio</div>
+                <div class="wf-tab">Chat</div>
+                <div class="wf-tab">Pendientes</div>
+                <div class="wf-tab on">Ajustes</div>
+              </div>
+            </div>
+
+            <div class="wf-desktop">
+              <div class="wf-dbar"><span>Nuka - Ajustes</span><span>- □ ×</span></div>
+              <div class="wf-dbody">
+                <div class="wf-rail">
+                  <div class="wf-rtab">Inicio</div>
+                  <div class="wf-rtab">Chat</div>
+                  <div class="wf-rtab">Pendientes (2)</div>
+                  <div class="wf-rtab on">Ajustes</div>
+                </div>
+                <div class="wf-dmain">
+                  <div class="wf-split" style="grid-template-columns:1fr 1fr">
+                    <div class="wf-col">
+                      <strong style="font-size:10px;color:var(--muted)">1 · Apariencia e idioma</strong>
+                      <div class="bx wf-between"><span>Aspecto</span><span>Claro / Oscuro</span></div>
+                      <div class="bx wf-between"><span>Idioma (ES / EN)</span><span>Configurar →</span></div>
+                      <strong style="font-size:10px;color:var(--muted);margin-top:4px">3 · Funciones</strong>
+                      <div class="bx wf-between"><span>Voz y conversación</span><span>[ON]</span></div>
+                      <div class="bx wf-between"><span>Agenda y recordatorios</span><span>[ON]</span></div>
+                      <div class="bx wf-between"><span>Próximamente</span><span>Ver →</span></div>
+                    </div>
+                    <div class="wf-col">
+                      <strong style="font-size:10px;color:var(--muted)">2 · Privacidad y seguridad</strong>
+                      <div class="bx wf-between"><span>Pedir confirmación al pagar/enviar</span><span>[ON]</span></div>
+                      <div class="bx wf-between"><span>Separar correos externos</span><span>[ON]</span></div>
+                      <div class="bx wf-between"><span>Reducir animaciones</span><span>[OFF]</span></div>
+                      <div class="bx wf-between"><span>Qué recuerda Nuka</span><span>Gestionar →</span></div>
+                      <div class="bx wf-between"><span>Estado de tu servidor local</span><span>En línea →</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="wf-notes">
+            <div class="wf-note"><span class="num">1</span>Tema Claro por defecto y opciones de idioma comprensibles.</div>
+            <div class="wf-note"><span class="num">2</span>Reglas en español cotidiano + filas simples para Recuerdos y Estado local.</div>
+            <div class="wf-note"><span class="num">3</span>Funciones activas limpias y "Próximamente" sin etiquetas técnicas.</div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SIMPLE HUMAN FLOWS -->
+    <section class="wf-sec">
+      <h2>Flujos clave en lenguaje cotidiano</h2>
+      <div class="flow-card">
+        <h3>Hablar con Nuka · Contenido externo · Confirmar una acción</h3>
+        <svg viewBox="0 0 880 74" width="100%" style="min-width:640px;display:block">
+          <style>
+            .fb { fill: var(--bg); stroke: var(--border-strong); stroke-width: 1.4; }
+            .ft { fill: var(--fg); font-family: system-ui, sans-serif; font-size: 11px; font-weight: 700; text-anchor: middle; }
+            .fs { fill: var(--muted); font-family: system-ui, sans-serif; font-size: 9.5px; text-anchor: middle; }
+            .fa { stroke: var(--primary); stroke-width: 1.5; fill: none; }
+          </style>
+          <rect x="6" y="12" width="154" height="48" rx="12" class="fb" /><text x="83" y="33" class="ft">Mantener para hablar</text><text x="83" y="47" class="fs">Nuka escucha</text>
+          <path d="M160 36 L186 36" class="fa" />
+          <rect x="186" y="12" width="156" height="48" rx="12" class="fb" /><text x="264" y="33" class="ft">Responde o interrumpe</text><text x="264" y="47" class="fs">"Detener" solo si hace falta</text>
+          <path d="M342 36 L368 36" class="fa" />
+          <rect x="368" y="12" width="160" height="48" rx="12" class="fb" /><text x="448" y="33" class="ft">Si entra correo externo</text><text x="448" y="47" class="fs">Separador + Chat limpio</text>
+          <path d="M528 36 L554 36" class="fa" />
+          <rect x="554" y="12" width="154" height="48" rx="12" class="fb" /><text x="631" y="33" class="ft">Si va a pagar o enviar</text><text x="631" y="47" class="fs">Pasa a Pendientes</text>
+          <path d="M708 36 L734 36" class="fa" />
+          <rect x="734" y="12" width="140" height="48" rx="12" class="fb" /><text x="804" y="33" class="ft">Confirmas en 1 toque</text><text x="804" y="47" class="fs">Verificado en tu equipo</text>
+        </svg>
+      </div>
+    </section>
+  </main>
+
+  <script src="nuka_mascot.js"></script>
+  <script src="wireframes_page.js"></script>
+</body>
+</html>

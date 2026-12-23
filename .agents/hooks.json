@@ -1,0 +1,39 @@
+{
+  "nuka-safety-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ./hooks/pre_tool_guard.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "nuka-hygiene-tracker": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ./hooks/post_tool_hygiene.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "nuka-gate-reminder": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python ./hooks/stop_gate_check.py",
+        "timeout": 10
+      }
+    ]
+  }
+}

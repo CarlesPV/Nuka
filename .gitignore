@@ -1,0 +1,122 @@
+# =============================================================================
+# Nuka - .gitignore endurecido para repositorio publico (v5.4.0)
+# =============================================================================
+
+# --- Secretos, claves, certificados y datos privados (NUNCA versionar) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.p8
+*.enc
+*.age
+*.gpg
+id_ed25519*
+id_rsa*
+wg*.conf
+vault_header.json
+tombstones_ledger.enc
+*recovery*kit*
+*bip39*
+evals/certs/
+evals/reports/
+/secrets/
+
+# --- Bases de datos locales y almacenamiento cifrado ---
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+/data/
+/backups/
+/blobs/
+
+# --- Modelos IA y pesos locales (gestionados por models.lock.json) ---
+/models/
+*.gguf
+*.onnx
+*.bin
+!evals/fuzz_corpus/**
+*.safetensors
+*.pkl
+*.pickle
+*.pt
+*.pth
+*.ckpt
+*.joblib
+*.h5
+*.hdf5
+*.keras
+*.dill
+*.cloudpickle
+*.mar
+
+# --- Rust ---
+/target/
+**/*.rs.bk
+*.pdb
+Cargo.lock.bak
+fuzz/artifacts/
+fuzz/corpus/
+mutants.out*/
+
+# --- Python / uv ---
+.venv/
+**/.venv/
+.uv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.ipynb_checkpoints/
+*.egg-info/
+/dist/
+/build/
+
+# --- Node / Promptfoo (evals solo dev) ---
+node_modules/
+**/node_modules/
+.promptfoo/
+
+# --- Flutter / Dart / Android / Windows client ---
+client_flutter/.dart_tool/
+client_flutter/.packages
+client_flutter/build/
+client_flutter/.flutter-plugins
+client_flutter/.flutter-plugins-dependencies
+client_flutter/android/.gradle/
+client_flutter/android/local.properties
+client_flutter/android/key.properties
+**/key.properties
+**/google-services.json
+client_flutter/windows/flutter/ephemeral/
+
+# --- Temporales de documentacion y QA ---
+*.preview.pdf
+*.tmp
+*.bak
+~$*.docx
+
+# --- Entregables binarios generados (publicar en GitHub Releases) ---
+/docs_oficiales/
+
+# --- IDEs y SO ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini

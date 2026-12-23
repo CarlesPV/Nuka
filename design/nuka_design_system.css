@@ -1,0 +1,648 @@
+/* ==========================================================================
+   Nuka Design System - Official Base v3.0 (Spec v5.4.0)
+   Locked: Palette A (Hielo) · Typography A (Plus Jakarta Sans + JetBrains Mono)
+   Default Theme: Light (#F3EEE7) · Secondary: Dark (#0F1415)
+   100% offline-safe, human-first consumer UX (ages 16-60).
+   ========================================================================== */
+
+:root {
+  /* Typography A (offline-safe system fallbacks) */
+  --font-sans: "Plus Jakarta Sans", "Segoe UI Variable Text", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Segoe UI Variable Display", "Segoe UI", Roboto, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, ui-monospace, monospace;
+
+  /* Spacing Scale (4px base) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  /* Radius Scale (harmonized with Nuka squircle DNA) */
+  --r-xs: 8px;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-xl: 26px;
+  --r-squircle: 30px;
+  --r-pill: 999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-slow: 360ms;
+
+  /* Semantic Fixed Hues (aligned with branding_v3 badges) */
+  --hue-amber: #F59E0B;
+  --hue-rose: #E11D48;
+  --hue-emerald: #10B981;
+  --hue-slate: #64748B;
+  --hue-shiny: #FBBF24;
+  --hue-pet: #FB7185;
+}
+
+/* ==========================================================================
+   LIGHT THEME (DEFAULT) - Warm Cream + Earth + Ice Blue (#0369A1)
+   ========================================================================== */
+:root,
+[data-theme="light"] {
+  --bg: #f3eee7;
+  --bg-elevated: #f8f4ee;
+  --surface: #ece5dc;
+  --surface-2: #e3dad0;
+  --surface-hover: #dad0c4;
+  --card-solid: #fcfaf7;
+  --card-translucent: rgba(252, 250, 247, 0.86);
+  --border: rgba(38, 30, 26, 0.09);
+  --border-strong: rgba(38, 30, 26, 0.16);
+  --fg: #231c18;
+  --fg-secondary: #4c4039;
+  --muted: #70645c;
+
+  --primary: #0369a1;
+  --primary-hover: #075985;
+  --primary-soft: rgba(3, 105, 161, 0.10);
+  --primary-border: rgba(3, 105, 161, 0.24);
+  --primary-fg: #ffffff;
+
+  --user-bubble-bg: #dff0fa;
+  --user-bubble-fg: #132c3b;
+  --bot-bubble-bg: #fcfaf7;
+
+  --warm-accent: #845741;
+  --warm-soft: rgba(132, 87, 65, 0.10);
+
+  --warn-bg: #fef6e4;
+  --warn-border: rgba(217, 119, 6, 0.28);
+  --warn-fg: #92400e;
+
+  --danger-bg: #fff1f2;
+  --danger-border: rgba(225, 29, 72, 0.26);
+  --danger-fg: #be123c;
+
+  --ok-bg: #ecfdf5;
+  --ok-border: rgba(16, 185, 129, 0.28);
+  --ok-fg: #047857;
+
+  --offline-bg: #e6e2dc;
+  --offline-fg: #4c4039;
+
+  --shadow-xs: 0 1px 2px rgba(38, 30, 26, 0.04);
+  --shadow-sm: 0 3px 12px rgba(38, 30, 26, 0.06);
+  --shadow-md: 0 12px 32px rgba(38, 30, 26, 0.10);
+  --shadow-lg: 0 26px 64px rgba(38, 30, 26, 0.15);
+  --topbar-bg: rgba(243, 238, 231, 0.88);
+  --backdrop-blur: rgba(243, 238, 231, 0.72);
+
+  /* Mascot FX colors - WCAG >= 3:1 (UI/graphics) on #F3EEE7 / #F5F0E9 / #E5DDD2 */
+  --fx-listen: #0369a1;
+  --fx-think-1: #64748b;
+  --fx-think-2: #556578;
+  --fx-think-3: #475569;
+  --fx-zzz: #556578;
+  --fx-pet: #e11d48;
+  --fx-shiny: #b45309;
+}
+
+/* ==========================================================================
+   DARK THEME (SECONDARY) - Calm Charcoal + Earth + Ice Blue (#38BDF8)
+   ========================================================================== */
+[data-theme="dark"] {
+  --bg: #0f1415;
+  --bg-elevated: #141a1c;
+  --surface: #1b2325;
+  --surface-2: #222c2f;
+  --surface-hover: #293538;
+  --card-solid: #171e20;
+  --card-translucent: rgba(23, 30, 32, 0.86);
+  --border: rgba(245, 242, 237, 0.08);
+  --border-strong: rgba(245, 242, 237, 0.15);
+  --fg: #f5f2ed;
+  --fg-secondary: #d4cec6;
+  --muted: #98a6a9;
+
+  --primary: #38bdf8;
+  --primary-hover: #5ccbff;
+  --primary-soft: rgba(56, 189, 248, 0.14);
+  --primary-border: rgba(56, 189, 248, 0.30);
+  --primary-fg: #081216;
+
+  --user-bubble-bg: #153546;
+  --user-bubble-fg: #eaf6fd;
+  --bot-bubble-bg: #171e20;
+
+  --warm-accent: #a9785e;
+  --warm-soft: rgba(169, 120, 94, 0.14);
+
+  --warn-bg: rgba(245, 158, 11, 0.12);
+  --warn-border: rgba(245, 158, 11, 0.30);
+  --warn-fg: #fcd34d;
+
+  --danger-bg: rgba(225, 29, 72, 0.13);
+  --danger-border: rgba(225, 29, 72, 0.34);
+  --danger-fg: #fda4af;
+
+  --ok-bg: rgba(16, 185, 129, 0.12);
+  --ok-border: rgba(16, 185, 129, 0.30);
+  --ok-fg: #6ee7b7;
+
+  --offline-bg: #222a2d;
+  --offline-fg: #d4cec6;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 12px 34px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 28px 68px rgba(0, 0, 0, 0.62);
+  --topbar-bg: rgba(15, 20, 21, 0.86);
+  --backdrop-blur: rgba(15, 20, 21, 0.70);
+
+  /* Mascot FX colors - Dark mode */
+  --fx-listen: #7dd3fc;
+  --fx-think-1: #94a3b8;
+  --fx-think-2: #cbd5e1;
+  --fx-think-3: #e2e8f0;
+  --fx-zzz: #94a3b8;
+  --fx-pet: #fb7185;
+  --fx-shiny: #fbbf24;
+}
+
+/* ==========================================================================
+   Base Reset
+   ========================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color var(--dur-base) ease, color var(--dur-base) ease;
+}
+
+a { color: var(--primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+button, input, select, textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+code, pre, .mono { font-family: var(--font-mono); }
+
+.svg-ico {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* ==========================================================================
+   Suite Top Navigation Bar (Minimal & Clean)
+   ========================================================================== */
+.suite-nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 22px;
+  background: var(--topbar-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+
+.suite-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--fg);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 14.5px;
+  letter-spacing: -0.015em;
+}
+.suite-brand:hover { text-decoration: none; }
+.suite-brand .brand-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  overflow: hidden;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.suite-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.suite-link {
+  padding: 6px 13px;
+  border-radius: var(--r-pill);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+.suite-link:hover {
+  background: var(--surface);
+  color: var(--fg);
+  text-decoration: none;
+}
+.suite-link.active {
+  background: var(--card-solid);
+  color: var(--fg);
+  box-shadow: var(--shadow-xs);
+  border: 1px solid var(--border);
+}
+
+.suite-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ctrl-seg {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  padding: 2px;
+  gap: 2px;
+}
+
+.ctrl-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+  white-space: nowrap;
+}
+.ctrl-btn:hover { color: var(--fg); }
+.ctrl-btn.active {
+  background: var(--card-solid);
+  color: var(--fg);
+  box-shadow: var(--shadow-xs);
+}
+
+.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--card-solid);
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+}
+.ghost-btn:hover { border-color: var(--primary); }
+
+/* Subtle human status pill (used sparingly!) */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pill-ok { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid var(--ok-border); }
+.pill-warn { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border); }
+.pill-danger { background: var(--danger-bg); color: var(--danger-fg); border: 1px solid var(--danger-border); }
+.pill-neutral { background: var(--surface); color: var(--fg-secondary); border: 1px solid var(--border); }
+
+/* ==========================================================================
+   Centered Shiny Easter Egg Overlay (Reusable across Demo & Moodboard)
+   ========================================================================== */
+.shiny-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--backdrop-blur);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding: 24px;
+  cursor: pointer;
+  animation: shiny-fade-in 220ms var(--ease-out);
+}
+.shiny-overlay.fixed-page { position: fixed; }
+.shiny-overlay.open { display: flex; }
+
+.shiny-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  animation: shiny-pop-in 380ms var(--ease-spring);
+  pointer-events: none;
+}
+.shiny-mascot-big {
+  width: 224px;
+  height: 224px;
+  filter: drop-shadow(0 18px 34px rgba(251, 191, 36, 0.24));
+}
+.shiny-title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+.shiny-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+@keyframes shiny-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes shiny-pop-in {
+  0% { opacity: 0; transform: scale(0.76) translateY(12px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* ==========================================================================
+   Official Nuka Mascot Animations (from assets/branding_v3/nuka_mascot_demo.html)
+   ========================================================================== */
+.nuka-mascot-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.nuka-mascot-svg .bg-rect-dark { opacity: 0; transition: opacity 0.25s ease; }
+.nuka-mascot-svg .bg-rect-light { opacity: 1; transition: opacity 0.25s ease; }
+[data-theme="dark"] .nuka-mascot-svg .bg-rect-dark { opacity: 1; }
+[data-theme="dark"] .nuka-mascot-svg .bg-rect-light { opacity: 0; }
+
+.nuka-mascot-svg .listen-arcs { stroke: var(--fx-listen); }
+.nuka-mascot-svg .think-b1 { fill: var(--fx-think-1); }
+.nuka-mascot-svg .think-b2 { fill: var(--fx-think-2); }
+.nuka-mascot-svg .think-cloud { fill: var(--fx-think-3); }
+.nuka-mascot-svg .sleep-zzz { fill: var(--fx-zzz); }
+.nuka-mascot-svg .pet-hearts { fill: var(--fx-pet); }
+.nuka-mascot-svg .shiny-sparkles { fill: var(--fx-shiny); }
+
+@keyframes nuka-breathe {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-2px) scale(1.015); }
+}
+@keyframes nuka-calmBreathe {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-1.2px) scale(1.008); }
+}
+@keyframes nuka-sleepBreathe {
+  0%, 100% { transform: translateY(2px) scale(0.99); }
+  50% { transform: translateY(0px) scale(1.012); }
+}
+@keyframes nuka-blink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  95.5% { transform: scaleY(0.07); }
+}
+@keyframes nuka-earTwitchIdle {
+  0%, 86%, 100% { transform: rotate(0deg); }
+  89% { transform: rotate(7deg) translateY(-1.5px); }
+  92% { transform: rotate(0deg); }
+}
+@keyframes nuka-curiousTilt {
+  0%, 100% { transform: rotate(3.5deg) translateY(-1px); }
+  50% { transform: rotate(5.5deg) translateY(-2px); }
+}
+@keyframes nuka-earPerkLeft {
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(-6deg) translateY(-2px); }
+  70% { transform: rotate(-2deg) translateY(-1px); }
+}
+@keyframes nuka-earPerkRight {
+  0%, 100% { transform: rotate(0deg); }
+  45% { transform: rotate(8deg) translateY(-2.5px); }
+  75% { transform: rotate(3deg) translateY(-1px); }
+}
+@keyframes nuka-earWavePulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.92); }
+  50% { opacity: 0.95; transform: scale(1.06); }
+}
+@keyframes nuka-speakBounce {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  25% { transform: translateY(-2.4px) scale(1.016); }
+  50% { transform: translateY(0px) scale(0.996); }
+  75% { transform: translateY(-1.4px) scale(1.01); }
+}
+@keyframes nuka-jawTalk {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1.06); }
+}
+@keyframes nuka-huskyThinkTilt {
+  0%, 100% { transform: rotate(-8deg) translateY(-1px); }
+  50% { transform: rotate(-12deg) translateY(-2px); }
+}
+@keyframes nuka-lookUpSide {
+  0%, 100% { transform: translate(0px, 0px); }
+  30%, 70% { transform: translate(2.2px, -1.8px); }
+}
+@keyframes nuka-bubblePop {
+  0%, 100% { opacity: 0.3; transform: scale(0.85) translateY(1px); }
+  50% { opacity: 1; transform: scale(1.08) translateY(-1.5px); }
+}
+@keyframes nuka-attentiveNod {
+  0%, 100% { transform: translateY(0px) scale(1.01); }
+  50% { transform: translateY(2px) scale(1.025); }
+}
+@keyframes nuka-badgePulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.85; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+@keyframes nuka-zzzFloat {
+  0% { opacity: 0; transform: translate(0px, 4px) scale(0.8); }
+  40% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(6px, -10px) scale(1.1); }
+}
+@keyframes nuka-confusedTilt {
+  0% { transform: rotate(0deg); }
+  30% { transform: rotate(9deg) translateY(1px); }
+  65% { transform: rotate(5deg) translateY(1px); }
+  100% { transform: rotate(7deg) translateY(1px); }
+}
+@keyframes nuka-nuzzleRock {
+  0%, 100% { transform: rotate(-3.5deg) translateY(2px) scale(1.02); }
+  50% { transform: rotate(3.5deg) translateY(3px) scale(1.03); }
+}
+@keyframes nuka-heartFloat {
+  0% { opacity: 0; transform: translateY(4px) scale(0.7); }
+  45% { opacity: 0.95; }
+  100% { opacity: 0; transform: translateY(-9px) scale(1.15); }
+}
+@keyframes nuka-shinyWiggle {
+  0%, 100% { transform: rotate(0deg) translateY(0px) scale(1); }
+  25% { transform: rotate(-5deg) translateY(-3px) scale(1.03); }
+  50% { transform: rotate(0deg) translateY(0px) scale(1.01); }
+  75% { transform: rotate(5deg) translateY(-3px) scale(1.03); }
+}
+@keyframes nuka-sparklePop {
+  0%, 100% { opacity: 0.25; transform: scale(0.75) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.2) rotate(18deg); }
+}
+@keyframes nuka-tonguePant {
+  0%, 100% { transform: scaleY(0.94); }
+  50% { transform: scaleY(1.08); }
+}
+
+.nuka-mascot-svg .head-group { transform-origin: 70px 76px; transition: transform 0.3s ease; }
+.nuka-mascot-svg .ear-l { transform-origin: 48px 44px; transition: transform 0.3s ease; }
+.nuka-mascot-svg .ear-r { transform-origin: 92px 44px; transition: transform 0.3s ease; }
+.nuka-mascot-svg .eye-blink { transform-origin: 70px 65px; animation: nuka-blink 4.4s infinite; }
+.nuka-mascot-svg .pupils { transition: transform 0.3s ease; }
+
+.nuka-mascot-svg .normal-eyes { opacity: 1; transition: opacity 0.2s ease; }
+.nuka-mascot-svg .happy-eyes,
+.nuka-mascot-svg .sleep-eyes,
+.nuka-mascot-svg .confused-eyes,
+.nuka-mascot-svg .shiny-eyes { opacity: 0; transition: opacity 0.2s ease; }
+
+.nuka-mascot-svg .idle-mouth { opacity: 1; transition: opacity 0.2s ease; }
+.nuka-mascot-svg .confused-mouth { opacity: 0; transition: opacity 0.2s ease; }
+.nuka-mascot-svg .talk-mouth { transform-origin: 70px 92px; opacity: 0; transition: opacity 0.2s ease; }
+.nuka-mascot-svg .shiny-tongue { transform-origin: 70px 92px; opacity: 0; transition: opacity 0.2s ease; }
+
+.nuka-mascot-svg .cheek-blush { opacity: 0; transition: opacity 0.25s ease; }
+.nuka-mascot-svg .listen-arcs { opacity: 0; transition: opacity 0.25s ease; transform-origin: 70px 45px; }
+.nuka-mascot-svg .think-bubbles,
+.nuka-mascot-svg .approval-badge,
+.nuka-mascot-svg .offline-badge,
+.nuka-mascot-svg .sleep-zzz,
+.nuka-mascot-svg .error-badge,
+.nuka-mascot-svg .pet-hearts,
+.nuka-mascot-svg .shiny-sparkles { opacity: 0; transition: opacity 0.25s ease; }
+
+[data-state="idle"] > .nuka-mascot-svg .head-group { animation: nuka-breathe 3.4s ease-in-out infinite; }
+[data-state="idle"] > .nuka-mascot-svg .ear-r { animation: nuka-earTwitchIdle 9s ease-in-out infinite; }
+
+[data-state="listening"] > .nuka-mascot-svg .head-group { animation: nuka-curiousTilt 2.2s ease-in-out infinite; }
+[data-state="listening"] > .nuka-mascot-svg .ear-l { animation: nuka-earPerkLeft 1.2s ease-in-out infinite; }
+[data-state="listening"] > .nuka-mascot-svg .ear-r { animation: nuka-earPerkRight 1.2s ease-in-out 0.1s infinite; }
+[data-state="listening"] > .nuka-mascot-svg .listen-arcs { opacity: 1; animation: nuka-earWavePulse 1.3s ease-in-out infinite; }
+
+[data-state="thinking"] > .nuka-mascot-svg .head-group { animation: nuka-huskyThinkTilt 2.6s ease-in-out infinite; }
+[data-state="thinking"] > .nuka-mascot-svg .pupils { animation: nuka-lookUpSide 2.6s ease-in-out infinite; }
+[data-state="thinking"] > .nuka-mascot-svg .think-bubbles { opacity: 1; }
+[data-state="thinking"] > .nuka-mascot-svg .think-b1 { transform-origin: 98px 36px; animation: nuka-bubblePop 2.2s ease-in-out infinite; }
+[data-state="thinking"] > .nuka-mascot-svg .think-b2 { transform-origin: 104px 29px; animation: nuka-bubblePop 2.2s ease-in-out 0.35s infinite; }
+[data-state="thinking"] > .nuka-mascot-svg .think-cloud { transform-origin: 111px 19px; animation: nuka-bubblePop 2.2s ease-in-out 0.7s infinite; }
+
+[data-state="speaking"] > .nuka-mascot-svg .head-group { animation: nuka-speakBounce 0.78s ease-in-out infinite; }
+[data-state="speaking"] > .nuka-mascot-svg .idle-mouth { opacity: 0; }
+[data-state="speaking"] > .nuka-mascot-svg .talk-mouth { opacity: 1; animation: nuka-jawTalk 0.36s ease-in-out infinite; }
+
+[data-state="happy"] > .nuka-mascot-svg .head-group { animation: nuka-speakBounce 0.72s ease-in-out infinite; }
+[data-state="happy"] > .nuka-mascot-svg .normal-eyes { opacity: 0; }
+[data-state="happy"] > .nuka-mascot-svg .happy-eyes { opacity: 1; }
+
+[data-state="waiting_approval"] > .nuka-mascot-svg .head-group { animation: nuka-attentiveNod 2.4s ease-in-out infinite; }
+[data-state="waiting_approval"] > .nuka-mascot-svg .ear-l { transform: rotate(-4deg) translateY(-1.5px); }
+[data-state="waiting_approval"] > .nuka-mascot-svg .ear-r { transform: rotate(4deg) translateY(-1.5px); }
+[data-state="waiting_approval"] > .nuka-mascot-svg .approval-badge { opacity: 1; transform-origin: 113px 26px; animation: nuka-badgePulse 1.8s ease-in-out infinite; }
+
+[data-state="offline"] > .nuka-mascot-svg .head-group { animation: nuka-calmBreathe 4.2s ease-in-out infinite; }
+[data-state="offline"] > .nuka-mascot-svg .offline-badge { opacity: 1; }
+
+[data-state="sleeping"] > .nuka-mascot-svg .head-group { animation: nuka-sleepBreathe 4.6s ease-in-out infinite; }
+[data-state="sleeping"] > .nuka-mascot-svg .ear-l { transform: rotate(-12deg) translateY(2px); }
+[data-state="sleeping"] > .nuka-mascot-svg .ear-r { transform: rotate(12deg) translateY(2px); }
+[data-state="sleeping"] > .nuka-mascot-svg .normal-eyes { opacity: 0; }
+[data-state="sleeping"] > .nuka-mascot-svg .sleep-eyes { opacity: 1; }
+[data-state="sleeping"] > .nuka-mascot-svg .sleep-zzz { opacity: 1; }
+[data-state="sleeping"] > .nuka-mascot-svg .zzz-1 { animation: nuka-zzzFloat 2.8s ease-in-out infinite; }
+[data-state="sleeping"] > .nuka-mascot-svg .zzz-2 { animation: nuka-zzzFloat 2.8s ease-in-out 1.1s infinite; }
+
+[data-state="error"] > .nuka-mascot-svg .head-group { animation: nuka-confusedTilt 0.6s ease-out forwards; }
+[data-state="error"] > .nuka-mascot-svg .ear-l { transform: rotate(-8deg) translateY(1px); }
+[data-state="error"] > .nuka-mascot-svg .ear-r { transform: rotate(24deg) translate(2px, 5px); }
+[data-state="error"] > .nuka-mascot-svg .normal-eyes { opacity: 0; }
+[data-state="error"] > .nuka-mascot-svg .confused-eyes { opacity: 1; }
+[data-state="error"] > .nuka-mascot-svg .idle-mouth { opacity: 0; }
+[data-state="error"] > .nuka-mascot-svg .confused-mouth { opacity: 1; }
+[data-state="error"] > .nuka-mascot-svg .error-badge { opacity: 1; }
+
+[data-state="petting"] > .nuka-mascot-svg .head-group { animation: nuka-nuzzleRock 1.1s ease-in-out infinite; }
+[data-state="petting"] > .nuka-mascot-svg .ear-l { transform: rotate(-16deg) translate(-1px, 3px); }
+[data-state="petting"] > .nuka-mascot-svg .ear-r { transform: rotate(16deg) translate(1px, 3px); }
+[data-state="petting"] > .nuka-mascot-svg .normal-eyes { opacity: 0; }
+[data-state="petting"] > .nuka-mascot-svg .happy-eyes { opacity: 1; }
+[data-state="petting"] > .nuka-mascot-svg .cheek-blush { opacity: 0.42; }
+[data-state="petting"] > .nuka-mascot-svg .pet-hearts { opacity: 1; }
+[data-state="petting"] > .nuka-mascot-svg .pet-h1 { animation: nuka-heartFloat 1.5s ease-out infinite; }
+[data-state="petting"] > .nuka-mascot-svg .pet-h2 { animation: nuka-heartFloat 1.5s ease-out 0.6s infinite; }
+
+[data-state="shiny"] > .nuka-mascot-svg .head-group { animation: nuka-shinyWiggle 0.9s ease-in-out infinite; }
+[data-state="shiny"] > .nuka-mascot-svg .ear-l { animation: nuka-earPerkLeft 0.7s ease-in-out infinite; }
+[data-state="shiny"] > .nuka-mascot-svg .ear-r { animation: nuka-earPerkRight 0.7s ease-in-out 0.15s infinite; }
+[data-state="shiny"] > .nuka-mascot-svg .normal-eyes { opacity: 0; }
+[data-state="shiny"] > .nuka-mascot-svg .shiny-eyes { opacity: 1; }
+[data-state="shiny"] > .nuka-mascot-svg .idle-mouth { opacity: 0; }
+[data-state="shiny"] > .nuka-mascot-svg .shiny-tongue { opacity: 1; animation: nuka-tonguePant 0.45s ease-in-out infinite; }
+[data-state="shiny"] > .nuka-mascot-svg .shiny-sparkles { opacity: 1; }
+[data-state="shiny"] > .nuka-mascot-svg .spark-1 { transform-origin: 24px 32px; animation: nuka-sparklePop 1.1s ease-in-out infinite; }
+[data-state="shiny"] > .nuka-mascot-svg .spark-2 { transform-origin: 116px 26px; animation: nuka-sparklePop 1.1s ease-in-out 0.35s infinite; }
+[data-state="shiny"] > .nuka-mascot-svg .spark-3 { transform-origin: 114px 104px; animation: nuka-sparklePop 1.1s ease-in-out 0.65s infinite; }
+
+[data-paused="true"] * {
+  animation-play-state: paused !important;
+}
+
+/* Reduced Motion */
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nuka-mascot-svg *,
+  .nuka-mascot-svg *::before,
+  .nuka-mascot-svg *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }

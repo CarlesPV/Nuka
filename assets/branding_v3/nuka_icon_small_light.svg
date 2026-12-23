@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="32" height="32" role="img" aria-label="Nuka v3 - Icono simplificado claro">
+  <defs>
+    <linearGradient id="bgLightSmall" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F5F0E9" />
+      <stop offset="100%" stop-color="#E5DDD2" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bgLightSmall)" stroke="#D4C9BC" stroke-width="1.5" />
+  <g transform="translate(0, 2.5)">
+    <path d="M18 25 L15 8 Q15 6 18 7 L28 18 Z" fill="#845741" />
+    <path d="M19 22 L17.5 10.5 L25 18 Z" fill="#E8D8CC" />
+    <path d="M46 25 L49 8 Q49 6 46 7 L36 18 Z" fill="#845741" />
+    <path d="M45 22 L46.5 10.5 L39 18 Z" fill="#E8D8CC" />
+    <path d="M15 29 C15 20 22 15 32 15 C42 15 49 20 49 29 L52 34 L48 37 L50 40 L43 43 C40 49 36 52 32 52.5 C28 52 24 49 21 43 L14 40 L16 37 L12 34 Z" fill="#845741" />
+    <path d="M16 34 C16.5 27 20 24 25 24.5 C28 25 30 26 30.5 22 L32 17 L33.5 22 C34 26 36 25 39 24.5 C44 24 47.5 27 48 34 L50 37 L46.5 39.5 L48 41 L42 43.5 C39 48.5 35.5 51.5 32 52 C28.5 51.5 25 48.5 22 43.5 L16 41 L17.5 39.5 L14 37 Z" fill="#FAF8F5" />
+    <ellipse cx="24" cy="30" rx="3.4" ry="2.7" fill="#362620" />
+    <ellipse cx="40" cy="30" rx="3.4" ry="2.7" fill="#362620" />
+    <circle cx="24" cy="30" r="2.1" fill="#0369A1" />
+    <circle cx="40" cy="30" r="2.1" fill="#0369A1" />
+    <circle cx="24" cy="30" r="0.9" fill="#0F172A" />
+    <circle cx="40" cy="30" r="0.9" fill="#0F172A" />
+    <path d="M28.5 37.5 Q32 35.5 35.5 37.5 Q34 41.5 32 41.5 Q30 41.5 28.5 37.5 Z" fill="#462A22" />
+    <path d="M27.5 43 Q32 45.8 36.5 43" stroke="#4D352B" stroke-width="1.6" stroke-linecap="round" fill="none" />
+  </g>
+</svg>
