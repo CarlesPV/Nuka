@@ -4,9 +4,9 @@
   "notes": "All-zero sha256 entries with status=pending_download are Phase 0 placeholders awaiting Day-1 Spike download and hash pinning. verify_models_lock.py rejects placeholders unless --allow-pending is passed.",
   "runtimes": {
     "llama_cpp": {
-      "version_or_commit": "PENDING_SPIKE_DAY1",
+      "version_or_commit": "1.2.0-dev+26d4e03",
       "license": "MIT",
-      "notes": "Pin exact llama.cpp release/commit tag during Day-1 Spike before running air-gap red-team."
+      "notes": "Pinned during Day-1 CUDA Spike on dev-win-rtx3060ti (sm_86, CUDA Toolkit 12.4.131, UI b13714)."
     },
     "whisper_cpp": {
       "version_or_commit": "PENDING_SPIKE_DAY1",
@@ -26,22 +26,22 @@
     {
       "id": "qwen3.5-4b-q4km",
       "path": "models/Qwen3.5-4B-Q4_K_M.gguf",
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sha256": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
       "format": "gguf",
       "license": "Apache-2.0",
       "phase": "F0-Spike",
-      "status": "pending_download",
-      "notes": "Primary single resident preset [qwen3.5-4b] for dev 8 GB VRAM and F4.0 b2b-gpu-16g"
+      "status": "pinned",
+      "notes": "Primary single resident preset [qwen3.5-4b] (ggml-org/Qwen3.5-4B-GGUF) for dev 8 GB VRAM and F4.0 b2b-gpu-16g"
     },
     {
       "id": "qwen3.5-4b-mmproj-q80",
       "path": "models/mmproj-Qwen3.5-4B-Q8_0.gguf",
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sha256": "5a5ba634d46f9888599963bfc52194eadf099e1efdbee46d71957d911cf62654",
       "format": "gguf",
       "license": "Apache-2.0",
       "phase": "F0-Spike",
-      "status": "pending_download",
-      "notes": "Vision projector for [qwen3.5-4b] (tools=[], image-max-tokens=768)"
+      "status": "pinned",
+      "notes": "Vision projector for [qwen3.5-4b] (ggml-org/Qwen3.5-4B-GGUF; tools=[], image-max-tokens=768/1024)"
     },
     {
       "id": "qwen3.5-2b-q4km",
@@ -126,12 +126,12 @@
     {
       "id": "jinja-qwen35-audited",
       "path": "models/templates/qwen35_audited.jinja",
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sha256": "a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715",
       "format": "jinja",
       "license": "Apache-2.0",
       "phase": "F0-Spike",
-      "status": "pending_download",
-      "notes": "Extracted and audited Jinja chat template for Qwen3.5 GGUFs"
+      "status": "pinned",
+      "notes": "Extracted (7756 bytes) and manually audited Jinja chat template for Qwen3.5 GGUFs"
     },
     {
       "id": "jinja-gemma4-audited",

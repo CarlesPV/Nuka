@@ -100,7 +100,7 @@ Las rutas `/models/`, `*.gguf` y `evals/reports/` ya estan incluidas en `.gitign
 
 Descarga desde fuentes oficiales con licencia `Apache-2.0` los ficheros que corresponden a las rutas exactas de `models.lock.json` y `config/llama_presets.ini`:
 
-**Obligatorios para el preset principal `[qwen3.5-4b]`:**
+**Obligatorios para el preset principal `[qwen3.5-4b]` (fuente canonica verificada: `ggml-org/Qwen3.5-4B-GGUF`, `Apache-2.0`):**
 - `models/Qwen3.5-4B-Q4_K_M.gguf` (`id`: `qwen3.5-4b-q4km`)
 - `models/mmproj-Qwen3.5-4B-Q8_0.gguf` (`id`: `qwen3.5-4b-mmproj-q80`)
 
@@ -123,12 +123,12 @@ out_path = Path("models/templates/qwen35_audited.jinja")
 with gguf_path.open("rb") as fh:
     if fh.read(4) != b"GGUF":
         raise SystemExit("ERROR: cabecera GGUF invalida")
-    raw = fh.read(min(gguf_path.stat().st_size, 8 * 1024 * 1024))
+    raw = fh.read(min(gguf_path.stat().st_size, 32 * 1024 * 1024))
 
 key = b"tokenizer.chat_template"
 idx = raw.find(key)
 if idx == -1:
-    raise SystemExit("ERROR: tokenizer.chat_template no encontrada en los primeros 8 MiB")
+    raise SystemExit("ERROR: tokenizer.chat_template no encontrada en los primeros 32 MiB")
 
 pos = idx + len(key)
 if pos + 12 > len(raw):
@@ -244,12 +244,14 @@ C:\Tools\llama.cpp\llama-server.exe `
 
 ### 5.2 Linux / WSL2 (Ruta B - CUDA)
 
-Ejecuta desde la raiz del repositorio en WSL2:
+Ejecuta desde la raiz del repositorio en WSL2. Para que `POST /slots/0?action=erase` devuelva HTTP `200` (en lugar de `501`), `llama-server` exige configurar `--slot-save-path` con un directorio existente; crea un directorio vacio de solo lectura (`chmod 500` en `tmpfs`) para que `action=erase` funcione y cualquier `action=save` accidental falle cerrado (`HTTP 500`, 0 bytes en disco):
 
 ```bash
+mkdir -p /tmp/nuka-slots-ro && chmod 500 /tmp/nuka-slots-ro
 ~/tools/llama.cpp/build/bin/llama-server \
   --models-preset config/llama_presets.ini \
   --models-max 1 \
+  --slot-save-path /tmp/nuka-slots-ro \
   --host 127.0.0.1 \
   --port 8080 \
   --api-key-file "$HOME/.config/nuka/llama_api_key.txt"

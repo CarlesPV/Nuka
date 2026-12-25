@@ -2,6 +2,17 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-25 - Day-1 CUDA LLM Spike PASS & Qwen3.5-4B Pinning (`feat/spike-day1-llm`)
+
+- **Requirements:** `RHW-01`, `RHW-02`, `RNF-04`, `RNF-08`, `RNF-10`, `RNF-15`, `RF-01`
+- **Summary:**
+  - Completed Day-1 Spike Gate 2 on `dev-win-rtx3060ti` (WSL2 `Ubuntu 26.04.1 LTS`, NVIDIA RTX 3060 Ti 8192 MiB, CUDA Toolkit `12.4.131` `sm_86`) with `llama.cpp` `1.2.0-dev+26d4e03` (`[qwen3.5-4b]` from `ggml-org/Qwen3.5-4B-GGUF`, `Apache-2.0`).
+  - Verified all 4 blocking LLM gates: peak VRAM `4137 MiB` (`-c 4096`) and `4253 MiB` (`-c 8192`, well below `5324 MiB` / `5.2 GB`); exact Router Mode erase contract `body_model` (`POST /slots/0?action=erase` with `{"model":"qwen3.5-4b"}` + read-only `0500` `--slot-save-path` so `action=erase` returns HTTP `200` and `action=save` fails closed HTTP `500`); `canary_leaked=false` (zero SSM/Gated DeltaNet bleed, no fallback to `[gemma4-e4b-alt]` needed); per-request `enable_thinking` toggle (`reasoning_content_len=0` vs `531`, `think_tag_after_strip=false`); manual 154-line audit of `models/templates/qwen35_audited.jinja`.
+  - Pinned `runtimes.llama_cpp.version_or_commit` and the 3 Spike artifact SHA-256 hashes in `models.lock.json` (`verify_models_lock.py --allow-pending` PASS: `3 pinned, 20 pending`).
+  - Widened GGUF Jinja header scan window in `scripts/spike_day1_llm.sh` (`8 MiB` -> `32 MiB`) and added `reasoning_content_len` telemetry; updated `docs/guides/spike_day1_llm_setup.md`, `docs/codebase/SPIKE_LOG.md`, and `docs/codebase/INDEX.md`.
+- **Gate Status:** Day-1 Spike Gates 1-5 all `PASS` (`blk-d2c59e` resolved); `verify_models_lock.py --allow-pending`, `verify_models_lock_and_venvs.py`, `check_hygiene.py`, and `check_code_docs_sync.py` PASS.
+- **Breaking Changes:** None.
+
 ## 2026-12-25 - SAFEHTTP-02 Resolution (WgInternalPinned SPKI+mTLS) (`feat/resolve-safehttp02`)
 
 - **Requirements:** `RNF-07`, `RNF-08`, `RNF-09`, `RNF-13`
