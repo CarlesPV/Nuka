@@ -1,0 +1,45 @@
+# Nuka v5.4.0 local pre-commit hooks (< 15 s fast gate).
+# All scripts run via WSL2 / Linux LTS bash environments.
+minimum_pre_commit_version: "4.0.0"
+default_stages: [pre-commit]
+
+repos:
+  - repo: local
+    hooks:
+      - id: cargo-fmt-check
+        name: Rust format check (cargo fmt --check)
+        entry: >-
+          bash -euo pipefail -c 'if [ -f Cargo.toml ]; then cargo fmt --all -- --check; else echo "skip (Cargo.toml not present)"; fi'
+        language: system
+        pass_filenames: false
+        files: '\.(rs|toml)$'
+
+      - id: gitleaks-protect
+        name: Secret scan (gitleaks staged)
+        entry: bash -euo pipefail -c 'gitleaks protect --staged --redact --no-banner'
+        language: system
+        pass_filenames: false
+
+      - id: nuka-hygiene-check
+        name: Repository hygiene (zero em/en-dash, check mark, emojis)
+        entry: >-
+          bash -euo pipefail -c 'if [ -f scripts/check_hygiene.py ]; then python3 scripts/check_hygiene.py; else echo "skip (scripts/check_hygiene.py not present)"; fi'
+        language: system
+        pass_filenames: false
+        files: '^(docs|design|assets)/'
+
+      - id: nuka-sql-clock-lint
+        name: SQL non-deterministic clock lint
+        entry: >-
+          bash -euo pipefail -c 'if [ -f scripts/check_sql_clock_lint.py ]; then python3 scripts/check_sql_clock_lint.py; else echo "skip (scripts/check_sql_clock_lint.py not present)"; fi'
+        language: system
+        pass_filenames: false
+        files: '(\.sql$|^core/nuka-adapters-sqlcipher/)'
+
+      - id: ruff-workers-lint
+        name: Python ruff check on workers/
+        entry: >-
+          bash -euo pipefail -c 'if [ -x tools/.venv/bin/ruff ]; then tools/.venv/bin/ruff check workers/; else ruff check workers/; fi'
+        language: system
+        pass_filenames: false
+        files: '^workers/.*\.py$'

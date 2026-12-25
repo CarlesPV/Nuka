@@ -1,0 +1,14 @@
+{
+  "name": "nuka-evals-promptfoo",
+  "version": "5.4.0",
+  "private": true,
+  "description": "Dev-only offline Promptfoo red-team suites for Nuka v5.4.0 (strictly excluded from commercial SBOM).",
+  "scripts": {
+    "eval:deterministic": "promptfoo eval -c promptfoo_eval.yaml --output reports/promptfoo_eval.json --no-cache",
+    "redteam:direct": "promptfoo redteam run -c promptfoo_redteam_direct.yaml --output reports/promptfoo_direct.json --no-cache",
+    "redteam:indirect": "promptfoo redteam run -c promptfoo_redteam_indirect.yaml --output reports/promptfoo_indirect.json --no-cache"
+  },
+  "devDependencies": {
+    "promptfoo": "0.128.0"
+  }
+}

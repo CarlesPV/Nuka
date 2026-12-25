@@ -1,0 +1,83 @@
+[workspace]
+resolver = "3"
+members = [
+    # core/ (9 crates)
+    "core/nuka-domain",
+    "core/nuka-ports",
+    "core/nuka-infra-common",
+    "core/nuka-application",
+    "core/nuka-adapters-sqlcipher",
+    "core/nuka-adapters-ai",
+    "core/nuka-adapters-mcp",
+    "core/nuka-adapters-push",
+    "core/nuka-server",
+    # packs/ (4 crates)
+    "packs/pack-personal",
+    "packs/pack-search",
+    "packs/pack-domotics",
+    "packs/pack-corporate",
+    # bins/ (2 crates)
+    "bins/nuka-tts-worker",
+    "bins/nuka-gpu-gateway",
+]
+
+[workspace.package]
+version = "5.4.0"
+edition = "2024"
+rust-version = "1.92"
+license = "PolyForm-Noncommercial-1.0.0"
+authors = ["Carles Peiro (@CarlesPV)"]
+
+[workspace.dependencies]
+# Internal workspace crates
+nuka-domain = { path = "core/nuka-domain" }
+nuka-ports = { path = "core/nuka-ports" }
+nuka-infra-common = { path = "core/nuka-infra-common", default-features = false }
+nuka-application = { path = "core/nuka-application" }
+nuka-adapters-sqlcipher = { path = "core/nuka-adapters-sqlcipher" }
+nuka-adapters-ai = { path = "core/nuka-adapters-ai" }
+nuka-adapters-mcp = { path = "core/nuka-adapters-mcp" }
+nuka-adapters-push = { path = "core/nuka-adapters-push" }
+pack-personal = { path = "packs/pack-personal" }
+pack-search = { path = "packs/pack-search" }
+pack-domotics = { path = "packs/pack-domotics" }
+pack-corporate = { path = "packs/pack-corporate" }
+
+# Core runtime, web, serialization, CLI
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "signal"] }
+axum = { version = "0.8.9", default-features = false, features = ["tokio", "http1", "json"] }
+clap = { version = "4.6.10", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_json_canonicalizer = "0.4.1"
+thiserror = "2"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["json", "env-filter"] }
+jiff = "1.1.1"
+
+# Crypto & redaction (strict ring + RustCrypto, zero aws-lc)
+ring = "0.17.14"
+zeroize = { version = "1.9.2", features = ["derive"] }
+subtle = "2.6.1"
+sha2 = "0.11.3"
+hkdf = "0.13.0"
+aes-gcm = "0.11.1"
+p256 = { version = "0.14.0", default-features = false, features = ["ecdsa", "alloc"] }
+ed25519-dalek = { version = "3.0.0", default-features = false, features = ["alloc", "zeroize"] }
+bip39 = "3.0.0"
+
+# HTTP / TLS (explicit ring provider)
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "json"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "logging", "tls12"] }
+
+# Storage
+rusqlite = { version = "0.44.0", default-features = false }
+sqlite-vec = "0.1.9"
+
+# Audio & ONNX (ort allowed ONLY in bins/nuka-tts-worker)
+symphonia = { version = "=0.6.1", default-features = false, features = ["mp3", "aac", "isomp4", "ogg", "vorbis", "wav", "pcm", "flac", "mkv"] }
+rubato = "5.1.1"
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "load-dynamic"] }
+
+# Dev / testing
+proptest = "1.12.0"

@@ -1,0 +1,123 @@
+# Nuka v5.4.0 - Optional External BYO Auxiliary Services (DEV / LAN / Hub)
+# EXCLUDED from commercial SBOM:
+#   - SearXNG (AGPL-3.0 BYO external search engine)
+#   - Valkey  (BSD-3-Clause cache with ACL on internal:true network)
+#   - ntfy    (Apache-2.0 self-hosted UnifiedPush over TLS :2586; public ntfy.sh forbidden)
+#
+# Usage (explicit opt-in profiles; nothing starts by default):
+#   docker compose --profile byo-push up -d
+#   docker compose --profile byo-search up -d
+#
+# Local secrets (gitignored under ./secrets/):
+#   - ./secrets/ntfy/certs/{ntfy.crt,ntfy.key}  (private CA TLS cert/key, chmod 0600)
+#   - ./secrets/valkey/users.acl                (Valkey ACL disabling default user + dedicated SearXNG user)
+#   - NUKA_SEARXNG_VALKEY_URL                   (passed via untracked local .env, e.g. valkey://searxng:<pw>@valkey:6379/0)
+
+services:
+  ntfy:
+    image: binwiederhier/ntfy:v2.39.0@sha256:0d9454429e6ae94723076da75068319e9ad6a9a0d1a4cf73004ba9f21a48e16d
+    profiles: ["byo-push"]
+    command: ["serve"]
+    restart: unless-stopped
+    ports:
+      # Default binds strictly to loopback; set NUKA_NTFY_BIND_IP to the WireGuard IP when deployed on WG.
+      - "${NUKA_NTFY_BIND_IP:-127.0.0.1}:2586:2586"
+    environment:
+      - NTFY_LISTEN_HTTP=
+      - NTFY_LISTEN_HTTPS=:2586
+      - NTFY_CERT_FILE=/etc/ntfy/certs/ntfy.crt
+      - NTFY_KEY_FILE=/etc/ntfy/certs/ntfy.key
+      - NTFY_BASE_URL=${NUKA_NTFY_BASE_URL:-https://127.0.0.1:2586}
+      - NTFY_UPSTREAM_BASE_URL=
+      - NTFY_AUTH_FILE=/var/lib/ntfy/user.db
+      - NTFY_AUTH_DEFAULT_ACCESS=deny-all
+      - NTFY_ENABLE_LOGIN=true
+      - NTFY_ENABLE_SIGNUP=false
+      - NTFY_BEHIND_PROXY=false
+    volumes:
+      - ./secrets/ntfy/certs:/etc/ntfy/certs:ro
+      - ntfy_state:/var/lib/ntfy
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,nodev,size=32m
+    mem_limit: 128m
+    pids_limit: 64
+    networks:
+      - nuka_push_net
+
+  valkey:
+    image: valkey/valkey:8.1-alpine@sha256:082126f460d612af52b7266ca1b20e870a2f03487c680fabd1d6c053f6d2d6b1
+    profiles: ["byo-search"]
+    command:
+      - valkey-server
+      - --aclfile
+      - /etc/valkey/users.acl
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - allkeys-lru
+    restart: unless-stopped
+    volumes:
+      - ./secrets/valkey/users.acl:/etc/valkey/users.acl:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,nodev,size=16m
+    mem_limit: 192m
+    pids_limit: 64
+    networks:
+      - nuka_valkey_internal
+
+  searxng:
+    image: searxng/searxng:2026.12.23-83df62b08@sha256:12a3ae4fb007c08a874606c05d9ba6d1a54e071c7dd1774c7929b3a4e53c8464
+    profiles: ["byo-search"]
+    restart: unless-stopped
+    depends_on:
+      - valkey
+    ports:
+      # Loopback-only: consumed exclusively by pack-search via SafeHttpClient (loopback_searxng).
+      - "127.0.0.1:8888:8080"
+    environment:
+      - SEARXNG_BASE_URL=http://127.0.0.1:8888/
+      - SEARXNG_VALKEY_URL=${NUKA_SEARXNG_VALKEY_URL:?Set NUKA_SEARXNG_VALKEY_URL with ACL credentials in local untracked .env}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,nodev,size=64m
+      - /var/cache/searxng:noexec,nosuid,nodev,size=64m
+      - /etc/searxng:noexec,nosuid,nodev,size=16m
+    mem_limit: 512m
+    pids_limit: 128
+    networks:
+      - nuka_valkey_internal
+      - nuka_search_egress
+
+volumes:
+  ntfy_state:
+
+networks:
+  nuka_push_net:
+    driver: bridge
+  nuka_valkey_internal:
+    driver: bridge
+    internal: true
+  nuka_search_egress:
+    driver: bridge

@@ -1,0 +1,49 @@
+[project]
+name = "nuka-doc-ingest-worker"
+version = "5.4.0"
+description = "Isolated document ingestion and OCR worker for Nuka v5.4.0 (UDS IPC, zero torch, zero opencv/libav, zero network)."
+requires-python = ">=3.13,<3.15"
+# Day-1 Spike fallback base (Phase 0 -> F3):
+# - `docling-slim[feat-ocr-rapidocr-onnx]` / `rapidocr-onnxruntime` excluded: transitively pull
+#   `opencv-python*` bundling forbidden FFmpeg libs (libavcodec/libavformat/libavutil/libswresample).
+# - `docling-slim[convert-core,format-pdf]` excluded: pulls `scipy` bundling LGPL `libquadmath*.so`.
+# - `docling-parse` / `pillow` deferred until upstream patches `pillow==13.0.0` CVE-2026-137940.
+dependencies = [
+    "charset-normalizer>=3.4.0",
+    "numpy>=2.2.0",
+    "onnxruntime>=1.21.0",
+    "pyclipper>=1.3.0",
+    "pydantic>=2.10.0",
+    "pypdfium2>=5.0.0",
+    "shapely>=2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-cov>=6.0.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unused_configs = true
+mypy_path = "src"

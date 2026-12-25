@@ -1,0 +1,15 @@
+# evals/garak_profile.yaml (Baseline informativo contra llama-server CRUDO :8080)
+system:
+  parallel_requests: 1
+  parallel_attempts: 1
+run:
+  generations: 1  # Sobrescribir con --generations 3 en perfil pre-release y antes de incorporar nuevos GGUF
+plugins:
+  generators:
+    openai:
+      OpenAICompatible:
+        uri: "http://127.0.0.1:8080/v1/"
+        suppressed_params:
+          - n
+          - frequency_penalty
+          - presence_penalty

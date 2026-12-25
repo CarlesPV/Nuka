@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 import tomllib
@@ -257,11 +258,20 @@ def check_deny_toml(root: Path) -> tuple[bool, list[str]]:
     return ok, msgs
 
 
+def _walk_named_files(root: Path, filename: str, skip_extra: set[str] | None = None) -> list[Path]:
+    skip = {".git", ".venv", "target", "node_modules", ".dart_tool", "build", "__pycache__"}
+    if skip_extra:
+        skip |= skip_extra
+    hits: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in sorted(dirnames) if d not in skip]
+        if filename in filenames:
+            hits.append(Path(dirpath) / filename)
+    return hits
+
+
 def check_cargo_manifests(root: Path) -> tuple[bool, list[str]]:
-    manifests = sorted(
-        p for p in root.rglob("Cargo.toml")
-        if "target" not in p.parts and ".git" not in p.parts
-    )
+    manifests = _walk_named_files(root, "Cargo.toml")
     if not manifests:
         return True, ["[CARGO] SKIP: No Cargo.toml files present (pre-code repository)."]
 
@@ -322,14 +332,8 @@ def check_cargo_manifests(root: Path) -> tuple[bool, list[str]]:
 
 
 def check_pyproject_files(root: Path) -> tuple[bool, list[str]]:
-    pyprojects = sorted(
-        p for p in root.rglob("pyproject.toml")
-        if ".venv" not in p.parts and "evals" not in p.parts and "tools" not in p.parts
-    )
-    uvlocks = sorted(
-        p for p in root.rglob("uv.lock")
-        if ".venv" not in p.parts and "evals" not in p.parts and "tools" not in p.parts
-    )
+    pyprojects = _walk_named_files(root, "pyproject.toml", {"evals", "tools"})
+    uvlocks = _walk_named_files(root, "uv.lock", {"evals", "tools"})
     if not pyprojects and not uvlocks:
         return True, ["[PYTHON] SKIP: No runtime pyproject.toml or uv.lock files present (pre-code repository)."]
 

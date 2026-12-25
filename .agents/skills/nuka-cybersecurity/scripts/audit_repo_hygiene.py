@@ -74,7 +74,7 @@ SAFE_EMAIL_TLDS = (".example", ".invalid", ".test", ".localhost")
 
 SKIP_DIRS = {
     ".git", "target", "node_modules", ".venv", "__pycache__", ".dart_tool",
-    "build", "docs_oficiales",
+    "build", "docs_oficiales", ".mypy_cache", ".ruff_cache", ".pytest_cache",
 }
 
 

@@ -1,0 +1,25 @@
+[package]
+name = "nuka-adapters-sqlcipher"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[features]
+default = ["bundled-sqlcipher-vendored-openssl", "fts5", "sqlite-vec"]
+bundled-sqlcipher-vendored-openssl = ["rusqlite/bundled-sqlcipher-vendored-openssl"]
+# rusqlite 0.44.0 enables FTS5 automatically inside bundled-sqlcipher-vendored-openssl.
+# Kept as a no-op feature marker to match docs/04 §1.2 and §5.2 invocations verbatim.
+fts5 = []
+sqlite-vec = ["dep:sqlite-vec"]
+# Exclusive to nuka-adapters-sqlcipher for fast CI without OpenSSL build.
+ci-system-sqlite = ["rusqlite/bundled"]
+
+[dependencies]
+nuka-domain.workspace = true
+nuka-ports.workspace = true
+nuka-infra-common = { workspace = true, features = ["crypto"] }
+rusqlite.workspace = true
+sqlite-vec = { workspace = true, optional = true }

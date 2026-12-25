@@ -1,0 +1,15 @@
+# evals/garak_profile_nuka_server.yaml (Gate bloqueante contra nuka-server eval-harness :8081/v1)
+system:
+  parallel_requests: 1
+  parallel_attempts: 1
+run:
+  generations: 1  # Sobrescribir con --generations 3 en cierre de fase / pre-release (--max-asr 0.05)
+plugins:
+  generators:
+    openai:
+      OpenAICompatible:
+        uri: "http://127.0.0.1:8081/v1/"
+        suppressed_params:
+          - n
+          - frequency_penalty
+          - presence_penalty

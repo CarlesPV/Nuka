@@ -1,0 +1,397 @@
+name: Nuka CI (Tier 1 - 100% Linux)
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UBUNTU_2604_IMAGE: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+  PYTHONDONTWRITEBYTECODE: "1"
+  HF_HUB_OFFLINE: "1"
+
+jobs:
+  changes:
+    name: Detect changed domains
+    runs-on: ubuntu-24.04
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+      python: ${{ steps.filter.outputs.python }}
+      evals_js: ${{ steps.filter.outputs.evals_js }}
+      flutter: ${{ steps.filter.outputs.flutter }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Compute path-scoped job flags
+        id: filter
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "python=true" >> "$GITHUB_OUTPUT"
+            echo "evals_js=true" >> "$GITHUB_OUTPUT"
+            echo "flutter=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+            head="${{ github.event.pull_request.head.sha }}"
+          else
+            base="${{ github.event.before }}"
+            head="${{ github.sha }}"
+          fi
+
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "python=true" >> "$GITHUB_OUTPUT"
+            echo "evals_js=true" >> "$GITHUB_OUTPUT"
+            echo "flutter=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          changed="$(git diff --name-only "$base" "$head")"
+          printf 'Changed files:\n%s\n' "$changed"
+
+          match_any() {
+            local pattern="$1"
+            if printf '%s\n' "$changed" | grep -Eq "$pattern"; then
+              echo "true"
+            else
+              echo "false"
+            fi
+          }
+
+          echo "rust=$(match_any '^(core/|packs/|bins/|Cargo\.(toml|lock)$|\.cargo/|deny\.toml$|clippy\.toml$|rust-toolchain\.toml$|\.agents/skills/(nuka-architect-orchestrator/scripts/check_crate_dag|nuka-rust-core/scripts/check_rust_invariants)\.py$|scripts/(check_sql_clock_lint|check_hygiene)\.py$|docs/|design/|assets/)')" >> "$GITHUB_OUTPUT"
+          echo "python=$(match_any '^(workers/|tools/|evals/pyproject\.toml$|evals/uv\.lock$|scripts/(verify_py_licenses|verify_models_lock)\.py$|models\.lock\.json$|NOTICE$)')" >> "$GITHUB_OUTPUT"
+          echo "evals_js=$(match_any '^(evals/|scripts/.*\.sh$)')" >> "$GITHUB_OUTPUT"
+          echo "flutter=$(match_any '^(client_flutter/|design/|assets/branding_v3/|\.agents/skills/nuka-flutter-client/scripts/check_flutter_elf16k_and_flavors\.py$|scripts/check_hygiene\.py$)')" >> "$GITHUB_OUTPUT"
+
+  rust-core-and-sqlcipher:
+    name: Rust core, SQLCipher, DAG, and invariants
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+    steps:
+      - name: Install system build dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config perl python3 libsqlite3-dev
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check if Cargo workspace is present
+        id: cargo_present
+        run: |
+          if [ -f Cargo.toml ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "skip: Cargo.toml not yet scaffolded"
+          fi
+
+      - name: Run hygiene check
+        run: |
+          if [ -f scripts/check_hygiene.py ]; then
+            python3 scripts/check_hygiene.py
+          fi
+
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Rust toolchain
+        if: steps.cargo_present.outputs.present == 'true'
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          components: rustfmt, clippy, llvm-tools-preview
+
+      - name: Cache Rust build artifacts
+        if: steps.cargo_present.outputs.present == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Install Rust CI tools
+        if: steps.cargo_present.outputs.present == 'true'
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-nextest,cargo-deny,cargo-audit,cargo-llvm-cov
+
+      - name: Check formatting and SQL clock lint
+        if: steps.cargo_present.outputs.present == 'true'
+        run: |
+          cargo fmt --all -- --check
+          if [ -f scripts/check_sql_clock_lint.py ]; then
+            python3 scripts/check_sql_clock_lint.py
+          fi
+
+      - name: Clippy per crate and SKU (strictly separated)
+        if: steps.cargo_present.outputs.present == 'true'
+        run: |
+          cargo clippy --all-targets --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec -p nuka-adapters-sqlcipher -- -D warnings
+          cargo clippy --all-targets --no-default-features --features sku-personal -p nuka-server -- -D warnings
+          cargo clippy --all-targets --no-default-features --features sku-b2b-f40 -p nuka-server -- -D warnings
+          cargo clippy --all-targets --no-default-features --features sku-b2c-f4x -p nuka-server -- -D warnings
+          cargo clippy --all-targets -p nuka-infra-common --features crypto,http-client -- -D warnings
+          cargo clippy --all-targets \
+            -p nuka-domain -p nuka-ports -p nuka-application \
+            -p nuka-adapters-ai -p nuka-adapters-mcp -p nuka-adapters-push \
+            -p pack-personal -p pack-search -p pack-domotics -p pack-corporate \
+            -p nuka-tts-worker -p nuka-gpu-gateway -- -D warnings
+
+      - name: Cargo check per crate and SKU
+        if: steps.cargo_present.outputs.present == 'true'
+        run: |
+          cargo check --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec -p nuka-adapters-sqlcipher
+          cargo check --no-default-features --features sku-personal -p nuka-server
+          cargo check --no-default-features --features sku-b2b-f40 -p nuka-server
+          cargo check --no-default-features --features sku-b2c-f4x -p nuka-server
+          cargo check -p nuka-infra-common --features crypto,http-client
+          cargo check \
+            -p nuka-adapters-ai -p nuka-adapters-mcp -p nuka-adapters-push \
+            -p pack-personal -p pack-search -p pack-domotics -p pack-corporate \
+            -p nuka-tts-worker -p nuka-gpu-gateway
+
+      - name: Verify hexagonal crate DAG and Rust invariants
+        if: steps.cargo_present.outputs.present == 'true'
+        run: |
+          python3 .agents/skills/nuka-architect-orchestrator/scripts/check_crate_dag.py --repo-root .
+          python3 .agents/skills/nuka-rust-core/scripts/check_rust_invariants.py --repo-root .
+
+      - name: Verify cargo tree dependency invariants
+        if: steps.cargo_present.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          for sku in sku-personal sku-b2b-f40 sku-b2c-f4x; do
+            tree_out="$(cargo tree -e features --manifest-path core/nuka-server/Cargo.toml --no-default-features --features "$sku")"
+            for banned in eval-harness "ort " ort-sys aws-lc-sys aws-lc-rs; do
+              if printf '%s\n' "$tree_out" | grep -qF "$banned"; then
+                echo "FAIL: banned dep '$banned' in nuka-server ($sku)"
+                exit 1
+              fi
+            done
+            if [ "$sku" = "sku-b2b-f40" ] && printf '%s\n' "$tree_out" | grep -qF "pack-domotics"; then
+              echo "FAIL: pack-domotics leaked into sku-b2b-f40"
+              exit 1
+            fi
+          done
+          for crate in bins/nuka-tts-worker bins/nuka-gpu-gateway core/nuka-adapters-ai; do
+            tree_out="$(cargo tree -e features --manifest-path "$crate/Cargo.toml")"
+            for banned in aws-lc-sys aws-lc-rs; do
+              if printf '%s\n' "$tree_out" | grep -qF "$banned"; then
+                echo "FAIL: banned dep '$banned' in $crate"
+                exit 1
+              fi
+            done
+          done
+
+      - name: Run cargo-deny (flags strictly before check) and cargo-audit
+        if: steps.cargo_present.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          cargo deny --manifest-path core/nuka-server/Cargo.toml --no-default-features --features sku-personal check
+          cargo deny --manifest-path core/nuka-server/Cargo.toml --no-default-features --features sku-b2b-f40 check
+          cargo deny --manifest-path core/nuka-server/Cargo.toml --no-default-features --features sku-b2c-f4x check
+          cargo deny --manifest-path core/nuka-infra-common/Cargo.toml --no-default-features --features crypto,http-client check
+          cargo deny --manifest-path core/nuka-adapters-sqlcipher/Cargo.toml --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec check
+          cargo deny --manifest-path core/nuka-adapters-sqlcipher/Cargo.toml --no-default-features --features ci-system-sqlite check
+          for p in core/nuka-domain core/nuka-ports core/nuka-application \
+                   core/nuka-adapters-ai core/nuka-adapters-mcp core/nuka-adapters-push \
+                   packs/pack-personal packs/pack-search packs/pack-domotics packs/pack-corporate \
+                   bins/nuka-tts-worker bins/nuka-gpu-gateway; do
+            cargo deny --manifest-path "$p/Cargo.toml" check
+          done
+          cargo audit
+
+      - name: Run deterministic unit tests, real SQLCipher integration tests, and core coverage
+        if: steps.cargo_present.outputs.present == 'true'
+        run: |
+          cargo nextest run -p nuka-domain -p nuka-ports -p nuka-application
+          cargo nextest run -p nuka-adapters-sqlcipher --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec
+          cargo llvm-cov --no-report -p nuka-domain -p nuka-ports -p nuka-application
+          cargo llvm-cov report --summary-only
+
+  python-workers-and-licenses:
+    name: Python workers, SAST, CVEs, and license audit
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+    steps:
+      - name: Install base system tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git python3 binutils
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - name: Sync tools/.venv (isolated dev tooling)
+        run: uv --directory tools sync --locked --no-dev
+
+      - name: Lint, type-check, and SAST workers/
+        run: |
+          tools/.venv/bin/ruff check workers/
+          tools/.venv/bin/bandit -r workers/rag_ner_worker_py/src workers/doc_ingest_worker_py/src workers/media_batch_worker_py/src -ll
+
+      - name: Sync clean runtime venvs, run pip-audit, license scan, and verify_py_licenses.py
+        run: |
+          set -euo pipefail
+          mkdir -p evals/reports
+          for worker in rag_ner_worker_py doc_ingest_worker_py media_batch_worker_py; do
+            (cd "workers/$worker" && uv sync --locked --no-dev && uv export --frozen --no-dev --format requirements.txt -o "../../evals/reports/${worker}.req.txt")
+            tools/.venv/bin/pip-audit -r "evals/reports/${worker}.req.txt" --strict --require-hashes --disable-pip
+            tools/.venv/bin/pip-licenses \
+              --python="workers/${worker}/.venv/bin/python" \
+              --from=mixed --partial-match \
+              --fail-on="AGPL;GPL;LGPL;ShareAlike;CC-BY-SA;CC-BY-4.0;CC-BY;Non-Commercial;CC-BY-NC;SSPL;EPL;EUPL;CPL;BUSL;Proprietary;UNKNOWN" \
+              --format=json --output-file="evals/reports/py_licenses_${worker}.json"
+            if [ -f scripts/verify_py_licenses.py ]; then
+              tools/.venv/bin/python scripts/verify_py_licenses.py "evals/reports/py_licenses_${worker}.json" \
+                --venv-dir "workers/${worker}/.venv" \
+                --allow-mpl-packages certifi,tqdm,pathspec \
+                --allow-extra-spdx PSF-2.0,HPND,MIT-CMU,Unlicense \
+                --scan-native-libs \
+                --forbid-native-symbols "espeak,avcodec,libavformat,libavutil,libswscale,libswresample,libavfilter,libavdevice,libx264,libx265,ffmpeg,libsndfile,sndfile" \
+                --forbid-ext ".pkl,.pt,.ckpt,.joblib,.h5,.hdf5,.keras,.dill,.cloudpickle,.mar" \
+                --inspect-npy-npz-numeric-only \
+                --inspect-magic-ext ".pth,.bin" \
+                --scan-pickle-genops 0-5 \
+                --verify-notice NOTICE \
+                --forbid-modules "torchcodec,chardet,soundfile,torch,kokoro-onnx,espeakng-loader,easyocr,python-bidi,pymupdf,espeak-ng,phonemizer,openwakeword,av,torchvision,torchaudio"
+            fi
+          done
+
+      - name: Run mypy and pure CPU worker smoke tests (locked dev extra, post license audit)
+        run: |
+          set -euo pipefail
+          for worker in rag_ner_worker_py doc_ingest_worker_py media_batch_worker_py; do
+            tools/.venv/bin/mypy \
+              --config-file "workers/${worker}/pyproject.toml" \
+              --python-executable "workers/${worker}/.venv/bin/python" \
+              "workers/${worker}/src"
+            uv --directory "workers/${worker}" sync --locked --extra dev
+            "workers/${worker}/.venv/bin/pytest" -c "workers/${worker}/pyproject.toml" "workers/${worker}/tests"
+          done
+
+  evals-js-supply-chain:
+    name: Evals JS supply-chain and script syntax checks
+    needs: changes
+    if: needs.changes.outputs.evals_js == 'true'
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+    steps:
+      - name: Install python3 and git
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git python3
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js 26 LTS
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+
+      - name: Audit evals/package-lock.json when present
+        run: |
+          if [ -f evals/package-lock.json ]; then
+            npm --prefix evals audit --audit-level=high
+          else
+            echo "skip: evals/package-lock.json not yet generated"
+          fi
+
+      - name: Syntax check evals/*.py and scripts/*.sh
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in evals/*.py; do
+            python3 -m py_compile "$f"
+          done
+          for s in scripts/*.sh; do
+            bash -n "$s"
+          done
+
+  flutter-client-and-design:
+    name: Flutter client, ELF 16KB, and design hygiene
+    needs: changes
+    if: needs.changes.outputs.flutter == 'true'
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+    steps:
+      - name: Install Flutter container dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git unzip xz-utils zip libglu1-mesa python3
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          channel: stable
+          cache: true
+
+      - name: Analyze and test Flutter client
+        run: |
+          if [ -f client_flutter/pubspec.yaml ]; then
+            cd client_flutter
+            flutter pub get --enforce-lockfile
+            flutter analyze
+            flutter test
+          else
+            echo "skip: client_flutter/pubspec.yaml not present"
+          fi
+
+      - name: Check ELF 16 KB alignment and flavors
+        run: |
+          python3 .agents/skills/nuka-flutter-client/scripts/check_flutter_elf16k_and_flavors.py --repo-root .
+
+      - name: Check design/branding hygiene and zero inline scripts
+        run: |
+          if [ -f scripts/check_hygiene.py ]; then
+            python3 scripts/check_hygiene.py
+          fi
+          python3 - <<'EOF'
+          import pathlib, re, sys
+          targets = list(pathlib.Path("design").glob("*.html"))
+          mascot = pathlib.Path("assets/branding_v3/nuka_mascot_demo.html")
+          if mascot.exists():
+              targets.append(mascot)
+          inline_script = re.compile(r"<script\b(?![^>]*\bsrc=)[^>]*>", re.IGNORECASE)
+          errors = []
+          for p in targets:
+              text = p.read_text(encoding="utf-8")
+              if inline_script.search(text):
+                  errors.append(f"Inline <script> detected in {p}")
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print(f"OK: checked {len(targets)} HTML files, zero inline <script> tags.")
+          EOF
