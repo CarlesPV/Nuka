@@ -1,0 +1,33 @@
+[package]
+name = "nuka-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[features]
+default = ["sku-personal"]
+sku-personal = ["dep:pack-personal", "dep:pack-search", "dep:pack-domotics"]
+sku-b2b-f40 = ["dep:pack-personal", "dep:pack-search", "dep:pack-corporate"]
+sku-b2c-f4x = ["dep:pack-personal", "dep:pack-search", "dep:pack-domotics"]
+eval-harness = []
+
+[dependencies]
+nuka-domain.workspace = true
+nuka-ports.workspace = true
+nuka-application.workspace = true
+nuka-infra-common = { workspace = true, features = ["crypto", "http-client"] }
+nuka-adapters-sqlcipher.workspace = true
+nuka-adapters-ai.workspace = true
+nuka-adapters-mcp.workspace = true
+nuka-adapters-push.workspace = true
+pack-personal = { workspace = true, optional = true }
+pack-search = { workspace = true, optional = true }
+pack-domotics = { workspace = true, optional = true }
+pack-corporate = { workspace = true, optional = true }
+axum.workspace = true
+tokio.workspace = true
+clap.workspace = true
+serde_json.workspace = true

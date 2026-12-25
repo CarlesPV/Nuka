@@ -319,6 +319,8 @@ def check_workers(repo_root: Path) -> tuple[list[str], list[str]]:
         else:
             notes.append(f"WARN: workers/{worker}/uv.lock missing (run uv lock before CI).")
         for candidate in wdir.rglob("*"):
+            if ".venv" in candidate.parts or "__pycache__" in candidate.parts:
+                continue
             if candidate.is_file() and candidate.suffix.lower() in BANNED_EXTS:
                 errors.append(f"ERROR: banned unsafe artifact in worker dir: {candidate}")
 

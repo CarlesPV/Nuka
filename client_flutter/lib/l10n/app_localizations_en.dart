@@ -1,0 +1,135 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'Nuka';
+
+  @override
+  String get tabHome => 'Home';
+
+  @override
+  String get tabChat => 'Chat';
+
+  @override
+  String get tabPending => 'Pending';
+
+  @override
+  String get tabSettings => 'Settings';
+
+  @override
+  String get aiTransparencyNotice => 'You are talking to a local AI assistant.';
+
+  @override
+  String get reportAction => 'Report';
+
+  @override
+  String get forkCleanChat => 'Start clean chat';
+
+  @override
+  String get chatPlaceholder => 'Write a message to Nuka...';
+
+  @override
+  String get externalContentMarker =>
+      'External content starts here · protected';
+
+  @override
+  String get voiceHoldToTalk => 'Hold to talk';
+
+  @override
+  String get voiceHandsFree => 'Hands-free';
+
+  @override
+  String get voiceStop => 'Stop';
+
+  @override
+  String get pendingEmptyTitle => 'No pending actions';
+
+  @override
+  String get pendingEmptySubtitle =>
+      'When Nuka needs your confirmation, it will appear here.';
+
+  @override
+  String get viewTechnicalDetails => 'View technical details';
+
+  @override
+  String get confirmAction => 'Confirm';
+
+  @override
+  String get packsTitle => 'Packs & languages';
+
+  @override
+  String get packsEmptySubtitle =>
+      'Manage your active packs and available languages.';
+
+  @override
+  String get memoryTitle => 'What Nuka remembers';
+
+  @override
+  String get memoryEmptySubtitle =>
+      'View, edit, or delete your saved memories here.';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsThemeLabel => 'Appearance';
+
+  @override
+  String get settingsThemeLight => 'Light (default)';
+
+  @override
+  String get settingsThemeDark => 'Dark';
+
+  @override
+  String get settingsReducedMotion => 'Reduce animations';
+
+  @override
+  String get settingsServerHealth => 'Your server status';
+
+  @override
+  String get settingsVoiceSection => 'Voice';
+
+  @override
+  String get settingsPlayStoreDozeNotice =>
+      'Background alerts may be delayed in this edition due to battery optimization.';
+
+  @override
+  String get mascotIdle => 'Calm';
+
+  @override
+  String get mascotListening => 'Listening';
+
+  @override
+  String get mascotThinking => 'Thinking';
+
+  @override
+  String get mascotSpeaking => 'Speaking';
+
+  @override
+  String get mascotHappy => 'Happy';
+
+  @override
+  String get mascotWaitingApproval => 'Waiting for you';
+
+  @override
+  String get mascotOffline => 'Offline';
+
+  @override
+  String get mascotSleeping => 'Resting';
+
+  @override
+  String get mascotError => 'Something went wrong';
+
+  @override
+  String get mascotPetting => 'Petting';
+
+  @override
+  String get mascotShiny => 'Hi, Shiny';
+}

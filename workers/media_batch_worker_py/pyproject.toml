@@ -1,0 +1,39 @@
+[project]
+name = "nuka-media-batch-worker"
+version = "5.4.0"
+description = "Ephemeral CPU-only batch media diarization worker for Nuka v5.4.0 (stdio/pipe IPC, zero persisted embeddings)."
+requires-python = ">=3.13,<3.15"
+dependencies = [
+    "numpy>=2.2.0",
+    "pydantic>=2.10.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-cov>=6.0.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unused_configs = true
+mypy_path = "src"

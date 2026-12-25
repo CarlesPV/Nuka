@@ -1,0 +1,102 @@
+# deny.toml - Puerta automatica de licencias, CVEs y dependencias Rust (Nuka v5.4.0 - 15 Crates)
+# Backend 100 % Linux LTS (el cliente desktop Windows 11 24H2+ es Flutter/Dart, no compila crates Rust del servidor)
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-linux-android",
+]
+# CRITICO (cargo-deny >= 0.20 / 0.22.3): --manifest-path, --no-default-features, --features y --all-features
+# son opciones raiz globales y DEBEN ir SIEMPRE ANTES del subcomando `check`:
+#   cargo deny --manifest-path core/nuka-server/Cargo.toml --no-default-features --features sku-personal check
+#   cargo deny --manifest-path core/nuka-server/Cargo.toml --no-default-features --features sku-b2b-f40 check
+#   cargo deny --manifest-path core/nuka-server/Cargo.toml --no-default-features --features sku-b2c-f4x check
+#   cargo deny --manifest-path core/nuka-domain/Cargo.toml check
+#   cargo deny --manifest-path core/nuka-ports/Cargo.toml check
+#   cargo deny --manifest-path core/nuka-application/Cargo.toml check
+#   # En F0-F3 auditar solo crypto,http-client (evita compilar c2pa/ota/otel antes de F4.0); en F4.0 / job semanal usar --all-features:
+#   cargo deny --manifest-path core/nuka-infra-common/Cargo.toml --no-default-features --features crypto,http-client check
+#   # cargo deny --manifest-path core/nuka-infra-common/Cargo.toml --all-features check
+#   cargo deny --manifest-path core/nuka-adapters-sqlcipher/Cargo.toml --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec check
+#   cargo deny --manifest-path core/nuka-adapters-sqlcipher/Cargo.toml --no-default-features --features ci-system-sqlite check
+#   cargo deny --manifest-path core/nuka-adapters-ai/Cargo.toml check
+#   cargo deny --manifest-path core/nuka-adapters-mcp/Cargo.toml check
+#   cargo deny --manifest-path core/nuka-adapters-push/Cargo.toml check
+#   cargo deny --manifest-path packs/pack-personal/Cargo.toml check
+#   cargo deny --manifest-path packs/pack-search/Cargo.toml check
+#   cargo deny --manifest-path packs/pack-domotics/Cargo.toml check
+#   cargo deny --manifest-path packs/pack-corporate/Cargo.toml check
+#   cargo deny --manifest-path bins/nuka-tts-worker/Cargo.toml check
+#   cargo deny --manifest-path bins/nuka-gpu-gateway/Cargo.toml check
+all-features = false
+
+[advisories]
+db-urls = ["https://github.com/rustsec/advisory-db"]
+unmaintained = "workspace"
+unsound = "all"
+yanked = "deny"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.85
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "0BSD",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "CDLA-Permissive-2.0",
+    "CC0-1.0",
+    "BSL-1.0",
+    "OpenSSL",
+]
+# MPL-2.0 exige entrada nominal fijada a version exacta y oferta de codigo fuente (MPL-2.0 §3.2) en NOTICE/SBOM.
+# symphonia 0.6.1 se declara con default-features = false y features explicitos (mp3,aac,isomp4,ogg,vorbis,wav,pcm,flac,mkv):
+exceptions = [
+    { allow = ["MPL-2.0"], crate = "symphonia@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-core@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-bundle-mp3@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-bundle-flac@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-codec-aac@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-codec-pcm@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-codec-vorbis@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-format-isomp4@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-format-mkv@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-format-ogg@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-format-riff@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-metadata@0.6.1" },
+    { allow = ["MPL-2.0"], crate = "symphonia-common@0.6.1" },
+    # sqlcipher-src bundles SQLite (blessing = Public Domain) and libtomcrypt (WTFPL, unused under vendored-openssl).
+    { allow = ["blessing", "WTFPL"], crate = "sqlcipher-src@421.0.0" },
+    { allow = ["blessing", "WTFPL"], crate = "sqlcipher-src@422.0.0" },
+]
+
+# Nota Dia 1 Fase 0: anadir [[licenses.clarify]] unicamente si openssl-src/ring exige aclaracion SPDX verificada por SHA.
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+deny = [
+    { name = "aws-lc-sys", reason = "Prohibido: politica cripto estricta ring + vendored-openssl en los 15 crates" },
+    { name = "aws-lc-fips-sys", reason = "Prohibido: variante FIPS de aws-lc-sys incompatible con vendored-openssl" },
+    { name = "aws-lc-rs", reason = "Prohibido: wrapper Rust de aws-lc-sys; politica cripto estricta ring + vendored-openssl" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = [
+    "https://github.com/rust-lang/crates.io-index",
+    "sparse+https://index.crates.io/",
+]
+allow-git = []

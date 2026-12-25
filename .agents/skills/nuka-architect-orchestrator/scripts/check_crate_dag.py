@@ -87,7 +87,33 @@ def _feature_closure(features_map: dict, start_features: List[str]) -> Set[str]:
     return visited
 
 
-def validate_metadata(meta: dict) -> List[str]:
+def collect_per_crate_tree(manifest: pathlib.Path, crate_name: str, normal_only: bool) -> Set[str]:
+    cmd = [
+        "cargo",
+        "tree",
+        "--manifest-path",
+        str(manifest),
+        "-p",
+        crate_name,
+        "--prefix",
+        "none",
+    ]
+    if normal_only:
+        cmd.extend(["-e", "normal,build"])
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"cargo tree failed for {crate_name} (exit {proc.returncode}): {proc.stderr.strip()}"
+        )
+    names: Set[str] = set()
+    for line in proc.stdout.splitlines():
+        parts = line.strip().split()
+        if parts:
+            names.add(parts[0])
+    return names
+
+
+def validate_metadata(meta: dict, manifest: pathlib.Path | None = None) -> List[str]:
     errors: List[str] = []
     workspace_members: Set[str] = set(meta.get("workspace_members", []))
     packages = {p["id"]: p for p in meta.get("packages", [])}
@@ -151,10 +177,16 @@ def validate_metadata(meta: dict) -> List[str]:
             if mutual:
                 errors.append(f"{pack} must not depend on sibling packs: {sorted(mutual)}")
 
-    # Transitive banned-dependency checks per workspace crate
+    # Transitive banned-dependency checks per workspace crate.
+    # When a real workspace manifest is available, use per-package `cargo tree -p`
+    # so orthogonal features on `nuka-infra-common` are not falsely unified across crates.
     for name, pid in sorted(ws_pkgs.items()):
-        reachable_all = collect_reachable(pid, all_nodes, pkg_names)
-        reachable_norm = collect_reachable(pid, normal_nodes, pkg_names)
+        if manifest is not None:
+            reachable_all = collect_per_crate_tree(manifest, name, normal_only=False)
+            reachable_norm = collect_per_crate_tree(manifest, name, normal_only=True)
+        else:
+            reachable_all = collect_reachable(pid, all_nodes, pkg_names)
+            reachable_norm = collect_reachable(pid, normal_nodes, pkg_names)
 
         # aws-lc-* is banned EVERYWHERE (normal, build, and dev deps)
         banned_hit = sorted(reachable_all & set(BANNED_ALL))
@@ -257,7 +289,7 @@ def main() -> int:
             return proc.returncode
         meta = json.loads(proc.stdout)
 
-    errors = validate_metadata(meta)
+    errors = validate_metadata(meta, manifest=None if args.metadata_json else manifest)
     if errors:
         print("DAG VALIDATION FAILED:", file=sys.stderr)
         for err in errors:

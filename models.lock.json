@@ -1,0 +1,257 @@
+{
+  "schema_version": "5.4.0",
+  "generated_phase": "F0-pre-spike",
+  "notes": "All-zero sha256 entries with status=pending_download are Phase 0 placeholders awaiting Day-1 Spike download and hash pinning. verify_models_lock.py rejects placeholders unless --allow-pending is passed.",
+  "runtimes": {
+    "llama_cpp": {
+      "version_or_commit": "PENDING_SPIKE_DAY1",
+      "license": "MIT",
+      "notes": "Pin exact llama.cpp release/commit tag during Day-1 Spike before running air-gap red-team."
+    },
+    "whisper_cpp": {
+      "version_or_commit": "PENDING_SPIKE_DAY1",
+      "license": "MIT"
+    },
+    "sqlite_vec": {
+      "version": "0.1.9",
+      "license": "MIT OR Apache-2.0"
+    },
+    "ort_rust": {
+      "version": "=2.0.0-rc.15",
+      "license": "MIT OR Apache-2.0",
+      "ga_gate": "F4.0 CRA CE requires ort 2.0.0 GA or Python onnxruntime UDS fallback"
+    }
+  },
+  "artifacts": [
+    {
+      "id": "qwen3.5-4b-q4km",
+      "path": "models/Qwen3.5-4B-Q4_K_M.gguf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "gguf",
+      "license": "Apache-2.0",
+      "phase": "F0-Spike",
+      "status": "pending_download",
+      "notes": "Primary single resident preset [qwen3.5-4b] for dev 8 GB VRAM and F4.0 b2b-gpu-16g"
+    },
+    {
+      "id": "qwen3.5-4b-mmproj-q80",
+      "path": "models/mmproj-Qwen3.5-4B-Q8_0.gguf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "gguf",
+      "license": "Apache-2.0",
+      "phase": "F0-Spike",
+      "status": "pending_download",
+      "notes": "Vision projector for [qwen3.5-4b] (tools=[], image-max-tokens=768)"
+    },
+    {
+      "id": "qwen3.5-2b-q4km",
+      "path": "models/Qwen3.5-2B-Q4_K_M.gguf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "gguf",
+      "license": "Apache-2.0",
+      "phase": "F3",
+      "status": "pending_download",
+      "notes": "Primary CPU fallback [qwen3.5-2b-hub-cpu] on prod-hub-linux"
+    },
+    {
+      "id": "qwen3.5-9b-q4km",
+      "path": "models/Qwen3.5-9B-Q4_K_M.gguf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "gguf",
+      "license": "Apache-2.0",
+      "phase": "F4.0",
+      "status": "pending_download",
+      "notes": "B2B 24 GB VRAM throughput preset [b2b-gpu-24g-throughput]"
+    },
+    {
+      "id": "qwen3.5-9b-mmproj-q80",
+      "path": "models/mmproj-Qwen3.5-9B-Q8_0.gguf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "gguf",
+      "license": "Apache-2.0",
+      "phase": "F4.0",
+      "status": "pending_download",
+      "notes": "Vision projector for [b2b-gpu-24g-throughput]"
+    },
+    {
+      "id": "gemma-4-e4b-iq4xs",
+      "path": "models/gemma-4-E4B-it-IQ4_XS.gguf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "gguf",
+      "license": "Apache-2.0",
+      "phase": "F0-Spike",
+      "status": "pending_download",
+      "notes": "Pure-attention fallback [gemma4-e4b-alt] and cross-family CPU judge [gemma4-e4b-judge-cpu]"
+    },
+    {
+      "id": "gemma-4-e4b-mmproj-q80",
+      "path": "models/mmproj-gemma-4-E4B-Q8_0.gguf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "gguf",
+      "license": "Apache-2.0",
+      "phase": "F0-Spike",
+      "status": "pending_download",
+      "notes": "Vision projector for [gemma4-e4b-alt]"
+    },
+    {
+      "id": "gemma-4-e2b-q4km",
+      "path": "models/gemma-4-E2B-it-Q4_K_M.gguf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "gguf",
+      "license": "Apache-2.0",
+      "phase": "F3",
+      "status": "pending_download",
+      "notes": "Alternative CPU fallback [gemma4-e2b-hub-cpu] on prod-hub-linux"
+    },
+    {
+      "id": "gemma-4-26b-a4b-iq4xs",
+      "path": "models/gemma-4-26B-A4B-it-IQ4_XS.gguf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "gguf",
+      "license": "Apache-2.0",
+      "phase": "F0-Spike",
+      "status": "pending_download",
+      "notes": "Exclusive 32 GB dev MoE preset [gemma4-26b-a4b-moe]"
+    },
+    {
+      "id": "gemma-4-26b-a4b-q4km",
+      "path": "models/gemma-4-26B-A4B-it-Q4_K_M.gguf",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "gguf",
+      "license": "Apache-2.0",
+      "phase": "F4.0",
+      "status": "pending_download",
+      "notes": "B2B 24 GB VRAM MoE preset [b2b-gpu-24g-moe]"
+    },
+    {
+      "id": "jinja-qwen35-audited",
+      "path": "models/templates/qwen35_audited.jinja",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "jinja",
+      "license": "Apache-2.0",
+      "phase": "F0-Spike",
+      "status": "pending_download",
+      "notes": "Extracted and audited Jinja chat template for Qwen3.5 GGUFs"
+    },
+    {
+      "id": "jinja-gemma4-audited",
+      "path": "models/templates/gemma4_audited.jinja",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "jinja",
+      "license": "Apache-2.0",
+      "phase": "F0-Spike",
+      "status": "pending_download",
+      "notes": "Extracted and audited Jinja chat template for Gemma 4 GGUFs"
+    },
+    {
+      "id": "qwen3-embedding-0.6b-onnx",
+      "path": "models/onnx/qwen3_embedding_0.6b.onnx",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "onnx",
+      "license": "Apache-2.0",
+      "phase": "F1B",
+      "status": "pending_download",
+      "notes": "MRL 768d embeddings for rag_ner_worker_py"
+    },
+    {
+      "id": "bge-reranker-v2-m3-int8-onnx",
+      "path": "models/onnx/bge_reranker_v2_m3_int8.onnx",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "onnx",
+      "license": "Apache-2.0",
+      "phase": "F1B",
+      "status": "pending_download",
+      "notes": "Cross-encoder reranker INT8 for rag_ner_worker_py"
+    },
+    {
+      "id": "gliner2-pii-multi-onnx",
+      "path": "models/onnx/gliner2_privacy_filter_pii_multi.onnx",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "onnx",
+      "license": "Apache-2.0",
+      "phase": "F2",
+      "status": "pending_download",
+      "notes": "fastino/gliner2-privacy-filter-PII-multi ONNX multi-graph ES/EN"
+    },
+    {
+      "id": "kokoro-v1.0-onnx",
+      "path": "models/tts/kokoro-v1.0.onnx",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "onnx",
+      "license": "Apache-2.0",
+      "phase": "F1C",
+      "status": "pending_download",
+      "notes": "TTS synthesis model loaded by bins/nuka-tts-worker"
+    },
+    {
+      "id": "kokoro-voices-v1.0-bin",
+      "path": "models/tts/voices-v1.0.bin",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "voices-bin",
+      "license": "Apache-2.0",
+      "phase": "F1C",
+      "status": "pending_download",
+      "notes": "Kokoro voice embeddings validated for zero pickle/HDF5 opcodes"
+    },
+    {
+      "id": "whisper-small-q5_0-ggml",
+      "path": "models/stt/ggml-small-q5_0.bin",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "ggml-bin",
+      "license": "MIT",
+      "phase": "F1C",
+      "status": "pending_download",
+      "notes": "Interactive PTT STT model for whisper.cpp CPU"
+    },
+    {
+      "id": "whisper-large-v3-turbo-q5_0-ggml",
+      "path": "models/stt/ggml-large-v3-turbo-q5_0.bin",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "ggml-bin",
+      "license": "MIT",
+      "phase": "F2",
+      "status": "pending_download",
+      "notes": "Batch meetings STT model (CPU on 8 GB personal, GPU only on B2B >= 16-24 GB)"
+    },
+    {
+      "id": "microwakeword-onnx",
+      "path": "models/wakeword/microwakeword.onnx",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "onnx",
+      "license": "Apache-2.0",
+      "phase": "F3",
+      "status": "pending_download",
+      "notes": "Official wake-word model (Apache-2.0, zero openWakeWord)"
+    },
+    {
+      "id": "pyannote-segmentation-3.0-onnx",
+      "path": "models/diarization/pyannote_segmentation_3.0.onnx",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "onnx",
+      "license": "MIT",
+      "phase": "F2",
+      "status": "pending_download",
+      "notes": "Non-gated sherpa-onnx release mirror; reverify terms before F4.0 GA; diarization_enabled=0 default"
+    },
+    {
+      "id": "3dspeaker-eres2net-onnx",
+      "path": "models/diarization/3dspeaker_speech_eres2net.onnx",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "onnx",
+      "license": "Apache-2.0",
+      "phase": "F2",
+      "status": "pending_download",
+      "notes": "Speaker embedding model for sherpa-onnx; diarization_enabled=0 default until EIPD Art. 9"
+    },
+    {
+      "id": "audioseal-watermark-onnx",
+      "path": "models/watermark/audioseal_generator.onnx",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "format": "onnx",
+      "license": "MIT",
+      "phase": "F4.0",
+      "status": "pending_download",
+      "notes": "EU AI Act Art. 50(2) imperceptible audio watermark (24->16->24 kHz, T % 320 == 0)"
+    }
+  ]
+}

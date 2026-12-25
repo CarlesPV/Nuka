@@ -1,0 +1,8 @@
+disallowed-methods = [
+    { path = "chrono::Utc::now", reason = "Use nuka_ports::Clock instead (SystemClock only)", allow-invalid = true },
+    { path = "chrono::Local::now", reason = "Use nuka_ports::Clock instead (SystemClock only)", allow-invalid = true },
+    { path = "jiff::Timestamp::now", reason = "Use nuka_ports::Clock instead (SystemClock only)", allow-invalid = true },
+    { path = "jiff::Zoned::now", reason = "Use nuka_ports::Clock instead (SystemClock only)", allow-invalid = true },
+    { path = "std::time::SystemTime::now", reason = "Use nuka_ports::Clock instead (SystemClock only)" },
+    { path = "std::time::Instant::now", reason = "Use nuka_ports::Clock instead (SystemClock only)" },
+]

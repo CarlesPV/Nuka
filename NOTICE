@@ -36,7 +36,8 @@ cada lanzamiento comercial F4.0+:
   * symphonia, symphonia-core, symphonia-bundle-mp3, symphonia-bundle-flac,
     symphonia-codec-aac, symphonia-codec-pcm, symphonia-codec-vorbis,
     symphonia-format-isomp4, symphonia-format-mkv, symphonia-format-ogg,
-    symphonia-format-riff, symphonia-metadata, symphonia-utils-xiph
+    symphonia-format-riff, symphonia-metadata, symphonia-common
+    (nota v5.4.0 Spike Dia 1: symphonia 0.6.1 enlaza symphonia-common en lugar de symphonia-utils-xiph)
     (https://github.com/pdeljanov/Symphonia)
 - Python (lista blanca nominal en entornos runtime limpios):
   * certifi (MPL-2.0) - https://github.com/certifi/python-certifi

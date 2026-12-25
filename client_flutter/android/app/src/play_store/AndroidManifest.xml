@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- play_store flavor: Google Play policy compliant.
+         Must NOT declare battery-exemption or all-files storage permissions. -->
+    <application android:allowBackup="false" />
+</manifest>
