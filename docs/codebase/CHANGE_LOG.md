@@ -2,6 +2,16 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-25 - Develop Integration (Step 3) & Tier-2 Operational Memory System (`develop` @ `7f7fbe8`)
+
+- **Requirements:** `RNF-16`, `RNF-15`, `RNF-13` (governance & developer/multi-agent workflow)
+- **Summary:**
+  - Merged `feat/f0-step3-domain-infra` (`92955be`) into `develop` (`9fc8a49`) following the Ubuntu 26.04 CI fixes (`dc766b2`: pinned Flutter `3.38.2`, Rust `1.100.1`, standalone `gitleaks` job, `sqlcipher+fts5` smoke test).
+  - Integrated Tier-2 operational memory system (`7f7fbe8`): `.agents/scripts/project_memory.py` + `test_project_memory.py` (`8/8` tests), `SessionStart`/`PostToolUse`/`Stop` workspace hooks (`.agents/hooks/`), `nuka-project-memory` skill, `AGENTS.md` Rule 7, and `.gitignore` enforcement for `.agents/state/`.
+  - Updated `docs/codebase/INDEX.md`, added `INV-19` to `docs/codebase/INVARIANTS.md`, and backfilled the complete Phase 0 Steps 1-3 milestone history and 4 tracked blockers into gitignored `.agents/state/` via `project_memory.py`.
+- **Gate Status:** Tier-1 `check_code_docs_sync.py` PASS; Tier-2 `.agents/state/` seeded and verified via `project_memory.py status` / `briefing`.
+- **Breaking Changes:** None.
+
 ## 2026-12-25 - Phase 0 Step 3: Pure Domain, 24 Port Fakes, Crypto & SafeHttpClient (`feat/f0-step3-domain-infra`)
 
 - **Requirements:** `RF-01`, `RF-10`, `RF-17`, `RF-27`, `RNF-05`, `RNF-07`, `RNF-08`, `RNF-09`, `RNF-13`, `RNF-15`, `RNF-16`, `RLEG-01`, `RLEG-02`, `RLEG-04`, `RLEG-05`, `RLEG-06`, `RLEG-10`, `RHW-03`
