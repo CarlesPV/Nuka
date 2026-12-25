@@ -66,6 +66,14 @@ jobs:
           changed="$(git diff --name-only "$base" "$head")"
           printf 'Changed files:\n%s\n' "$changed"
 
+          if printf '%s\n' "$changed" | grep -Eq '^\.github/workflows/ci\.yml$'; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "python=true" >> "$GITHUB_OUTPUT"
+            echo "evals_js=true" >> "$GITHUB_OUTPUT"
+            echo "flutter=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           match_any() {
             local pattern="$1"
             if printf '%s\n' "$changed" | grep -Eq "$pattern"; then
@@ -80,6 +88,20 @@ jobs:
           echo "evals_js=$(match_any '^(evals/|scripts/.*\.sh$)')" >> "$GITHUB_OUTPUT"
           echo "flutter=$(match_any '^(client_flutter/|design/|assets/branding_v3/|\.agents/skills/nuka-flutter-client/scripts/check_flutter_elf16k_and_flavors\.py$|scripts/check_hygiene\.py$)')" >> "$GITHUB_OUTPUT"
 
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run gitleaks secret scan
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   rust-core-and-sqlcipher:
     name: Rust core, SQLCipher, DAG, and invariants
     needs: changes
@@ -91,7 +113,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates curl git build-essential pkg-config perl python3 libsqlite3-dev
+            ca-certificates curl git build-essential pkg-config perl python3 libsqlite3-dev xz-utils
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -111,11 +133,6 @@ jobs:
           if [ -f scripts/check_hygiene.py ]; then
             python3 scripts/check_hygiene.py
           fi
-
-      - name: Secret scan (gitleaks)
-        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install Rust toolchain
         if: steps.cargo_present.outputs.present == 'true'
@@ -303,11 +320,11 @@ jobs:
     runs-on: ubuntu-24.04
     container: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
     steps:
-      - name: Install python3 and git
+      - name: Install python3, git, and Node runtime libraries
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates curl git python3
+            ca-certificates curl git python3 libstdc++6 libatomic1 xz-utils
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -347,7 +364,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates curl git unzip xz-utils zip libglu1-mesa python3
+            ca-certificates curl git unzip xz-utils zip libglu1-mesa python3 jq file libstdc++6
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
