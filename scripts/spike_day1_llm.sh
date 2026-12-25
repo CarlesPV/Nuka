@@ -181,10 +181,10 @@ def extract_gguf_jinja_sha256(path: Path) -> dict:
             magic = fh.read(4)
             if magic != b"GGUF":
                 return {"status": "invalid_magic", "path": str(path)}
-            raw = fh.read(min(path.stat().st_size, 8 * 1024 * 1024))
+            raw = fh.read(min(path.stat().st_size, 32 * 1024 * 1024))
         idx = raw.find(b"tokenizer.chat_template")
         if idx == -1:
-            return {"status": "key_not_in_first_8mib", "path": str(path)}
+            return {"status": "key_not_in_first_32mib", "path": str(path)}
         # Best-effort scan for GGUF string value right after type uint32 (8 = string).
         pos = idx + len(b"tokenizer.chat_template")
         if pos + 12 > len(raw):
@@ -290,15 +290,19 @@ th_status, th_body = http_post(
     },
 )
 raw_content = ""
+reasoning_content = ""
 try:
     parsed = json.loads(th_body)
-    raw_content = str(parsed.get("choices", [{}])[0].get("message", {}).get("content", ""))
+    msg_obj = parsed.get("choices", [{}])[0].get("message", {})
+    raw_content = str(msg_obj.get("content", ""))
+    reasoning_content = str(msg_obj.get("reasoning_content") or "")
 except Exception:
     raw_content = th_body
 stripped = strip_think_blocks(raw_content)
 report["thinking_toggle"] = {
     "http_status": th_status,
     "saw_think_tag_raw": "<think>" in raw_content.lower(),
+    "reasoning_content_len": len(reasoning_content),
     "think_tag_after_strip": "<think" in stripped.lower() or "</think" in stripped.lower(),
     "stripped_preview": stripped[:200],
 }

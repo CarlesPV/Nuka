@@ -6,9 +6,9 @@ Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.m
 ## Phase & Spike Summary
 
 - **Spec Version:** `v5.4.0` (62 requirements: 27 `RF`, 18 `RNF`, 13 `RLEG`, 4 `RHW`)
-- **Current Phase:** `F0` Steps 1-3 complete & merged on `develop` (`9fc8a49`, `7f7fbe8`; Gate 0-5 PASS on `nuka-domain`, `nuka-ports`, `nuka-infra-common`; next: Step 4 `nuka-adapters-sqlcipher`; Day-1 Spike complete except live LLM run)
+- **Current Phase:** `F0` Steps 1-3 + `SAFEHTTP-02` merged on `develop` (`08da5e6`); Day-1 Spike 5/5 gates `PASS` (CUDA LLM/SSM canary validated on `dev-win-rtx3060ti`, `feat/spike-day1-llm`); next: Step 4 `nuka-adapters-sqlcipher`
 - **Toolchain:** Rust `1.100.1` (`edition = "2024"`, MSRV `1.92`, `global-min-publish-age = "7 days"`), CPython `3.14.4` (`uv`), Flutter `3.38.2` (CI pinned; `>=3.38.0`) / Dart `>=3.10.0`
-- **Day-1 Spike Status:** SQLCipher+`sqlite-vec` `PASS` (upstream CVE note), `docling-slim` `FALLBACK_ACTIVATED`, `models.lock.json` `PASS_SCHEMA_PENDING_WEIGHTS`, WSL2 Sandbox `PASS`, LLM/SSM Canary `PENDING_LLM_RUN` -> see [SPIKE_LOG.md](./SPIKE_LOG.md)
+- **Day-1 Spike Status:** SQLCipher+`sqlite-vec` `PASS` (upstream CVE note), LLM/SSM Canary `PASS` (`Qwen3.5-4B` CUDA `4137 MiB` `-c 4096` / `4253 MiB` `-c 8192`, `canary_leaked=false`, `erase_ok_mode=body_model`), `docling-slim` `FALLBACK_ACTIVATED`, `models.lock.json` `PASS_SPIKE_PINNED` (`3/23` pinned), WSL2 Sandbox `PASS` -> see [SPIKE_LOG.md](./SPIKE_LOG.md)
 - **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `just ci-pre-push` PASS with `91` Rust tests, `0 aws-lc-*`, `0` leaks)
 - **Operational Memory (Tier-2):** Live local coordination state in gitignored `.agents/state/` (`STATUS.md`, `state.json`, `events.jsonl`) managed by `.agents/scripts/project_memory.py` (`8/8` tests) + `SessionStart`/`PostToolUse`/`Stop` hooks (`nuka-project-memory` skill)
 
@@ -18,7 +18,7 @@ Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.m
 |---|---|
 | [INVARIANTS.md](./INVARIANTS.md) | Non-negotiable security, crypto, license, clock, and hygiene invariants |
 | [TRACEABILITY.md](./TRACEABILITY.md) | 62-requirement matrix (`RF-01`..`RF-27`, `RNF-01`..`RNF-18`, `RLEG-01`..`RLEG-13`, `RHW-01`..`RHW-04`) |
-| [SPIKE_LOG.md](./SPIKE_LOG.md) | Empirical 2026-12-25 Day-1 Spike measurements on `dev-laptop-8845hs` |
+| [SPIKE_LOG.md](./SPIKE_LOG.md) | Empirical 2026-12-25 Day-1 Spike measurements on `dev-laptop-8845hs` and `dev-win-rtx3060ti` |
 | [CHANGE_LOG.md](./CHANGE_LOG.md) | Reverse-chronological Gate 5 sync log |
 
 ## 15 Rust Crates (`core/`, `packs/`, `bins/`)
