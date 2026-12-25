@@ -114,6 +114,9 @@ client_flutter/windows/flutter/ephemeral/
 # --- Entregables binarios generados (publicar en GitHub Releases) ---
 /docs_oficiales/
 
+# --- Local AI operational memory (never commit WIP/locks) ---
+.agents/state/
+
 # --- IDEs y SO ---
 .vscode/
 .idea/

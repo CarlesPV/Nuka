@@ -37,6 +37,7 @@ Activate when:
    python .agents/skills/nuka-code-docs/scripts/check_code_docs_sync.py
    ```
    Confirm exit `0` with zero missing module cards and zero forbidden Unicode/emojis.
+6. **Sync Tier-2 Operational Memory (when present):** After `check_code_docs_sync.py` passes, if `.agents/scripts/project_memory.py` exists, run `python .agents/scripts/project_memory.py set-phase ...` and/or `handoff ...` so live operational memory under `.agents/state/` stays aligned with Gate 5.
 
 ## 4. Non-Negotiable Hygiene & Precision Rules
 

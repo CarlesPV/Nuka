@@ -12,6 +12,34 @@ import sys
 from pathlib import Path
 
 
+SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+
+def _resolve_repo_root(workspace_paths: object) -> Path:
+    if isinstance(workspace_paths, list):
+        for candidate in workspace_paths:
+            if isinstance(candidate, str) and candidate.strip():
+                p = Path(candidate)
+                if p.is_dir():
+                    return p
+    return Path(__file__).resolve().parents[2]
+
+
+def _update_memory_on_stop(data: dict) -> None:
+    try:
+        import project_memory
+
+        conv_id = data.get("conversationId") or "default"
+        if not isinstance(conv_id, str):
+            conv_id = "default"
+        repo_root = _resolve_repo_root(data.get("workspacePaths"))
+        project_memory.on_session_stop(repo_root, conv_id)
+    except Exception:
+        pass
+
+
 def emit(decision: str = "allow", reason: str = "") -> None:
     payload: dict[str, str] = {"decision": decision}
     if reason:
@@ -24,8 +52,12 @@ def main() -> None:
     try:
         raw = sys.stdin.read()
         data = json.loads(raw) if raw.strip() else {}
+        if not isinstance(data, dict):
+            emit("allow")
     except Exception:
         emit("allow")
+
+    _update_memory_on_stop(data)
 
     if data.get("continuationActive") or data.get("terminationReason") != "NO_TOOL_CALL":
         emit("allow")

@@ -1,4 +1,13 @@
 {
+  "nuka-memory-briefing": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python ./hooks/session_start_memory.py",
+        "timeout": 10
+      }
+    ]
+  },
   "nuka-safety-guard": {
     "PreToolUse": [
       {

@@ -28,6 +28,9 @@ description: Global workspace rules for Nuka (v5.4.0) - architecture invariants,
    - `nuka-server` keeps `<= 192 MiB RSS` idle, `0 bytes ort`, `0 aws-lc-*`, `RedactingJsonLayer` + `Redacted<T>`, and strips 100% of `<think>...</think>` before persistence or UI.
    - All external/MCP/third-party content sets `is_tainted = 1` monotonically and traverses Barrier 1. Never auto-retry L3 actions (`UNKNOWN_EXTERNAL_OUTCOME` requires hardware `ES256` reconciliation).
 6. **Git Branching & Release Hygiene:** Perform daily development on `develop` (or short-lived `feat/*` branches into `develop`). Never commit or push directly to `main` (promote from `develop` via Pull Request using a merge commit only). Author commits with the GitHub `noreply` email, keep generated `.docx` deliverables in `docs_oficiales/` out of Git (publish as GitHub Release assets only), and never force-push or delete protected refs (`main`, `develop`, `v*`).
+7. **Live Operational Memory & Multi-Agent Coordination:**
+   - Live operational state lives in gitignored `.agents/state/` (never commit; never store secrets/PII), injected automatically at `SessionStart` (`<= 600` tokens).
+   - Before editing shared modules in parallel chats, check the `SessionStart` briefing / `.agents/state/STATUS.md` and use `python .agents/scripts/project_memory.py` (`claim`, `blocker`, `release`/`handoff`) so parallel agents avoid silent collisions.
 
 ---
 
@@ -58,6 +61,7 @@ Activate skills on demand (progressive disclosure) and route subagents to optimi
 | `nuka-qa-testing` | TDD 70/20/10, `nextest`, `proptest`, `llvm-cov`, `cargo-fuzz`, `cargo-mutants`, E2E | F0-F4.0 | `Gemini Helium (High/Medium)` |
 | `nuka-compliance-licensing` | `PolyForm NC`, `MPL-2.0` allowlist, `deny.toml`, `NOTICE`, RGPD, AI Act, CRA, PLD | F0-F4.0 | `Gemini Helium (High/Medium)` |
 | `nuka-code-docs` | Living AI-readable Markdown registry (`docs/codebase/`), traceability, drift detection | F0-F4.0 | `Gemini Helium (Medium)` |
+| `nuka-project-memory` | Live operational memory (`.agents/state/`), scope claims, blockers, handoffs, parallel chats | F0-F4.0 | `Gemini Helium (Medium)` |
 | `nuka-ai-python-voice` | `llama-server`, RAG, 3 Python workers (`uv`), `whisper.cpp`, `nuka-tts-worker` (`ort`), Audio | Spike-F4.0 | `Gemini Helium (High)` |
 | `nuka-flutter-client` | `client_flutter/` (Android 11+/12+, Win11 24H2+), SPKI pin, KeyStore/CNG, `Silero VAD` FFI | F0 (scaffold)-F4.0 | `Gemini Helium (High/Medium)` |
 | `nuka-ux-design-system` | `DESIGN_SYSTEM.md`, `tokens.json`/`nuka_tokens.dart` parity, WCAG 2.1 AA, Mascot, Copy | F1A-F4.0 | `Gemini Helium (Medium)` |

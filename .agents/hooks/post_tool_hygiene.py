@@ -26,13 +26,25 @@ CODE_PREFIXES = (
 ROOT_MANIFESTS = {"Cargo.toml", "deny.toml", "justfile"}
 
 
+SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+
 def normalize_rel(path_str: str, workspace_paths: list[str]) -> str | None:
+    rel, _ = _match_workspace_rel(path_str, workspace_paths)
+    return rel
+
+
+def _match_workspace_rel(path_str: str, workspace_paths: list[str]) -> tuple[str | None, Path | None]:
     norm = path_str.replace("\\", "/")
     for ws in workspace_paths:
+        if not isinstance(ws, str) or not ws:
+            continue
         ws_norm = ws.replace("\\", "/").rstrip("/") + "/"
         if norm.lower().startswith(ws_norm.lower()):
-            return norm[len(ws_norm):]
-    return None
+            return norm[len(ws_norm):], Path(ws)
+    return None, None
 
 
 def main() -> None:
@@ -43,7 +55,7 @@ def main() -> None:
         sys.stdout.write("{}")
         return
 
-    if data.get("error"):
+    if not isinstance(data, dict) or data.get("error"):
         sys.stdout.write("{}")
         return
 
@@ -54,7 +66,11 @@ def main() -> None:
     artifact_dir = data.get("artifactDirectoryPath", "")
     conv_id = data.get("conversationId", "default")
 
-    rel = normalize_rel(path_str, workspace_paths) if isinstance(path_str, str) else None
+    if isinstance(path_str, str) and isinstance(workspace_paths, list):
+        rel, matched_ws = _match_workspace_rel(path_str, workspace_paths)
+    else:
+        rel, matched_ws = None, None
+
     if rel and artifact_dir:
         state_file = Path(artifact_dir) / "scratch" / ".nuka_hook_state.json"
         try:
@@ -75,6 +91,19 @@ def main() -> None:
         state[conv_id] = entry
         try:
             state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
+        except Exception:
+            pass
+
+    if rel and matched_ws is not None:
+        try:
+            import project_memory
+
+            if not project_memory.is_state_path(rel):
+                project_memory.record_file_activity(
+                    matched_ws,
+                    conv_id if isinstance(conv_id, str) else "default",
+                    rel,
+                )
         except Exception:
             pass
 
