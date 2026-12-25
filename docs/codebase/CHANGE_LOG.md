@@ -2,6 +2,17 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-25 - SAFEHTTP-02 Resolution (WgInternalPinned SPKI+mTLS) (`feat/resolve-safehttp02`)
+
+- **Requirements:** `RNF-07`, `RNF-08`, `RNF-09`, `RNF-13`
+- **Summary:**
+  - Resolved `SAFEHTTP-02` (`blk-3d2bc5`) in `core/nuka-infra-common/src/http_client.rs`: added `WgClientIdentity` (zeroized `Zeroizing<Vec<u8>>` PKCS#8 key, redacted `Debug`, constant-time `PartialEq`), `WgInternalTlsConfig` (`primary_spki_sha256`, optional `backup_spki_sha256`, mandatory `client_identity`), `compute_spki_sha256_from_der`, `PinnedSpkiServerVerifier` (strict DER no-trailing-bytes, `UnixTime` validity window check, constant-time SPKI SHA-256 primary/backup pin verification, TLS 1.2 fail-closed rejection, explicit `ring` TLS 1.3 signature verification), single-load zeroized `CertifiedKey::keys_match()` + `SingleClientCertResolver` mTLS client auth, and strict fail-closed `SafeHttpClient::new()` validation (rejects missing/zeroed/mismatched `wg_tls` on `WgInternalPinned`, rejects `wg_tls: Some(...)` on non-`WgInternalPinned` profiles).
+  - Wired existing workspace deps `x509-parser`, `subtle`, and `zeroize` into `http-client` feature (`core/nuka-infra-common/Cargo.toml`; 0 new crates).
+  - Added deterministic loopback TLS 1.3 mTLS + SPKI test suite `core/nuka-infra-common/tests/wg_mtls_spki_tdd.rs` (10 tests).
+  - Updated `docs/codebase/crates/nuka-infra-common.md`, `docs/codebase/INVARIANTS.md` (`INV-11`), and `docs/codebase/INDEX.md`.
+- **Gate Status:** Gate 3 Security & Compliance Re-Audit PASS (0 Critical, 0 High, 0 Medium); Gate 4 `nuka-infra-common` (`crypto,http-client`) PASS (`43` tests: 23 `http-client`, 20 `crypto`; `83.27%` line coverage, `http_client.rs` `80.80%`, target `>= 75%`; workspace total `91` Rust tests); Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** `SafeHttpClient::new()` now strictly requires valid `wg_tls` on `SafeHttpProfile::WgInternalPinned` and forbids `wg_tls: Some(...)` on all other profiles.
+
 ## 2026-12-25 - Develop Integration (Step 3) & Tier-2 Operational Memory System (`develop` @ `7f7fbe8`)
 
 - **Requirements:** `RNF-16`, `RNF-15`, `RNF-13` (governance & developer/multi-agent workflow)

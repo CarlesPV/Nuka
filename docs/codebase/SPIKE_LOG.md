@@ -30,6 +30,7 @@
 ## 2. VRAM + SSM Canary Bleed + Jinja Audit (`PENDING_LLM_RUN`)
 
 - Reproducible probe implemented in `scripts/spike_day1_llm.sh` (`--dry-run` verified).
+- Step-by-step setup guide for `dev-laptop-8845hs` (Vulkan) and `dev-win-rtx3060ti` (CUDA): `docs/guides/spike_day1_llm_setup.md`.
 - Awaiting local `llama-server` + `Qwen3.5-4B Q4_K_M` download on `dev-win-rtx3060ti` or `dev-laptop-8845hs` Vulkan.
 - Must record: peak VRAM (`-c 4096` vs `-c 8192`, budget `<= 5.2 GB`), SSM/Gated DeltaNet canary bleed after `POST /slots/{i}?action=erase`, `enable_thinking` toggle, `<think>` strip, and Jinja GGUF SHA-256.
 
