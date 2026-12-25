@@ -23,5 +23,5 @@ Dual encrypted SQLCipher storage adapter (`nuka_vault.db` + `nuka_ephemeral.db`)
 - `vec0 int8[768]` 3rd `PARTITION KEY` (`tenant_id`, `owner_user_id`, `namespace`) verified
 
 ## Tests & Gates
-- Day-1 Spike linkage PASS; DDL/concurrency tests pending F1A
+- Day-1 Spike linkage PASS; `tests::sqlcipher_and_fts5_smoke` (`PRAGMA cipher_version` + `FTS5` in-memory) PASS; DDL/concurrency tests pending F1A
 - Coverage target: `>= 75%`
