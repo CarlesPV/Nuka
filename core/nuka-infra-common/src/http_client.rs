@@ -1,6 +1,7 @@
 //! `SafeHttpClient` SSRF isolation profiles, IP pinning validation, redirect hop guard,
 //! cross-origin credential stripping, and hardened default security headers.
 
+use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::str::FromStr;
 use std::sync::{Arc, OnceLock};
@@ -8,10 +9,20 @@ use std::sync::{Arc, OnceLock};
 use ipnet::{IpNet, Ipv4Net, Ipv6Net};
 use reqwest::header::{HeaderName, HeaderValue};
 use reqwest::{Client, Response, redirect};
-use rustls::{ClientConfig, RootCertStore};
+use rustls::client::ResolvesClientCert;
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::crypto::WebPkiSupportedAlgorithms;
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
+use rustls::sign::CertifiedKey;
+use rustls::{
+    CertificateError, ClientConfig, DigitallySignedStruct, Error as RustlsError, PeerIncompatible,
+    RootCertStore, SignatureScheme,
+};
+use subtle::ConstantTimeEq;
 use thiserror::Error;
 use tokio_rustls::TlsConnector;
 use url::{Host, Url};
+use zeroize::Zeroizing;
 
 /// Isolated egress profiles enforced by `SafeHttpClient`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -44,6 +55,106 @@ impl SafeHttpProfile {
     }
 }
 
+struct SpkiHex<'a>(&'a [u8; 32]);
+
+impl fmt::Debug for SpkiHex<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for byte in self.0 {
+            write!(f, "{byte:02x}")?;
+        }
+        Ok(())
+    }
+}
+
+/// Client mTLS identity (X.509 DER certificate chain + zeroized PKCS#8 private key).
+#[derive(Clone)]
+pub struct WgClientIdentity {
+    pub cert_chain_der: Vec<Vec<u8>>,
+    pub private_key_pkcs8_der: Zeroizing<Vec<u8>>,
+}
+
+impl PartialEq for WgClientIdentity {
+    fn eq(&self, other: &Self) -> bool {
+        if self.cert_chain_der != other.cert_chain_der {
+            return false;
+        }
+        let a = self.private_key_pkcs8_der.as_slice();
+        let b = other.private_key_pkcs8_der.as_slice();
+        a.len() == b.len() && bool::from(a.ct_eq(b))
+    }
+}
+
+impl Eq for WgClientIdentity {}
+
+impl fmt::Debug for WgClientIdentity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WgClientIdentity")
+            .field("cert_chain_len", &self.cert_chain_der.len())
+            .field("private_key_pkcs8_der", &"[REDACTED]")
+            .finish()
+    }
+}
+
+/// SPKI SHA-256 pinning and mTLS client configuration for `SafeHttpProfile::WgInternalPinned`.
+///
+/// Pins (`primary_spki_sha256` and optional `backup_spki_sha256`) MUST be the SHA-256 digests
+/// of the leaf server certificate's SubjectPublicKeyInfo (DER); intermediate and root CAs are
+/// not matched or trusted by the verifier.
+#[derive(Clone, PartialEq, Eq)]
+pub struct WgInternalTlsConfig {
+    pub primary_spki_sha256: [u8; 32],
+    pub backup_spki_sha256: Option<[u8; 32]>,
+    pub client_identity: WgClientIdentity,
+}
+
+impl WgInternalTlsConfig {
+    pub fn new(
+        primary_spki_sha256: [u8; 32],
+        backup_spki_sha256: Option<[u8; 32]>,
+        cert_chain_der: Vec<Vec<u8>>,
+        private_key_pkcs8_der: Vec<u8>,
+    ) -> Self {
+        Self {
+            primary_spki_sha256,
+            backup_spki_sha256,
+            client_identity: WgClientIdentity {
+                cert_chain_der,
+                private_key_pkcs8_der: Zeroizing::new(private_key_pkcs8_der),
+            },
+        }
+    }
+}
+
+impl fmt::Debug for WgInternalTlsConfig {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WgInternalTlsConfig")
+            .field("primary_spki_sha256", &SpkiHex(&self.primary_spki_sha256))
+            .field(
+                "backup_spki_sha256",
+                &self.backup_spki_sha256.as_ref().map(SpkiHex),
+            )
+            .field("client_identity", &self.client_identity)
+            .finish()
+    }
+}
+
+/// Extracts the SHA-256 digest of the SubjectPublicKeyInfo (SPKI) from a DER-encoded X.509 cert.
+/// Rejects malformed DER and trailing bytes.
+pub fn compute_spki_sha256_from_der(cert_der: &[u8]) -> Result<[u8; 32], SafeHttpError> {
+    let (rem, cert) = x509_parser::parse_x509_certificate(cert_der)
+        .map_err(|e| SafeHttpError::TlsConfig(format!("invalid X.509 certificate DER: {e}")))?;
+    if !rem.is_empty() {
+        return Err(SafeHttpError::TlsConfig(
+            "X.509 certificate DER contains trailing bytes".to_owned(),
+        ));
+    }
+    let spki_raw = cert.public_key().raw;
+    let digest = ring::digest::digest(&ring::digest::SHA256, spki_raw);
+    let mut out = [0u8; 32];
+    out.copy_from_slice(digest.as_ref());
+    Ok(out)
+}
+
 /// Configuration for profile-scoped SSRF validation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SafeHttpConfig {
@@ -51,6 +162,7 @@ pub struct SafeHttpConfig {
     pub ha_port: u16,
     pub corporate_allowlist: Vec<IpNet>,
     pub max_redirects: usize,
+    pub wg_tls: Option<WgInternalTlsConfig>,
 }
 
 impl SafeHttpConfig {
@@ -60,7 +172,13 @@ impl SafeHttpConfig {
             ha_port: 8123,
             corporate_allowlist: Vec::new(),
             max_redirects: 5,
+            wg_tls: None,
         }
+    }
+
+    pub fn with_wg_tls(mut self, wg_tls: WgInternalTlsConfig) -> Self {
+        self.wg_tls = Some(wg_tls);
+        self
     }
 }
 
@@ -403,8 +521,107 @@ async fn resolve_url_addrs(url: &Url) -> Result<(String, Vec<SocketAddr>), SafeH
     }
 }
 
-/// Runtime HTTP client enforcing explicit `ring` TLS provider, TLS 1.3-only for
-/// `WgInternalPinned`, DNS IP pinning (with IPv6 literal handling), zero automatic
+/// Verifies that the peer's leaf server certificate is within its validity window
+/// (evaluated strictly against `now: UnixTime`) and matches one of the configured
+/// leaf SPKI SHA-256 pins in constant time. Intermediate and root certificates are ignored.
+#[derive(Debug)]
+struct PinnedSpkiServerVerifier {
+    primary_spki_sha256: [u8; 32],
+    backup_spki_sha256: Option<[u8; 32]>,
+    supported_algs: WebPkiSupportedAlgorithms,
+}
+
+impl ServerCertVerifier for PinnedSpkiServerVerifier {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _server_name: &ServerName<'_>,
+        _ocsp_response: &[u8],
+        now: UnixTime,
+    ) -> Result<ServerCertVerified, RustlsError> {
+        let (rem, cert) = x509_parser::parse_x509_certificate(end_entity.as_ref())
+            .map_err(|_| RustlsError::InvalidCertificate(CertificateError::BadEncoding))?;
+        if !rem.is_empty() {
+            return Err(RustlsError::InvalidCertificate(
+                CertificateError::BadEncoding,
+            ));
+        }
+
+        let now_secs = i128::from(now.as_secs());
+        let not_before = i128::from(cert.validity().not_before.timestamp());
+        let not_after = i128::from(cert.validity().not_after.timestamp());
+        if now_secs < not_before {
+            return Err(RustlsError::InvalidCertificate(
+                CertificateError::NotValidYet,
+            ));
+        }
+        if now_secs > not_after {
+            return Err(RustlsError::InvalidCertificate(CertificateError::Expired));
+        }
+
+        let spki_raw = cert.public_key().raw;
+        let digest = ring::digest::digest(&ring::digest::SHA256, spki_raw);
+        let mut actual_spki = [0u8; 32];
+        actual_spki.copy_from_slice(digest.as_ref());
+
+        let mut matched = actual_spki.ct_eq(&self.primary_spki_sha256);
+        if let Some(ref backup) = self.backup_spki_sha256 {
+            matched |= actual_spki.ct_eq(backup);
+        }
+        if !bool::from(matched) {
+            return Err(RustlsError::InvalidCertificate(
+                CertificateError::UnknownIssuer,
+            ));
+        }
+
+        Ok(ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        _message: &[u8],
+        _cert: &CertificateDer<'_>,
+        _dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, RustlsError> {
+        Err(RustlsError::PeerIncompatible(
+            PeerIncompatible::Tls12NotOfferedOrEnabled,
+        ))
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, RustlsError> {
+        rustls::crypto::verify_tls13_signature(message, cert, dss, &self.supported_algs)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.supported_algs.supported_schemes()
+    }
+}
+
+#[derive(Debug)]
+struct SingleClientCertResolver(Arc<CertifiedKey>);
+
+impl ResolvesClientCert for SingleClientCertResolver {
+    fn resolve(
+        &self,
+        _root_hint_subjects: &[&[u8]],
+        _sigschemes: &[SignatureScheme],
+    ) -> Option<Arc<CertifiedKey>> {
+        Some(Arc::clone(&self.0))
+    }
+
+    fn has_certs(&self) -> bool {
+        true
+    }
+}
+
+/// Runtime HTTP client enforcing explicit `ring` TLS provider, TLS 1.3-only SPKI pinning
+/// and mTLS for `WgInternalPinned`, DNS IP pinning (with IPv6 literal handling), zero automatic
 /// redirects, and single-resolution per-hop SSRF validation.
 pub struct SafeHttpClient {
     config: SafeHttpConfig,
@@ -413,26 +630,105 @@ pub struct SafeHttpClient {
 
 impl SafeHttpClient {
     /// Builds a `SafeHttpClient` wired explicitly to `rustls::crypto::ring::default_provider()`
-    /// and `webpki_roots::TLS_SERVER_ROOTS` (zero `aws-lc-*`).
-    /// Enforces TLS 1.3-only on `WgInternalPinned`.
+    /// (zero `aws-lc-*`).
+    /// Enforces TLS 1.3-only, SPKI SHA-256 pinning, and mandatory mTLS client authentication
+    /// on `WgInternalPinned`, failing closed on missing or invalid `wg_tls` configuration.
     pub fn new(config: SafeHttpConfig) -> Result<Self, SafeHttpError> {
-        let mut roots = RootCertStore::empty();
-        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-
         // Explicit `ring` crypto provider is mandatory in Nuka to prevent `aws-lc-*` linkage
         // clashes with SQLCipher's vendored OpenSSL 3.x.
         #[allow(deprecated)]
         let provider = Arc::new(rustls::crypto::ring::default_provider());
-        let builder = if config.profile == SafeHttpProfile::WgInternalPinned {
-            ClientConfig::builder_with_provider(provider)
+
+        let tls_config = if config.profile == SafeHttpProfile::WgInternalPinned {
+            let wg_tls = config.wg_tls.as_ref().ok_or_else(|| {
+                SafeHttpError::TlsConfig(
+                    "WgInternalPinned requires wg_tls (SPKI pins and mTLS client identity)"
+                        .to_owned(),
+                )
+            })?;
+
+            const ZERO_PIN: [u8; 32] = [0u8; 32];
+            if bool::from(wg_tls.primary_spki_sha256.ct_eq(&ZERO_PIN)) {
+                return Err(SafeHttpError::TlsConfig(
+                    "primary_spki_sha256 must not be all zeros".to_owned(),
+                ));
+            }
+            if let Some(ref backup) = wg_tls.backup_spki_sha256
+                && bool::from(backup.ct_eq(&ZERO_PIN))
+            {
+                return Err(SafeHttpError::TlsConfig(
+                    "backup_spki_sha256 must not be all zeros".to_owned(),
+                ));
+            }
+
+            let cert_chain_der = &wg_tls.client_identity.cert_chain_der;
+            if cert_chain_der.is_empty() {
+                return Err(SafeHttpError::TlsConfig(
+                    "client certificate chain must not be empty".to_owned(),
+                ));
+            }
+            let mut cert_chain = Vec::with_capacity(cert_chain_der.len());
+            for cert in cert_chain_der {
+                if cert.is_empty() {
+                    return Err(SafeHttpError::TlsConfig(
+                        "client certificate chain contains an empty DER entry".to_owned(),
+                    ));
+                }
+                let _ = compute_spki_sha256_from_der(cert)?;
+                cert_chain.push(CertificateDer::from(cert.clone()));
+            }
+
+            let key_slice = wg_tls.client_identity.private_key_pkcs8_der.as_slice();
+            if key_slice.is_empty() {
+                return Err(SafeHttpError::TlsConfig(
+                    "client PKCS#8 private key must not be empty".to_owned(),
+                ));
+            }
+            // Load the PKCS#8 key once by value with zero extra copies or clones;
+            // `rustls::crypto::ring::Ring::load_private_key` immediately wraps it in `Zeroizing`
+            // so the temporary buffer is wiped on both success and error paths.
+            let private_key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key_slice.to_vec()));
+            let signing_key = provider
+                .key_provider
+                .load_private_key(private_key)
+                .map_err(|e| {
+                    SafeHttpError::TlsConfig(format!("invalid client private key: {e}"))
+                })?;
+            let certified_key = CertifiedKey::new(cert_chain, signing_key);
+            certified_key.keys_match().map_err(|e| {
+                SafeHttpError::TlsConfig(format!(
+                    "client certificate and private key do not match: {e}"
+                ))
+            })?;
+
+            let verifier = PinnedSpkiServerVerifier {
+                primary_spki_sha256: wg_tls.primary_spki_sha256,
+                backup_spki_sha256: wg_tls.backup_spki_sha256,
+                supported_algs: provider.signature_verification_algorithms,
+            };
+
+            ClientConfig::builder_with_provider(Arc::clone(&provider))
                 .with_protocol_versions(&[&rustls::version::TLS13])
+                .map_err(|e| SafeHttpError::TlsConfig(e.to_string()))?
+                .dangerous()
+                .with_custom_certificate_verifier(Arc::new(verifier))
+                .with_client_cert_resolver(Arc::new(SingleClientCertResolver(Arc::new(
+                    certified_key,
+                ))))
         } else {
-            ClientConfig::builder_with_provider(provider).with_safe_default_protocol_versions()
+            if config.wg_tls.is_some() {
+                return Err(SafeHttpError::TlsConfig(
+                    "wg_tls is only permitted for SafeHttpProfile::WgInternalPinned".to_owned(),
+                ));
+            }
+            let mut roots = RootCertStore::empty();
+            roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+            ClientConfig::builder_with_provider(provider)
+                .with_safe_default_protocol_versions()
+                .map_err(|e| SafeHttpError::TlsConfig(e.to_string()))?
+                .with_root_certificates(roots)
+                .with_no_client_auth()
         };
-        let tls_config = builder
-            .map_err(|e| SafeHttpError::TlsConfig(e.to_string()))?
-            .with_root_certificates(roots)
-            .with_no_client_auth();
 
         Ok(Self {
             config,
@@ -537,14 +833,10 @@ mod tests {
         assert_eq!(client.config().profile, SafeHttpProfile::PublicStrict);
         let _connector = client.tls_connector();
 
-        let wg_client = SafeHttpClient::new(SafeHttpConfig::for_profile(
+        let wg_err = SafeHttpClient::new(SafeHttpConfig::for_profile(
             SafeHttpProfile::WgInternalPinned,
-        ))
-        .expect("wg tls 1.3 client builds cleanly");
-        assert_eq!(
-            wg_client.config().profile,
-            SafeHttpProfile::WgInternalPinned
-        );
+        ));
+        assert!(matches!(wg_err, Err(SafeHttpError::TlsConfig(_))));
     }
 
     #[test]
