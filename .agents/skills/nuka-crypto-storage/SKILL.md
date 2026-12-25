@@ -15,7 +15,7 @@ Owns cryptographic correctness and dual-DB SQLCipher durability across `core/nuk
 
 ## Scope and Boundaries
 
-- **Owns:** BIP-39/HKDF key hierarchy (`nuka-<domain>-v1\0`), `app_aead_kek` decoupling, AEAD columns, `STREAM` (`NUKB`), `ES256` DER low-S on RFC 8785 JCS (0 `float`), split Ed25519 keys, `pasetors 0.8.1`, QR PoP/SAS/`server_confirm_otp`, TUF `2-of-3` + CRL, dual SQLCipher DDLs (`21+2` & `6+2`), PRAGMAs, `rekey`, `REENCRYPT_ALL`, `NUKT`, `audit_epoch_seals`, and `dr-challenge`/`dr-ack`.
+- **Owns:** BIP-39/HKDF key hierarchy (`nuka-<domain>-v1\0`), `app_aead_kek` decoupling, AEAD columns, `STREAM` (`NUKB`), `ES256` DER low-S on RFC 8785 JCS (0 `float`), split Ed25519 keys, direct `PASETO v4.public` (`ed25519-dalek 3.0` + `base64`, 0 `pasetors`/`orion`), QR PoP/SAS/`server_confirm_otp`, TUF `2-of-3` + CRL, dual SQLCipher DDLs (`21+2` & `6+2`), PRAGMAs, `rekey`, `REENCRYPT_ALL`, `NUKT`, `audit_epoch_seals`, and `dr-challenge`/`dr-ack`.
 - **Does NOT own:** Axum routes/WSS/MCP brokers (`nuka-rust-core`), `SafeHttpClient` (`nuka-rust-core`), Python workers/ONNX (`nuka-ai-python-voice`), Linux AppArmor/cgroup/restic scripts (`nuka-devsecops-infra`), or independent crypto/security audits (`nuka-cybersecurity`).
 
 ## Mandatory Workflow
@@ -29,7 +29,7 @@ Owns cryptographic correctness and dual-DB SQLCipher durability across `core/nuk
 
 ## Reference Guides and Scripts
 
-- [crypto-domains-and-aad.md](./references/crypto-domains-and-aad.md): BIP-39 NFKD -> HKDF-SHA256 hierarchy, all `nuka-<domain>-v1\0` tags, `STREAM` (`NUKB`), `ES256` DER low-S / JCS 0-float, Ed25519 split keys, `pasetors 0.8.1`, QR/SAS/OTP, and TUF `2-of-3` + CRL.
+- [crypto-domains-and-aad.md](./references/crypto-domains-and-aad.md): BIP-39 NFKD -> HKDF-SHA256 hierarchy, all `nuka-<domain>-v1\0` tags, `STREAM` (`NUKB`), `ES256` DER low-S / JCS 0-float, Ed25519 split keys, direct `PASETO v4.public` (`ed25519-dalek 3.0`), QR/SAS/OTP, and TUF `2-of-3` + CRL.
 - [dual-db-ddl-invariants.md](./references/dual-db-ddl-invariants.md): `21+2` vault and `6+2` ephemeral table lists, composite FKs, triggers, `after_connect` PRAGMAs, `vec0`/`FTS5` `rowid` anchoring, and `70.3 MiB` / `96 MiB` memory bounds.
 - [rekey-and-nukt.md](./references/rekey-and-nukt.md): Copy-to-temp `rekey`, `{epoch, epoch+1}` probe, `REENCRYPT_ALL` Runbook 2 disk budget, `NUKT` binary layout, `audit_epoch_seals`, and `dr-challenge`/`dr-ack`.
 - [lint_sql_no_clock.py](./scripts/lint_sql_no_clock.py): Python 3 scanner blocking `CURRENT_TIMESTAMP`, `datetime('now')`, `unixepoch()`, `strftime(...,'now')`, and related SQL clock functions.
