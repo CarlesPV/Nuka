@@ -1,29 +1,41 @@
 # Module: `nuka-infra-common` (`core/nuka-infra-common`)
 
-- **Status:** `IMPL` (F0 tags, `Redacted<T>`, `SafeHttpProfile`, `SystemClock`)
+- **Status:** `G4-PASS` (`crypto` + `http-client` features, direct `PASETO v4.public` on `ed25519-dalek 3.0`, `SafeHttpClient` 6 profiles, `RedactingJsonLayer`; 33 tests, `83.25%` line coverage)
 - **Owner Skill:** `nuka-crypto-storage`
-- **Phase:** `F0` (`c2pa`, `ota`, `otel` in F4.0)
-- **Requirements:** `RNF-07, RNF-08, RNF-09, RNF-13, RLEG-04, RLEG-05`
+- **Phase:** `F0` Step 3 (`c2pa`, `ota`, `otel` declared empty in F0-F3; activated in F4.0)
+- **Requirements:** `RNF-07, RNF-08, RNF-09, RNF-13, RLEG-04, RLEG-05, RLEG-06`
 - **ADRs:** `ADR-002`
 
 ## Responsibility
-Shared cross-cutting infrastructure behind 5 orthogonal Cargo features (`default = []`): `crypto`, `http-client`, `c2pa`, `ota`, `otel`. Never depends on adapters or packs.
+Shared cross-cutting infrastructure behind 5 orthogonal Cargo features (`default = []`): `crypto`, `http-client`, `c2pa`, `ota`, `otel`. Provides canonical domain-tagged cryptography, direct `PASETO v4.public` tokens, `NUKB` STREAM encryption, `NUKT` tombstones, X.509/CRL/TUF 2-of-3 verification, `SafeHttpClient` SSRF isolation, `RedactingJsonLayer`, and `SystemClock`. Never depends on adapters or packs.
 
 ## Key Interfaces & Entry Points
 - `core/nuka-infra-common/src/lib.rs`: feature-gated module exports
-- `core/nuka-infra-common/src/crypto.rs`: `tags::*` (`nuka-<domain>-v1\0`), `Redacted<T>`, `RedactingJsonLayer`
-- `core/nuka-infra-common/src/http_client.rs`: `SafeHttpProfile` (6 isolated SSRF profiles)
+- `core/nuka-infra-common/src/crypto/mod.rs`: `tags::*` (`nuka-<domain>-v1\0`), `lp_encode`, `CryptoError`, re-exports from `redaction`
+- `core/nuka-infra-common/src/crypto/kdf.rs`: `hmac_sha256`, `derive_seed_512` (BIP-39 NFKD), `derive_tenant_salt`, `derive_sqlcipher_vault_kek`, `derive_sqlcipher_dek`, `derive_app_aead_kek`, `derive_blob_key`, `derive_blind_index_key`, `derive_audit_hmac_key`, `derive_server_ed25519_paseto_seed`, `derive_server_ed25519_audit_seed`, `create_audit_rotation_cross_sig`, `verify_audit_rotation_cross_sig`
+- `core/nuka-infra-common/src/crypto/aead.rs`: `AadColumnContext`, `DekWrapContext`, `VaultHeaderEpochs`, `VaultHeader`, `encrypt_column_aead`, `decrypt_column_aead`, `wrap_dek`, `unwrap_dek`, `seal_vault_header`, `open_vault_header`
+- `core/nuka-infra-common/src/crypto/stream.rs`: `NUKB_MAGIC`, `NUKB_VERSION`, `NUKB_DEFAULT_CHUNK_SIZE`, `NukbHeader`, `stream_encrypt`, `stream_decrypt`
+- `core/nuka-infra-common/src/crypto/nukt.rs`: `NUKT_MAGIC`, `NUKT_VERSION`, `NuktManifest`, `NuktLedger`
+- `core/nuka-infra-common/src/crypto/signing.rs`: `P256Keypair`, `p1363_to_der_low_s`, `verify_es256_der_low_s`, `hash_domain_binary`, `hash_domain_jcs_no_float`, `build_attest_payload`, `build_pair_payload`, `derive_sas_code_6`, `build_confirm_sas_payload`, `validate_server_confirm_otp`, `build_boot_unlock_payload`, `validate_dr_ack_epoch_window`, `sign_domain_jcs_es256`, `verify_domain_jcs_es256`, `verify_dual_domain_jcs_es256`, `sign_domain_jcs_ed25519`, `verify_domain_jcs_ed25519`
+- `core/nuka-infra-common/src/crypto/paseto.rs`: `MAX_PASETO_TTL_SECS`, `MAX_REFRESH_POP_SKEW_SECS`, `PasetoClaims`, `PasetoFooter`, `RefreshPopRequest`, `paseto_pae`, `issue_paseto_v4_public`, `verify_paseto_v4_public`, `hash_refresh_token`, `verify_refresh_pop`
+- `core/nuka-infra-common/src/crypto/x509_crl.rs`: `DEFAULT_CRL_MAX_AGE_DAYS`, `MIN_CRL_MAX_AGE_DAYS`, `MAX_CRL_MAX_AGE_DAYS`, `CrlVerificationResult`, `TufRootManifest`, `CrlBundle`, `spki_sha256_from_x509_der`, `verify_tuf_2_of_3`, `validate_crl_max_age_policy`, `crl_bundle_signing_bytes`, `verify_crl_bundle`
+- `core/nuka-infra-common/src/crypto/redaction.rs`: `constant_time_eq`, `mlock_slice`, `munlock_slice`, `disable_core_dumps`, `Redacted<T>`, `redact_log_text`, `RedactingJsonLayer<W>`
+- `core/nuka-infra-common/src/http_client.rs`: `SafeHttpProfile` (6 isolated SSRF profiles), `SafeHttpConfig`, `SafeHttpError`, `validate_ip_for_profile`, `validate_url_and_resolved_ip`, `validate_redirect_hop`, `default_security_headers`, `SafeHttpClient`
 - `core/nuka-infra-common/src/system_clock.rs`: `SystemClock` implementing `nuka_ports::Clock`
 
 ## Dependencies & Forbidden Imports
-- Allowed: `nuka-domain`, `nuka-ports`, `ring`, RustCrypto (`sha2`, `hkdf`, `aes-gcm`, `p256`, `ed25519-dalek`, `bip39`), `reqwest` (`rustls-no-provider`), `tokio-rustls` (`ring`), `jiff`, `tracing`
-- Forbidden: `aws-lc-*`, `ort`, adapters, packs (`c2pa` feature forbids `reqwest`, `openssl`)
+- Allowed (`crypto`): `nuka-domain`, `nuka-ports`, `ring`, RustCrypto (`sha2`, `hmac`, `hkdf`, `aes-gcm`, `p256`, `ed25519-dalek` `3.0`, `bip39`), `x509-parser`, `subtle`, `zeroize`, `serde`, `serde_json`, `serde_json_canonicalizer`, `thiserror`, `unicode-normalization`, `base64`, `hex`, `regex`, `libc`, `tracing`, `tracing-subscriber`, `jiff`
+- Allowed (`http-client`): `reqwest` (`rustls-no-provider`), `tokio-rustls` (`ring`), `rustls`, `webpki-roots`, `ring`, `tokio`, `url`, `ipnet`, `thiserror`
+- Forbidden: `pasetors`, `orion`, `aws-lc-*`, `ort`, adapters, packs (`c2pa` feature forbids `reqwest`, `openssl`)
 
 ## Invariants Enforced
-- Domain tags match `nuka-<domain>-v1\0`
-- `Redacted<T>` masks `Debug`/`Display` as `[REDACTED]`
+- Domain tags match `nuka-<domain>-v1\0`; `app_aead_kek` is strictly decoupled from `sqlcipher_key_epoch`
+- Direct `PASETO v4.public` on `ed25519-dalek 3.0` + `base64` (`0 pasetors`, `0 orion`, 0 CVEs under 7-day publish cooldown)
+- `SafeHttpClient` enforces HTTPS-only on strict profiles, CIDR/IP validation, and hop-by-hop redirect checks
+- `Redacted<T>` masks `Debug`/`Display` as `[REDACTED]`; `RedactingJsonLayer` scrubs PEM blocks, BIP-39 seeds, tokens, and PII patterns
 - Only `SystemClock` touches wall clock
 
 ## Tests & Gates
+- TDD/proptest suites: `core/nuka-infra-common/tests/step3_crypto_tdd.rs`, `core/nuka-infra-common/tests/step3_http_client_tdd.rs` (plus `.proptest-regressions`)
 - Deny check: `--no-default-features --features crypto,http-client` (F0-F3)
-- Coverage target: `>= 75%`
+- Test count & measured coverage: `33` tests passing, `83.25%` line coverage (target `>= 75%`)

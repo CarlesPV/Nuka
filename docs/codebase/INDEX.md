@@ -1,15 +1,15 @@
 # Nuka v5.4.0 Codebase Index
 
-Single-screen AI-first map of the live Phase 0 Bootstrap monorepo (`feat/f0-bootstrap`).
+Single-screen AI-first map of the live Phase 0 Step 3 monorepo (`feat/f0-step3-domain-infra`, branched from `develop` `dc766b2`).
 Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.md`, `docs/03_Documento_de_Arquitectura.md`, `docs/04_Ingenieria_Seguridad_y_QA.md`.
 
 ## Phase & Spike Summary
 
 - **Spec Version:** `v5.4.0` (62 requirements: 27 `RF`, 18 `RNF`, 13 `RLEG`, 4 `RHW`)
-- **Current Phase:** `F0` (Bootstrap scaffold & Day-1 Spike complete except live LLM run)
+- **Current Phase:** `F0` Step 3 complete (`feat/f0-step3-domain-infra`; Gate 0-4 PASS on `nuka-domain`, `nuka-ports`, `nuka-infra-common`; Day-1 Spike complete except live LLM run)
 - **Toolchain:** Rust `1.100.1` (`edition = "2024"`, MSRV `1.92`, `global-min-publish-age = "7 days"`), CPython `3.14.4` (`uv`), Flutter `>=3.38.0` / Dart `>=3.10.0`
 - **Day-1 Spike Status:** SQLCipher+`sqlite-vec` `PASS` (upstream CVE note), `docling-slim` `FALLBACK_ACTIVATED`, `models.lock.json` `PASS_SCHEMA_PENDING_WEIGHTS`, WSL2 Sandbox `PASS`, LLM/SSM Canary `PENDING_LLM_RUN` -> see [SPIKE_LOG.md](./SPIKE_LOG.md)
-- **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS)
+- **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `just ci-pre-push` PASS with `81` Rust tests, `0 aws-lc-*`, `0` leaks)
 
 ## Core Registry Docs
 
@@ -24,9 +24,9 @@ Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.m
 
 | Crate | Path | Status | Card |
 |---|---|---|---|
-| `nuka-domain` | `core/nuka-domain/` | `IMPL` (F0 core types) | [crates/nuka-domain.md](./crates/nuka-domain.md) |
-| `nuka-ports` | `core/nuka-ports/` | `IMPL` (24 traits + `FakeClock`) | [crates/nuka-ports.md](./crates/nuka-ports.md) |
-| `nuka-infra-common` | `core/nuka-infra-common/` | `IMPL` (F0 tags, `Redacted`, profiles) | [crates/nuka-infra-common.md](./crates/nuka-infra-common.md) |
+| `nuka-domain` | `core/nuka-domain/` | `G4-PASS` (8 pure modules, Barrier 1, Markdown AST, PII scrubber, L0-L3, RFC 7396, `RevocationCache`) | [crates/nuka-domain.md](./crates/nuka-domain.md) |
+| `nuka-ports` | `core/nuka-ports/` | `G4-PASS` (24 exact traits + 24 deterministic fakes) | [crates/nuka-ports.md](./crates/nuka-ports.md) |
+| `nuka-infra-common` | `core/nuka-infra-common/` | `G4-PASS` (`crypto` + `http-client` features, direct `PASETO v4.public` on `ed25519-dalek 3.0`, `SafeHttpClient` 6 profiles, `RedactingJsonLayer`) | [crates/nuka-infra-common.md](./crates/nuka-infra-common.md) |
 | `nuka-application` | `core/nuka-application/` | `PRE-CODE` (scaffold) | [crates/nuka-application.md](./crates/nuka-application.md) |
 | `nuka-adapters-sqlcipher` | `core/nuka-adapters-sqlcipher/` | `PRE-CODE` (linkage verified) | [crates/nuka-adapters-sqlcipher.md](./crates/nuka-adapters-sqlcipher.md) |
 | `nuka-adapters-ai` | `core/nuka-adapters-ai/` | `PRE-CODE` (scaffold) | [crates/nuka-adapters-ai.md](./crates/nuka-adapters-ai.md) |

@@ -44,7 +44,7 @@ pack-domotics = { path = "packs/pack-domotics" }
 pack-corporate = { path = "packs/pack-corporate" }
 
 # Core runtime, web, serialization, CLI
-tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "signal"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "signal", "net"] }
 axum = { version = "0.8.9", default-features = false, features = ["tokio", "http1", "json"] }
 clap = { version = "4.6.10", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
@@ -54,21 +54,33 @@ thiserror = "2"
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["json", "env-filter"] }
 jiff = "1.1.1"
+pulldown-cmark = { version = "0.13.6", default-features = false }
+unicode-normalization = "0.1.26"
+regex = "1.13.2"
+base64 = "0.23.1"
+hex = "0.4.3"
+ipnet = "2.12.3"
+url = "2.5.9"
+libc = "0.2.191"
 
 # Crypto & redaction (strict ring + RustCrypto, zero aws-lc)
 ring = "0.17.14"
 zeroize = { version = "1.9.2", features = ["derive"] }
 subtle = "2.6.1"
 sha2 = "0.11.3"
+hmac = "0.13.0"
 hkdf = "0.13.0"
 aes-gcm = "0.11.1"
-p256 = { version = "0.14.0", default-features = false, features = ["ecdsa", "alloc"] }
+p256 = { version = "0.14.0", default-features = false, features = ["ecdsa", "alloc", "pkcs8"] }
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["alloc", "zeroize"] }
 bip39 = "3.0.0"
+x509-parser = "0.18.1"
 
 # HTTP / TLS (explicit ring provider)
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider", "json"] }
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "logging", "tls12"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "logging", "std", "tls12"] }
+webpki-roots = "1.0.12"
 
 # Storage
 rusqlite = { version = "0.44.0", default-features = false }

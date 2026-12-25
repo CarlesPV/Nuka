@@ -2,7 +2,7 @@
 
 Implements the unified `nuka-<domain>-v1\0` standard from `DOC-ARQ-003` Section 5.1-5.2, Section 6.2-6.3 and `DOC-ING-004` Section 6.1. All integers are **big-endian** (`u16_be`, `u32_be`, `u64_be`) and variable strings are **length-prefixed** (`lp(s) = u32_be(len(s_utf8)) || s_utf8`).
 
-Libraries (`nuka-infra-common` features `crypto`, `ota`): RustCrypto (`aes-gcm`, `p256`, `ed25519-dalek`, `hmac`, `sha2`, `hkdf`, `pbkdf2`, `zeroize`, `subtle`), `bip39`, `pasetors 0.8.1`, `serde_json_canonicalizer 0.4.1`.
+Libraries (`nuka-infra-common` features `crypto`, `ota`): RustCrypto (`aes-gcm`, `p256`, `ed25519-dalek 3.0`, `hmac`, `sha2`, `hkdf`, `zeroize`, `subtle`), `ring` (`pbkdf2`, `SystemRandom`), `bip39`, `base64` (direct `PASETO v4.public` on `ed25519-dalek`, 0 `pasetors`/`orion`), `x509-parser`, `serde_json_canonicalizer 0.4.1`.
 
 ## Root Seed and HKDF-SHA256 Key Hierarchy (`L = 32 B`)
 
@@ -60,6 +60,6 @@ All JCS payloads use `RFC 8785` (`serde_json_canonicalizer 0.4.1`) and **forbid 
 
 ## `PASETO v4.public` and TUF `2-of-3` Delegated CRL
 
-- **PASETO (`pasetors 0.8.1`):** Signed by `server_ed25519_paseto`, `exp <= 15 min`, claims `iss`/`aud`/`sub`/`tenant_id`/`device_id`/`session_id`/`auth_epoch`/`jti`/`iat`/`nbf`/`exp`. Refresh family TTL `30 d` (SHA-256 of 256b CSPRNG, max 3 sessions/device, reuse revokes family).
+- **PASETO (`v4.public` direct on `ed25519-dalek 3.0` + `base64`, 0 `pasetors`/`orion`, deterministic `Clock`):** Signed by `server_ed25519_paseto` (`verify_strict`), `exp <= 15 min`, claims `iss`/`aud`/`sub`/`tenant_id`/`device_id`/`session_id`/`auth_epoch`/`jti`/`iat`/`nbf`/`exp`. Refresh family TTL `30 d` (SHA-256 of 256b CSPRNG, max 3 sessions/device, reuse revokes family).
 - **TUF `2-of-3` Root + CRL (F4.0):** Air-gapped root ceremony with **2-of-3 quorum across 3 hardware YubiKeys** in separate physical locations. Annually delegates `crl_signer_ed25519` (`crl_delegation.json`) to sign `android_crl_bundle.json` (`max_age_days <= 30` default; up to `180 d` B2B air-gap via signed `nuka-crl-policy-v1\0` + `nuka-server admin import-crl <bundle>`).
 - **Attestation Tiers:** `STRONGBOX`, `TEE`, `TPM2` (+ reserved gated-off `APPLE_APP_ATTEST`, `SECURE_ENCLAVE`); `SOFTWARE_AUDIT` always blocked from L3. CRL statuses: `VERIFIED_OFFLINE_CRL` (required in F4.0 B2B), `UNVERIFIED_OFFLINE` (personal F0-F3 only), `REVOKED` (immediate block).

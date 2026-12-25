@@ -9,6 +9,7 @@ Rejects: CURRENT_TIMESTAMP, CURRENT_DATE, CURRENT_TIME, datetime('now', date('no
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -59,22 +60,36 @@ def main() -> int:
     root = args.repo_root.resolve()
 
     targets: set[Path] = set()
-    # All *.sql files anywhere outside .git / target / .agents / docs.
-    excluded_top = {".git", "target", ".agents", "docs", "docs_oficiales"}
-    for fpath in root.rglob("*.sql"):
-        if not fpath.is_file():
-            continue
-        rel = fpath.relative_to(root)
-        if rel.parts and rel.parts[0] in excluded_top:
-            continue
-        targets.add(fpath)
+    # All *.sql files anywhere outside excluded/virtualenv/cache directories.
+    excluded_dirs = {
+        ".git",
+        ".venv",
+        "target",
+        "node_modules",
+        ".agents",
+        "docs",
+        "docs_oficiales",
+        ".mypy_cache",
+        ".ruff_cache",
+        ".pytest_cache",
+        "__pycache__",
+        "build",
+    }
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in excluded_dirs]
+        for fname in filenames:
+            if fname.lower().endswith(".sql"):
+                targets.add(Path(dirpath) / fname)
 
     # All .sql and .rs files under core/nuka-adapters-sqlcipher/**.
     adapter_dir = root / "core" / "nuka-adapters-sqlcipher"
     if adapter_dir.is_dir():
-        for fpath in adapter_dir.rglob("*"):
-            if fpath.is_file() and fpath.suffix.lower() in SCAN_EXTS:
-                targets.add(fpath)
+        for dirpath, dirnames, filenames in os.walk(adapter_dir):
+            dirnames[:] = [d for d in dirnames if d not in excluded_dirs]
+            for fname in filenames:
+                fpath = Path(dirpath) / fname
+                if fpath.suffix.lower() in SCAN_EXTS:
+                    targets.add(fpath)
 
     if not targets:
         print("INFO: no *.sql files or core/nuka-adapters-sqlcipher sources present yet (pre-code state).")

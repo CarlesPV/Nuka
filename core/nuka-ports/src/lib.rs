@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
 
 //! Hexagonal port definitions for Nuka v5.4.0.
-//! Defines all 24 exact port traits plus deterministic `FakeClock` for tests.
+//! Defines all 24 exact port traits plus deterministic `FakeClock` and `fakes` module.
+
+pub mod fakes;
 
 use std::sync::atomic::{AtomicI64, Ordering};
 

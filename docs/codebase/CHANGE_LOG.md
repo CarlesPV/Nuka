@@ -2,6 +2,19 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-25 - Phase 0 Step 3: Pure Domain, 24 Port Fakes, Crypto & SafeHttpClient (`feat/f0-step3-domain-infra`)
+
+- **Requirements:** `RF-01`, `RF-10`, `RF-17`, `RF-27`, `RNF-05`, `RNF-07`, `RNF-08`, `RNF-09`, `RNF-13`, `RNF-15`, `RNF-16`, `RLEG-01`, `RLEG-02`, `RLEG-04`, `RLEG-05`, `RLEG-06`, `RLEG-10`, `RHW-03`
+- **Summary:**
+  - Branched `feat/f0-step3-domain-infra` from `develop` (`dc766b2`, including Ubuntu 26.04 CI fixes).
+  - Implemented `core/nuka-domain` (8 pure `#![forbid(unsafe_code)]` modules: `lib.rs`, `autonomy.rs`, `barrier1.rs`, `jcs.rs`, `language.rs`, `markdown_ast.rs`, `pii.rs`, `revocation.rs`): `ActionId` scope prefixing, `ConversationTaintModel` anti-downgrade/spillover/fork-clean, Barrier 1 true-fixpoint `<think>` and control/bidi sanitization + nonce wrapping, Markdown AST sanitizer, ES/EN deterministic PII scrubber (DNI/NIE/CIF/IBAN/SS/Luhn), `L3ActionMachine` + RFC 7396 `APPROVE_EDITED` validator, JCS no-float helpers, and `RevocationCache`. Verified with 42 tests and `93.55%` line coverage (`>= 85%` target).
+  - Implemented `core/nuka-ports` (`lib.rs`, `fakes.rs`): all 24 exact hexagonal port traits plus 24 deterministic in-memory fakes (incl. `FakeClock`). Verified with 4 tests and `89.01%` line coverage (`>= 75%` target).
+  - Implemented `core/nuka-infra-common` (`crypto` + `http-client` orthogonal features, `system_clock.rs`): split crypto into 9 modules (`mod.rs`, `kdf.rs`, `aead.rs`, `stream.rs`, `nukt.rs`, `signing.rs`, `paseto.rs`, `x509_crl.rs`, `redaction.rs`) with direct `PASETO v4.public` on `ed25519-dalek 3.0` + `base64` (replacing `pasetors`/`orion` to keep 0 CVEs under the 7-day publish cooldown); `SafeHttpClient` across 6 SSRF-isolated profiles enforcing HTTPS-only on strict profiles and hop-by-hop redirect validation; `RedactingJsonLayer` with PEM/BIP-39/PII/token masking. Verified with 33 tests and `83.25%` line coverage (`>= 75%` target).
+  - Independent Gate 3 Security & Compliance Audit flagged `BLOCK` -> all 17 findings remediated -> Re-Audit `PASS` (0 Critical / 0 High).
+  - Fixed `scripts/check_sql_clock_lint.py` `.venv` directory pruning, aligned `NOTICE`/`docs/02`/`docs/03`/skills with direct `PASETO v4.public`, and confirmed full Gate 4 `just ci-pre-push` PASS (`18/18` `cargo-deny`, `0 aws-lc-*`, `0` leaks, `81` Rust tests passing).
+- **Gate Status:** Gate 0-4 PASS for Phase 0 Step 3 (`nuka-domain`, `nuka-ports`, `nuka-infra-common`); Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** Replaced `core/nuka-infra-common/src/crypto.rs` single file with `core/nuka-infra-common/src/crypto/` module directory; replaced planned `pasetors`/`orion` with direct `PASETO v4.public` on `ed25519-dalek 3.0` + `base64`.
+
 ## 2026-12-25 - Phase 0 Bootstrap & Day-1 Spike (`feat/f0-bootstrap`)
 
 - **Requirements:** `RNF-05`, `RNF-07`, `RNF-08`, `RNF-09`, `RNF-10`, `RNF-12`, `RNF-13`, `RNF-14`, `RNF-15`, `RNF-16`, `RLEG-01`, `RLEG-02`, `RLEG-04`, `RLEG-05`, `RLEG-10`, `RHW-01`, `RHW-02`, `RHW-03`

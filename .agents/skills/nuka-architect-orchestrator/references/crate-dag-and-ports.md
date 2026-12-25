@@ -40,7 +40,7 @@ Packs have **zero mutual dependencies**. Network access goes solely through `nuk
 
 ## 5 Orthogonal Features of `nuka-infra-common` (`default = []`)
 
-1. `crypto` (F0+): BIP-39 NFKD, HKDF-SHA256 `nuka-<domain>-v1\0`, decoupled `app_aead_kek`, SQLCipher DEK, `STREAM` (`NUKB`), `NUKT`, `ES256` DER low-S, split Ed25519 keys, `pasetors 0.8.1`, `mlock`, `subtle`, `RedactingJsonLayer`/`Redacted<T>`.
+1. `crypto` (F0+): BIP-39 NFKD, HKDF-SHA256 `nuka-<domain>-v1\0`, decoupled `app_aead_kek`, SQLCipher DEK, `STREAM` (`NUKB`), `NUKT`, `ES256` DER low-S, split Ed25519 keys, direct `PASETO v4.public` on `ed25519-dalek 3.0` + `base64` (0 `pasetors`/`orion`), `x509-parser`, `mlock`, `subtle`, `RedactingJsonLayer`/`Redacted<T>`.
 2. `http-client` (F0+): `SafeHttpClient` anti-SSRF with 6 isolated profiles (`lan_ha`, `loopback_searxng`, `loopback_qdrant`, `wg_internal_pinned`, `corporate_intranet_allowlist`, `public_strict`).
 3. `c2pa` (F4.0+ only): `c2pa-rs` with `default-features = false, features = ["rust_native_crypto"]`. **`0 reqwest`**, **`0 openssl`**, **`0 file_io`**.
 4. `ota` (F4.0+ only): TUF-lite root `2-of-3` YubiKeys + delegated `crl_signer_ed25519` + atomic `< 30 s` rollback.

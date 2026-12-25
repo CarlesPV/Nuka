@@ -10,16 +10,28 @@ publish = false
 [features]
 default = []
 crypto = [
+    "dep:nuka-domain",
+    "dep:nuka-ports",
     "dep:ring",
     "dep:sha2",
+    "dep:hmac",
     "dep:hkdf",
     "dep:aes-gcm",
     "dep:p256",
     "dep:ed25519-dalek",
     "dep:bip39",
+    "dep:x509-parser",
     "dep:subtle",
     "dep:zeroize",
+    "dep:serde",
+    "dep:serde_json",
     "dep:serde_json_canonicalizer",
+    "dep:thiserror",
+    "dep:unicode-normalization",
+    "dep:base64",
+    "dep:hex",
+    "dep:regex",
+    "dep:libc",
     "dep:tracing",
     "dep:tracing-subscriber",
     "dep:jiff",
@@ -27,7 +39,13 @@ crypto = [
 http-client = [
     "dep:reqwest",
     "dep:tokio-rustls",
+    "dep:rustls",
+    "dep:webpki-roots",
     "dep:ring",
+    "dep:tokio",
+    "dep:url",
+    "dep:ipnet",
+    "dep:thiserror",
 ]
 # F4.0 optional features (declared empty in F0-F3)
 c2pa = []
@@ -35,20 +53,30 @@ ota = []
 otel = []
 
 [dependencies]
-nuka-domain.workspace = true
-nuka-ports.workspace = true
+nuka-domain = { workspace = true, optional = true }
+nuka-ports = { workspace = true, optional = true }
 
 # crypto feature deps
 ring = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
+hmac = { workspace = true, optional = true }
 hkdf = { workspace = true, optional = true }
 aes-gcm = { workspace = true, optional = true }
 p256 = { workspace = true, optional = true }
 ed25519-dalek = { workspace = true, optional = true }
 bip39 = { workspace = true, optional = true }
+x509-parser = { workspace = true, optional = true }
 subtle = { workspace = true, optional = true }
 zeroize = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 serde_json_canonicalizer = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+unicode-normalization = { workspace = true, optional = true }
+base64 = { workspace = true, optional = true }
+hex = { workspace = true, optional = true }
+regex = { workspace = true, optional = true }
+libc = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true, optional = true }
 jiff = { workspace = true, optional = true }
@@ -56,3 +84,11 @@ jiff = { workspace = true, optional = true }
 # http-client feature deps
 reqwest = { workspace = true, optional = true }
 tokio-rustls = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
+webpki-roots = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+ipnet = { workspace = true, optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
