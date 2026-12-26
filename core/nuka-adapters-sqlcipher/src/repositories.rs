@@ -6,7 +6,6 @@
 use std::sync::Arc;
 
 use nuka_domain::{DomainError, ScopedUserCtx};
-use nuka_infra_common::crypto::kdf::hmac_sha256;
 use nuka_infra_common::crypto::signing::sign_domain_jcs_ed25519;
 use nuka_infra_common::crypto::tags;
 use nuka_ports::{AuditLogRepository, Clock, EphemeralRepository, VaultRepository, VectorStore};
@@ -14,6 +13,9 @@ use rusqlite::{Connection, OptionalExtension, params};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
+use crate::audit::{
+    AUDIT_RETENTION_MILLIS_12M, ZERO_MAC_64, compute_audit_entry_mac, compute_next_prev_mac,
+};
 use crate::error::StorageError;
 use crate::nukt_store::erase_subject_in_tx;
 use crate::pool::DualStoragePool;
@@ -21,15 +23,6 @@ use crate::pragmas::{format_rfc3339_from_millis, format_rfc3339_utc};
 #[cfg(feature = "sqlite-vec")]
 use crate::vector_fts::purge_vault_vec0_atomic;
 use crate::vector_fts::{quantize_f32_to_i8_768, search_vault_vec};
-
-const ZERO_MAC_64: &str = "0000000000000000000000000000000000000000000000000000000000000000";
-const AUDIT_RETENTION_MILLIS_12M: i64 = 365 * 86_400_000;
-
-fn append_lp(out: &mut Vec<u8>, bytes: &[u8]) {
-    let len = bytes.len() as u32;
-    out.extend_from_slice(&len.to_be_bytes());
-    out.extend_from_slice(bytes);
-}
 
 /// `nuka-ports::VaultRepository` implementation backed by `DualStoragePool`.
 pub struct SqlCipherVaultRepo {
@@ -200,25 +193,17 @@ impl AuditLogRepository for SqlCipherAuditRepo {
                         params![tenant],
                         |r| Ok((r.get(0)?, r.get(1)?)),
                     )?;
-                    let prev_mac: String = conn
-                        .query_row(
-                            "SELECT entry_mac FROM security_audit_logs
-                             WHERE tenant_id = ?1 ORDER BY id DESC LIMIT 1;",
-                            params![tenant],
-                            |r| r.get(0),
-                        )
-                        .optional()?
-                        .unwrap_or_else(|| ZERO_MAC_64.to_owned());
-
-                    let mut mac_input = Vec::new();
-                    append_lp(&mut mac_input, tenant.as_bytes());
-                    mac_input.extend_from_slice(&(epoch_id.max(0) as u64).to_be_bytes());
-                    mac_input.extend_from_slice(&(audit_key_epoch.max(0) as u32).to_be_bytes());
-                    append_lp(&mut mac_input, event_type.as_bytes());
-                    append_lp(&mut mac_input, prev_mac.as_bytes());
-                    append_lp(&mut mac_input, now.as_bytes());
-                    append_lp(&mut mac_input, event.as_bytes());
-                    let entry_mac = hex::encode(hmac_sha256(&hmac_key, &mac_input)?);
+                    let prev_mac = compute_next_prev_mac(conn, &tenant)?;
+                    let entry_mac = compute_audit_entry_mac(
+                        &hmac_key,
+                        &tenant,
+                        epoch_id,
+                        audit_key_epoch.max(0) as u32,
+                        &event_type,
+                        &prev_mac,
+                        &now,
+                        &event,
+                    )?;
 
                     conn.execute(
                         "INSERT INTO security_audit_logs(

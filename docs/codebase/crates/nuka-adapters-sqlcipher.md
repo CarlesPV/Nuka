@@ -1,8 +1,8 @@
 # Module: `nuka-adapters-sqlcipher` (`core/nuka-adapters-sqlcipher`)
 
-- **Status:** `G4-PASS` (`feat/f0-step4-sqlcipher`, post-`0dde332` polish pending user commit review; 31/31 tests passing, `87.76%` line coverage)
+- **Status:** `G4-PASS` (`feat/f0-step5-audit-admin`, uncommitted pending user commit review; 38/38 normal + 2/2 nightly section 2.2 tests passing, `87.21%` line coverage)
 - **Owner Skill:** `nuka-crypto-storage`
-- **Phase:** `F0` Step 4 (higher-layer blind-index HMAC re-indexing in `nuka-server admin reencrypt`)
+- **Phase:** `F0` Steps 4-5 (chained audit, admin ops, blind-index re-indexing & nightly stress tests done)
 - **Requirements:** `RF-09, RF-11, RF-13, RNF-05, RNF-07, RNF-12, RLEG-04, RLEG-05`
 - **ADRs:** `ADR-002`
 
@@ -22,7 +22,9 @@ Dual encrypted SQLCipher storage adapter (`nuka_vault.db` + `nuka_ephemeral.db`)
 - `core/nuka-adapters-sqlcipher/src/vector_fts.rs`: `quantize_f32_to_i8_768`, `rowid = rowid_id` anchoring, 3-key `vec0` + FTS5 search, allowlisted `integrity-check`, atomic in-place `BEGIN IMMEDIATE` `vec0` forensic rebuild with `Zeroizing<Vec<u8>>` + `wal_checkpoint(TRUNCATE)` (`busy == 0`) + `incremental_vacuum(200)`
 - `core/nuka-adapters-sqlcipher/src/nukt_store.rs`: `NuktFileStore` implementing `nuka_ports::TombstoneLedger`, `0600` atomic writes, exact append-only `from_verified_bytes`, anti-truncation watermark, Art. 17 replay across 7 `subject_links` tables preserving per-record `blind_key_version`
 - `core/nuka-adapters-sqlcipher/src/rekey.rs`: crash-safe copy-to-temp `sqlcipher_export` rekey, `0600`, orphan `-wal`/`-shm` cleanup, `{epoch, epoch+1}` `SQLITE_NOTADB` boot probe, BIP-39 DR `probe_dr_sqlcipher_epoch` (`1..=4096`), ephemeral 24h `rekey` + crash recreate
-- `core/nuka-adapters-sqlcipher/src/reencrypt.rs`: Runbook 2 resumable `REENCRYPT_ALL` with `DiskSpaceProvider` budget (`>= 1.25*vault + 2*max_blob + 512 MiB`), independent CSPRNG `AEAD_DEK`, constant-time `old_seed != new_seed` + checkpoint `new_seed_fingerprint`, `NUKB` resumable blob rotation, `BLIND_INDEX_LOOKUP_ONLY <= 3 yr`, old `AEAD_DEK` purge, unconditional ephemeral recreate, `NUKT` rotation with watermark, `KEY_ROTATION` seal sentinel `0`
+- `core/nuka-adapters-sqlcipher/src/reencrypt.rs`: Runbook 2 resumable `REENCRYPT_ALL` with `DiskSpaceProvider` budget (`>= 1.25*vault + 2*max_blob + 512 MiB`), independent CSPRNG `AEAD_DEK`, constant-time `old_seed != new_seed` + checkpoint `new_seed_fingerprint` (`O_NOFOLLOW`/non-symlink & `0600`), `NUKB` resumable blob rotation, automatic blind-index HMAC re-indexing for decryptable tables (`action_message_queue.sender_or_target_hmac`, `user_context_rules.target_hmac`) to `blind_key_version + 1` (`blind_indexes_reindexed` in `ReencryptReport`), `BLIND_INDEX_LOOKUP_ONLY <= 3 yr` for irreversible HMACs, old `AEAD_DEK` purge, unconditional ephemeral recreate, `NUKT` rotation with watermark, `KEY_ROTATION` seal sentinel `0`
+- `core/nuka-adapters-sqlcipher/src/audit.rs`: serialized `append_typed_audit_event`, `verify_audit_chain` (`audit_key_epoch` monotonicity + seal-to-entry binding + post-`KEY_ROTATION` & `RETENTION_PURGE` continuity), cursor-paginated `list_audit_epoch_seals`, `insert_dr_restore_seal` (`<= restored_epoch_id + 16`), `sign_latest_audit_checkpoint` / `verify_audit_checkpoint` with `tags::AUDIT_CKPT`
+- `core/nuka-adapters-sqlcipher/src/admin_ops.rs`: `init_vault_tenant`, `revoke_device_bip39`, `import_crl_bundle` (never downgrading already-`REVOKED` devices), `kill_switch_freeze` across all 5 action/async tables per DDL CHECKs, `restore_dr_vault` (validating NUKT + audit before header/ephemeral rewrite), `load_revocation_cache`, `lookup_device_for_dr_ack` (`host_spki_confirmed` + `revoked_at IS NULL`)
 - `core/nuka-adapters-sqlcipher/src/pool.rs`: `DualStoragePool` `RwLock` barrier + bounded 2-queue `mpsc` writer actor (`high_priority` > `low_priority <= 50 chunks/tx`), `Online Backup API` (`0600` + `integrity_check` + `fsync`), persistent `0600` sibling `.key` for ephemeral across clean restarts, `rekey_ephemeral` error recovery, `Drop` full-queue shutdown deadlock fix (`Option<mpsc::Sender>` dropped before `join`), fail-closed missing header
 - `core/nuka-adapters-sqlcipher/src/repositories.rs`: `SqlCipherVaultRepo`, `SqlCipherEphemeralRepo`, `SqlCipherVectorStore`, `SqlCipherAuditRepo` implementing remaining 4 `nuka-ports` traits, 12-month `retain_until`, length-prefixed audit HMAC chain, `ScopedUserCtx`-enforced taint spillover & Art. 17 erasure
 
@@ -35,9 +37,9 @@ Dual encrypted SQLCipher storage adapter (`nuka_vault.db` + `nuka_ephemeral.db`)
 - `soft_heap_limit64 = 96 MiB`, `cipher_page_size = 16384`, `auto_vacuum = INCREMENTAL`, `temp_store = 2`, `secure-delete = 1`, 0 SQL clock functions
 - `vec0 int8[768]` 3 `PARTITION KEY`s (`tenant_id`, `namespace`, `owner_user_id`); `sqlite-vec 0.1.9` lacks `xRename` (upstream issue #43), so forensic rebuild uses in-place `BEGIN IMMEDIATE ... COMMIT` with `Zeroizing<Vec<u8>>` RAM staging (0 plaintext disk exposure)
 - `#![deny(unsafe_code)]` crate-wide; `ffi.rs` is the sole `#[allow(unsafe_code)]` module; 0 production `unwrap`/`expect`
-- Follow-up: exclude `nuka_ephemeral.db.key` alongside `nuka_ephemeral.db*` in `restic` backups (`nuka-devsecops-infra`); blind-index HMAC re-indexing in `nuka-server admin reencrypt` (`nuka-rust-core`)
+- `nuka_ephemeral.db.key` excluded alongside `nuka_ephemeral.db*` in `nuka-server/src/admin.rs` `restic` backups; blind-index HMAC re-indexing handled directly inside `reencrypt.rs`
 
 ## Tests & Gates
-- 5 integration TDD suites (`core/nuka-adapters-sqlcipher/tests/` + `common/mod.rs`): `step4_schema_invariants_tdd.rs`, `step4_forensic_vec_fts_tdd.rs`, `step4_pool_rekey_dr_tdd.rs`, `step4_reencrypt_nukt_ports_tdd.rs`, `step4_pool_repos_errors_tdd.rs`, plus `error.rs` unit test
+- 6 integration TDD suites (`core/nuka-adapters-sqlcipher/tests/` + `common/mod.rs`): `step4_schema_invariants_tdd.rs`, `step4_forensic_vec_fts_tdd.rs`, `step4_pool_rekey_dr_tdd.rs`, `step4_reencrypt_nukt_ports_tdd.rs`, `step4_pool_repos_errors_tdd.rs`, `step5_audit_dr_nightly_tdd.rs` (incl. `#[ignore]` section 2.2 #3 `nightly_concurrency_stress_10s_backup_checkpoint_and_rekey` and #5 `nightly_heavy_reencrypt_all_multi_blob_and_resume`), plus `error.rs` unit test
 - Gate 3 independent re-audit & delta audit: `PASS` (0 Critical, 0 High, 0 Medium; `18/18` `cargo-deny` PASS; `gitleaks` 0 leaks; 0 forbidden chars)
-- Gate 4: `31/31` tests passing (0 flakiness), `87.76%` line coverage (`3027/3449` lines; target `>= 75%`); both `bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec` and `ci-system-sqlite` clean; full `just ci-pre-push` exit `0`
+- Gate 4: `38/38` normal + `2/2` nightly section 2.2 stress tests passing (0 flakiness), `87.21%` line coverage (target `>= 75%`); both `bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec` and `ci-system-sqlite` clean; full `just ci-pre-push` exit `0`

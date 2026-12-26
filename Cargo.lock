@@ -1538,7 +1538,13 @@ name = "nuka-server"
 version = "5.4.0"
 dependencies = [
  "axum",
+ "base64",
  "clap",
+ "ed25519-dalek",
+ "hex",
+ "http",
+ "http-body-util",
+ "libc",
  "nuka-adapters-ai",
  "nuka-adapters-mcp",
  "nuka-adapters-push",
@@ -1551,8 +1557,18 @@ dependencies = [
  "pack-domotics",
  "pack-personal",
  "pack-search",
+ "ring",
+ "rusqlite",
+ "serde",
  "serde_json",
+ "sha2",
+ "subtle",
+ "thiserror",
  "tokio",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "zeroize",
 ]
 
 [[package]]

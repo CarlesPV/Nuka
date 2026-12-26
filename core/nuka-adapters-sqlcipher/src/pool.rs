@@ -321,6 +321,44 @@ impl DualStoragePool {
         self.header_repaired_on_boot
     }
 
+    pub fn config(&self) -> &DualStorageConfig {
+        &self.config
+    }
+
+    /// Re-seals `vault_header.json` with an updated (monotonic) `auth_epoch` under the current
+    /// `vault_dek`, persists it atomically with `0600` permissions, and updates cached header state.
+    pub fn update_vault_header_auth_epoch(
+        &self,
+        sqlcipher_vault_kek: &[u8; 32],
+        new_auth_epoch: u32,
+    ) -> Result<VaultHeaderFile, StorageError> {
+        let mut guard = self
+            .barrier
+            .write()
+            .map_err(|_| StorageError::Pool("barrier lock poisoned".to_owned()))?;
+        let mut epochs = guard.header.epochs();
+        if new_auth_epoch < epochs.auth_epoch {
+            return Err(StorageError::InvalidArgument(format!(
+                "refusing auth_epoch downgrade from {} to {new_auth_epoch}",
+                epochs.auth_epoch
+            )));
+        }
+        epochs.auth_epoch = new_auth_epoch;
+        let nonce = random_bytes::<12>()?;
+        let updated_at = format_rfc3339_utc(self.clock.as_ref())?;
+        let new_header = seal_vault_header_file(
+            sqlcipher_vault_kek,
+            &nonce,
+            &guard.header.tenant_id,
+            epochs,
+            &guard.vault_dek,
+            updated_at,
+        )?;
+        write_vault_header_atomic(&self.config.header_path, &new_header)?;
+        guard.header = new_header.clone();
+        Ok(new_header)
+    }
+
     fn send_cmd_sync(&self, cmd: WriterCommand) -> Result<(), StorageError> {
         let tx = self
             .writer_tx_high
@@ -390,7 +428,7 @@ impl DualStoragePool {
 
     /// Executes a high-priority write synchronously without blocking a Tokio runtime worker.
     /// Safe to invoke from sync trait implementations inside `#[tokio::test]` contexts.
-    pub(crate) fn write_high_priority_sync<F, T>(&self, f: F) -> Result<T, StorageError>
+    pub fn write_high_priority_sync<F, T>(&self, f: F) -> Result<T, StorageError>
     where
         F: FnOnce(&mut Connection) -> Result<T, StorageError> + Send + 'static,
         T: Send + 'static,

@@ -137,7 +137,9 @@ ci-pre-push: check-hygiene check-sql-clock check-dag
     just check-cargo-tree
     just check-deny
     cargo nextest run -p nuka-domain -p nuka-ports -p nuka-application
+    cargo nextest run -p nuka-infra-common --features crypto,http-client
     cargo nextest run -p nuka-adapters-sqlcipher --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec
+    cargo nextest run -p nuka-server --no-default-features --features sku-personal
     just check-py-licenses
     @echo "ci-pre-push: PASS"
 
@@ -145,6 +147,7 @@ ci-pre-push: check-hygiene check-sql-clock check-dag
 ci-nightly: check-hygiene check-sql-clock check-dag
     mkdir -p evals/reports
     cargo llvm-cov --workspace --lcov --output-path evals/reports/lcov.info
+    cargo nextest run -p nuka-adapters-sqlcipher --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec --run-ignored ignored-only
     if [ -f scripts/verify_models_lock.py ]; then \
         python3 scripts/verify_models_lock.py models.lock.json; \
     else \

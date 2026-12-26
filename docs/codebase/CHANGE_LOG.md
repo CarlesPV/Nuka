@@ -2,6 +2,26 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-26 - Phase 0 Step 5: Chained Audit, DR Endpoints & `nuka-server` Admin CLI (`feat/f0-step5-audit-admin`)
+
+- **Requirements:** `RF-04`, `RF-26`, `RF-27`, `RNF-05`, `RNF-07`, `RNF-09`, `RNF-12`, `RNF-13`, `RNF-15`, `RNF-16`, `RLEG-05`, `RLEG-10`, `RLEG-12`
+- **Summary:**
+  - Branched `feat/f0-step5-audit-admin` from `develop` @ `20e0434` (Steps 1-4 merged). Zero new external crates added in `Cargo.lock`.
+  - `core/nuka-domain/src/revocation.rs`: added single-lock `RevocationCache::with_checked_read_guard` eliminating TOCTOU gap between revocation check and commit.
+  - `core/nuka-adapters-sqlcipher/`:
+    - Added `src/audit.rs`: serialized `append_typed_audit_event`, `verify_audit_chain` (`audit_key_epoch` monotonicity + seal-to-entry binding + post-`KEY_ROTATION` & `RETENTION_PURGE` continuity), cursor-paginated `list_audit_epoch_seals`, `insert_dr_restore_seal` (`<= restored_epoch_id + 16`), and `sign_latest_audit_checkpoint`/`verify_audit_checkpoint` with `tags::AUDIT_CKPT`.
+    - Added `src/admin_ops.rs`: `init_vault_tenant`, `revoke_device_bip39`, `import_crl_bundle` (never downgrading already-`REVOKED` devices), `kill_switch_freeze` across all 5 action/async tables per DDL CHECKs, `restore_dr_vault` (validating NUKT + audit before header/ephemeral rewrite), `load_revocation_cache`, and `lookup_device_for_dr_ack` exposing `host_spki_confirmed` + `revoked_at IS NULL`.
+    - Updated `src/reencrypt.rs`: automatic blind-index HMAC re-indexing for decryptable tables (`action_message_queue.sender_or_target_hmac`, `user_context_rules.target_hmac`) to `blind_key_version + 1` while retaining `BLIND_INDEX_LOOKUP_ONLY` (`<= 3 yr`) for irreversible HMACs, plus `O_NOFOLLOW`/non-symlink & `0600` checkpoint hardening (`blind_indexes_reindexed` in `ReencryptReport`).
+    - Added `tests/step5_audit_dr_nightly_tdd.rs` including section 2.2 #3 (`nightly_concurrency_stress_10s_backup_checkpoint_and_rekey`) and #5 (`nightly_heavy_reencrypt_all_multi_blob_and_resume`) `#[ignore]` nightly stress tests.
+  - `core/nuka-server/`:
+    - Converted to `src/lib.rs` + thin `src/main.rs` (`RLIMIT_CORE = 0`, `RedactingJsonLayer`), `src/cli.rs`, `src/error.rs`, `src/seed.rs` (`open_strict_0600` with `O_NOFOLLOW` + `fstat` `0600` + `stdin` fallback, zero secrets in argv/env).
+    - Added `src/admin.rs`: all 9 unified `nuka-server admin` subcommands operational, zero raw SQL, `restic` arg-injection validation + `--exclude nuka_ephemeral.db*` + `--exclude nuka_ephemeral.db.key`, atomic `0600` `.nukb` blob staging, ET 64.4.d EU AI Act `Reg. (UE) 2026/1744` + RGPD Art. 22 + bilingual ES/EN export, and accurate `sbom-info` with `symphonia-common =0.6.1`.
+    - Added `src/http/{mod.rs, audit.rs}`: `GET /api/v1/audit/epochs`, `POST /api/v1/audit/dr-challenge`, `POST /api/v1/audit/dr-ack`, `PASETO v4.public`, single-lock `RevocationCache::with_checked_read_guard`, `Idempotency-Key` SHA-256 body binding, bounded RAM caps `1024`/`4096` -> `429`, `host_spki_confirmed` + `STRONGBOX|TEE|TPM2` allowlist, `sku-b2b-f40` `VERIFIED_OFFLINE_CRL` enforcement, `ES256` DER low-S `nuka-dr-ack-v1\0`, hardened headers on all responses, and RFC 9457 `application/problem+json`.
+    - Added `tests/step5_admin_and_dr_http_tdd.rs`.
+  - `justfile` & `.github/workflows/ci.yml`: added `nuka-infra-common` and `nuka-server` to `ci-pre-push` and Tier 1 CI; added `--run-ignored ignored-only` for section 2.2 #3 & #5 nightly stress tests to `ci-nightly`.
+- **Gate Status:** Gate 3A (`nuka-cybersecurity`) initial `BLOCK` (`SEC-01`..`SEC-09`) remediated -> Re-Audit `PASS` (0 Critical, 0 High, 0 Medium; `gitleaks` 0 leaks). Gate 3B (`nuka-compliance-licensing`) initial `BLOCK` (`COMP-01`, `COMP-02`) remediated -> Re-Audit `PASS` (`18/18` `cargo-deny` PASS, `0` new crates in `Cargo.lock`, `0` banned deps). Gate 4 (`nuka-qa-testing`) `PASS`: `just ci-pre-push` exit `0`; `142/142` workspace Rust tests + `2/2` nightly section 2.2 stress tests PASS (`nuka-server`: `11/11` `sku-personal`, `12/12` `sku-b2b-f40`, `11/11` `sku-b2c-f4x`); line coverage: `nuka-domain` `92.99%`, `nuka-adapters-sqlcipher` `87.21%`, `nuka-server` `86.44%`, `nuka-infra-common` `83.67%`. Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** `core/nuka-server` restructured into `src/lib.rs` + thin `src/main.rs` with 9 operational `admin` subcommands and DR/audit HTTP routes.
+
 ## 2026-12-25 - Phase 0 Step 4: Dual SQLCipher Adapter (`feat/f0-step4-sqlcipher`)
 
 - **Requirements:** `RF-09`, `RF-11`, `RF-13`, `RNF-05`, `RNF-07`, `RNF-12`, `RLEG-04`, `RLEG-05`

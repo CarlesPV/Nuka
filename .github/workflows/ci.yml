@@ -245,7 +245,9 @@ jobs:
         if: steps.cargo_present.outputs.present == 'true'
         run: |
           cargo nextest run -p nuka-domain -p nuka-ports -p nuka-application
+          cargo nextest run -p nuka-infra-common --features crypto,http-client
           cargo nextest run -p nuka-adapters-sqlcipher --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec
+          cargo nextest run -p nuka-server --no-default-features --features sku-personal
           cargo llvm-cov --no-report -p nuka-domain -p nuka-ports -p nuka-application
           cargo llvm-cov report --summary-only
 
