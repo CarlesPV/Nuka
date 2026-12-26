@@ -1,6 +1,6 @@
 # Module: `nuka-adapters-sqlcipher` (`core/nuka-adapters-sqlcipher`)
 
-- **Status:** `G4-PASS` (`feat/f0-step4-sqlcipher`, uncommitted pending user review; 26/26 tests passing, `75.34%` line coverage)
+- **Status:** `G4-PASS` (`feat/f0-step4-sqlcipher`, post-`0dde332` polish pending user commit review; 31/31 tests passing, `87.76%` line coverage)
 - **Owner Skill:** `nuka-crypto-storage`
 - **Phase:** `F0` Step 4 (higher-layer blind-index HMAC re-indexing in `nuka-server admin reencrypt`)
 - **Requirements:** `RF-09, RF-11, RF-13, RNF-05, RNF-07, RNF-12, RLEG-04, RLEG-05`
@@ -23,7 +23,7 @@ Dual encrypted SQLCipher storage adapter (`nuka_vault.db` + `nuka_ephemeral.db`)
 - `core/nuka-adapters-sqlcipher/src/nukt_store.rs`: `NuktFileStore` implementing `nuka_ports::TombstoneLedger`, `0600` atomic writes, exact append-only `from_verified_bytes`, anti-truncation watermark, Art. 17 replay across 7 `subject_links` tables preserving per-record `blind_key_version`
 - `core/nuka-adapters-sqlcipher/src/rekey.rs`: crash-safe copy-to-temp `sqlcipher_export` rekey, `0600`, orphan `-wal`/`-shm` cleanup, `{epoch, epoch+1}` `SQLITE_NOTADB` boot probe, BIP-39 DR `probe_dr_sqlcipher_epoch` (`1..=4096`), ephemeral 24h `rekey` + crash recreate
 - `core/nuka-adapters-sqlcipher/src/reencrypt.rs`: Runbook 2 resumable `REENCRYPT_ALL` with `DiskSpaceProvider` budget (`>= 1.25*vault + 2*max_blob + 512 MiB`), independent CSPRNG `AEAD_DEK`, constant-time `old_seed != new_seed` + checkpoint `new_seed_fingerprint`, `NUKB` resumable blob rotation, `BLIND_INDEX_LOOKUP_ONLY <= 3 yr`, old `AEAD_DEK` purge, unconditional ephemeral recreate, `NUKT` rotation with watermark, `KEY_ROTATION` seal sentinel `0`
-- `core/nuka-adapters-sqlcipher/src/pool.rs`: `DualStoragePool` `RwLock` barrier + bounded 2-queue `mpsc` writer actor (`high_priority` > `low_priority <= 50 chunks/tx`), `Online Backup API` (`0600` + `integrity_check` + `fsync`), persistent `0600` sibling `.key` for ephemeral across clean restarts, fail-closed missing header
+- `core/nuka-adapters-sqlcipher/src/pool.rs`: `DualStoragePool` `RwLock` barrier + bounded 2-queue `mpsc` writer actor (`high_priority` > `low_priority <= 50 chunks/tx`), `Online Backup API` (`0600` + `integrity_check` + `fsync`), persistent `0600` sibling `.key` for ephemeral across clean restarts, `rekey_ephemeral` error recovery, `Drop` full-queue shutdown deadlock fix (`Option<mpsc::Sender>` dropped before `join`), fail-closed missing header
 - `core/nuka-adapters-sqlcipher/src/repositories.rs`: `SqlCipherVaultRepo`, `SqlCipherEphemeralRepo`, `SqlCipherVectorStore`, `SqlCipherAuditRepo` implementing remaining 4 `nuka-ports` traits, 12-month `retain_until`, length-prefixed audit HMAC chain, `ScopedUserCtx`-enforced taint spillover & Art. 17 erasure
 
 ## Dependencies & Forbidden Imports
@@ -38,6 +38,6 @@ Dual encrypted SQLCipher storage adapter (`nuka_vault.db` + `nuka_ephemeral.db`)
 - Follow-up: exclude `nuka_ephemeral.db.key` alongside `nuka_ephemeral.db*` in `restic` backups (`nuka-devsecops-infra`); blind-index HMAC re-indexing in `nuka-server admin reencrypt` (`nuka-rust-core`)
 
 ## Tests & Gates
-- 4 integration TDD suites (`core/nuka-adapters-sqlcipher/tests/` + `common/mod.rs`): `step4_schema_invariants_tdd.rs`, `step4_forensic_vec_fts_tdd.rs`, `step4_pool_rekey_dr_tdd.rs`, `step4_reencrypt_nukt_ports_tdd.rs`
-- Gate 3 independent re-audit: `PASS` (0 Critical, 0 High, 0 Medium; `18/18` `cargo-deny` PASS; 0 forbidden chars)
-- Gate 4: `26/26` tests passing (0 flakiness across 2x runs), `75.34%` line coverage (target `>= 75%`); both `bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec` and `ci-system-sqlite` clean
+- 5 integration TDD suites (`core/nuka-adapters-sqlcipher/tests/` + `common/mod.rs`): `step4_schema_invariants_tdd.rs`, `step4_forensic_vec_fts_tdd.rs`, `step4_pool_rekey_dr_tdd.rs`, `step4_reencrypt_nukt_ports_tdd.rs`, `step4_pool_repos_errors_tdd.rs`, plus `error.rs` unit test
+- Gate 3 independent re-audit & delta audit: `PASS` (0 Critical, 0 High, 0 Medium; `18/18` `cargo-deny` PASS; `gitleaks` 0 leaks; 0 forbidden chars)
+- Gate 4: `31/31` tests passing (0 flakiness), `87.76%` line coverage (`3027/3449` lines; target `>= 75%`); both `bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec` and `ci-system-sqlite` clean; full `just ci-pre-push` exit `0`

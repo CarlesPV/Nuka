@@ -90,8 +90,8 @@ pub struct DualStoragePool {
     clock: Arc<dyn Clock>,
     header_repaired_on_boot: bool,
     barrier: Arc<RwLock<PoolInner>>,
-    writer_tx_high: mpsc::Sender<WriterCommand>,
-    writer_tx_low: mpsc::Sender<WriterCommand>,
+    writer_tx_high: Option<mpsc::Sender<WriterCommand>>,
+    writer_tx_low: Option<mpsc::Sender<WriterCommand>>,
     writer_thread: Mutex<Option<thread::JoinHandle<()>>>,
 }
 
@@ -303,8 +303,8 @@ impl DualStoragePool {
                 vault_dek,
                 ephemeral_key: ephem_key,
             })),
-            writer_tx_high: high_tx,
-            writer_tx_low: low_tx,
+            writer_tx_high: Some(high_tx),
+            writer_tx_low: Some(low_tx),
             writer_thread: Mutex::new(Some(writer_thread)),
         })
     }
@@ -322,12 +322,16 @@ impl DualStoragePool {
     }
 
     fn send_cmd_sync(&self, cmd: WriterCommand) -> Result<(), StorageError> {
+        let tx = self
+            .writer_tx_high
+            .as_ref()
+            .ok_or_else(|| StorageError::Pool("writer actor closed".to_owned()))?;
         let mut cmd_opt = Some(cmd);
         loop {
             let next = cmd_opt
                 .take()
                 .ok_or_else(|| StorageError::Pool("internal enqueue state error".to_owned()))?;
-            match self.writer_tx_high.try_send(next) {
+            match tx.try_send(next) {
                 Ok(()) => return Ok(()),
                 Err(mpsc::error::TrySendError::Full(returned)) => {
                     cmd_opt = Some(returned);
@@ -346,11 +350,15 @@ impl DualStoragePool {
         F: FnOnce(&mut Connection) -> Result<T, StorageError> + Send + 'static,
         T: Send + 'static,
     {
+        let tx_high = self
+            .writer_tx_high
+            .as_ref()
+            .ok_or_else(|| StorageError::Pool("writer actor closed".to_owned()))?;
         let (tx, rx) = oneshot::channel();
         let cmd = WriterCommand::Run(Box::new(move |conn| {
             let _ = tx.send(f(conn));
         }));
-        self.writer_tx_high
+        tx_high
             .send(cmd)
             .await
             .map_err(|_| StorageError::Pool("writer actor closed".to_owned()))?;
@@ -364,11 +372,15 @@ impl DualStoragePool {
         F: FnOnce(&mut Connection) -> Result<T, StorageError> + Send + 'static,
         T: Send + 'static,
     {
+        let tx_low = self
+            .writer_tx_low
+            .as_ref()
+            .ok_or_else(|| StorageError::Pool("writer actor closed".to_owned()))?;
         let (tx, rx) = oneshot::channel();
         let cmd = WriterCommand::Run(Box::new(move |conn| {
             let _ = tx.send(f(conn));
         }));
-        self.writer_tx_low
+        tx_low
             .send(cmd)
             .await
             .map_err(|_| StorageError::Pool("writer actor closed".to_owned()))?;
@@ -401,11 +413,15 @@ impl DualStoragePool {
         F: FnOnce(&mut Connection) -> Result<T, StorageError> + Send + 'static,
         T: Send + 'static,
     {
+        let tx_high = self
+            .writer_tx_high
+            .as_ref()
+            .ok_or_else(|| StorageError::Pool("writer actor closed".to_owned()))?;
         let (tx, rx) = oneshot::channel();
         let cmd = WriterCommand::Run(Box::new(move |conn| {
             let _ = tx.send(f(conn));
         }));
-        self.writer_tx_high
+        tx_high
             .try_send(cmd)
             .map_err(|_| StorageError::Pool("high-priority queue full or closed".to_owned()))?;
         Ok(rx)
@@ -782,6 +798,8 @@ impl DualStoragePool {
 
     /// Rotates `nuka_ephemeral.db` to a fresh CSPRNG 256-bit key via copy-to-temp `rekey`
     /// and atomically updates the `0600` sibling runtime key file.
+    /// On failure before the DB swap completes, performs best-effort reopen of the previous
+    /// connection under `old_key` so the pool remains usable.
     pub fn rekey_ephemeral(&self) -> Result<(), StorageError> {
         let mut guard = self
             .barrier
@@ -793,28 +811,63 @@ impl DualStoragePool {
             .ephemeral
             .lock()
             .map_err(|_| StorageError::Pool("ephemeral mutex poisoned".to_owned()))? = None;
-        rekey_ephemeral_copy_to_temp(&self.config.ephemeral_path, &old_key, &new_key)?;
-        write_bytes_atomic_0600(
+
+        if let Err(e) =
+            rekey_ephemeral_copy_to_temp(&self.config.ephemeral_path, &old_key, &new_key)
+        {
+            // DB swap did not succeed; best-effort restore under old_key.
+            if let Ok(conn) = open_reader(
+                &self.config.ephemeral_path,
+                &old_key,
+                ConnectionRole::Ephemeral,
+            ) && let Ok(mut slot) = guard.ephemeral.lock()
+            {
+                *slot = Some(conn);
+            }
+            guard.ephemeral_key = old_key;
+            return Err(e);
+        }
+
+        // DB file on disk is now encrypted under `new_key`; keep in-memory key in sync.
+        guard.ephemeral_key = new_key.clone();
+
+        if let Err(e) = write_bytes_atomic_0600(
             &ephemeral_key_path(&self.config.ephemeral_path),
             &new_key[..],
+        ) {
+            if let Ok(conn) = open_reader(
+                &self.config.ephemeral_path,
+                &new_key,
+                ConnectionRole::Ephemeral,
+            ) && let Ok(mut slot) = guard.ephemeral.lock()
+            {
+                *slot = Some(conn);
+            }
+            return Err(e);
+        }
+
+        let reopened = open_reader(
+            &self.config.ephemeral_path,
+            &new_key,
+            ConnectionRole::Ephemeral,
         )?;
         *guard
             .ephemeral
             .lock()
             .map_err(|_| StorageError::Pool("ephemeral mutex poisoned".to_owned()))? =
-            Some(open_reader(
-                &self.config.ephemeral_path,
-                &new_key,
-                ConnectionRole::Ephemeral,
-            )?);
-        guard.ephemeral_key = new_key;
+            Some(reopened);
         Ok(())
     }
 }
 
 impl Drop for DualStoragePool {
     fn drop(&mut self) {
-        let _ = self.writer_tx_high.try_send(WriterCommand::Shutdown);
+        if let Some(tx) = self.writer_tx_high.as_ref() {
+            let _ = tx.try_send(WriterCommand::Shutdown);
+        }
+        // Drop both senders before joining so the writer actor exits even if queues were full.
+        drop(self.writer_tx_high.take());
+        drop(self.writer_tx_low.take());
         if let Ok(mut slot) = self.writer_thread.lock()
             && let Some(handle) = slot.take()
         {

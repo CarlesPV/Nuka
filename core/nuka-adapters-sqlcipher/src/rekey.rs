@@ -407,7 +407,7 @@ pub fn open_vault_with_epoch_probe(
     }
 }
 
-/// Deterministic BIP-39 DR recovery probe across `sqlcipher_key_epoch = 1..=max_epoch`
+/// Deterministic BIP-39 DR recovery probe across `sqlcipher_key_epoch` in `1..=max_epoch`
 /// (`max_epoch` must be in `1..=4096`). Fails fast if `vault_path` does not exist.
 pub fn probe_dr_sqlcipher_epoch(
     vault_path: &Path,

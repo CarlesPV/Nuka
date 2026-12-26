@@ -58,3 +58,50 @@ impl From<StorageError> for DomainError {
         DomainError::PortFailure(err.to_string())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn storage_error_display_and_conversions() {
+        let serde_err: serde_json::Error =
+            serde_json::from_str::<serde_json::Value>("{").unwrap_err();
+        let err_serde = StorageError::from(serde_err);
+        assert!(err_serde.to_string().contains("serialization error"));
+
+        let err_crypto = StorageError::from(CryptoError::AeadError("tag mismatch".to_owned()));
+        assert!(err_crypto.to_string().contains("crypto error"));
+
+        let err_domain = StorageError::from(DomainError::Forbidden("denied".to_owned()));
+        assert!(err_domain.to_string().contains("domain error"));
+
+        let err_io = StorageError::from(std::io::Error::new(std::io::ErrorKind::NotFound, "nope"));
+        assert!(err_io.to_string().contains("io error"));
+
+        let variants = [
+            StorageError::Sqlite("boom".to_owned()),
+            StorageError::SchemaVersionSkew {
+                vault: 1,
+                ephemeral: 2,
+            },
+            StorageError::Integrity("bad".to_owned()),
+            StorageError::CheckpointBusy(3),
+            StorageError::InsufficientDiskSpace {
+                required_bytes: 100,
+                available_bytes: 10,
+            },
+            StorageError::Rekey("rk".to_owned()),
+            StorageError::Reencrypt("re".to_owned()),
+            StorageError::Pool("full".to_owned()),
+            StorageError::UnsupportedFeature("vec0"),
+            StorageError::InvalidArgument("arg".to_owned()),
+        ];
+        for err in variants {
+            let msg = err.to_string();
+            assert!(!msg.is_empty());
+            let dom = DomainError::from(err);
+            assert!(matches!(dom, DomainError::PortFailure(_)));
+        }
+    }
+}

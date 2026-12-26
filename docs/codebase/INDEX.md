@@ -1,15 +1,15 @@
 # Nuka v5.4.0 Codebase Index
 
-Single-screen AI-first map of the live Phase 0 Step 4 monorepo on `feat/f0-step4-sqlcipher` (uncommitted pending user review; Steps 1-3 merged on `develop` at `44f4eb5`).
+Single-screen AI-first map of the live Phase 0 Step 4 monorepo on `feat/f0-step4-sqlcipher` (post-`0dde332` polish pending user review; Steps 1-3 merged on `develop` at `44f4eb5`).
 Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.md`, `docs/03_Documento_de_Arquitectura.md`, `docs/04_Ingenieria_Seguridad_y_QA.md`.
 
 ## Phase & Spike Summary
 
 - **Spec Version:** `v5.4.0` (62 requirements: 27 `RF`, 18 `RNF`, 13 `RLEG`, 4 `RHW`)
-- **Current Phase:** `F0` Step 4 `nuka-adapters-sqlcipher` Gates 0-5 `PASS` on `feat/f0-step4-sqlcipher` (uncommitted pending user review); Day-1 Spike 5/5 gates `PASS`; next: review & commit `feat/f0-step4-sqlcipher`, then Step 5 chained audit + `dr-challenge`/`dr-ack` + `nuka-server` admin CLI
+- **Current Phase:** `F0` Step 4 `nuka-adapters-sqlcipher` Gates 0-5 `PASS` on `feat/f0-step4-sqlcipher` (post-`0dde332` polish pending user commit review); Day-1 Spike 5/5 gates `PASS`; next: review & commit `feat/f0-step4-sqlcipher`, then Step 5 chained audit + `dr-challenge`/`dr-ack` + `nuka-server` admin CLI
 - **Toolchain:** Rust `1.100.1` (`edition = "2024"`, MSRV `1.92`, `global-min-publish-age = "7 days"`), CPython `3.14.4` (`uv`), Flutter `3.38.2` (CI pinned; `>=3.38.0`) / Dart `>=3.10.0`
 - **Day-1 Spike Status:** SQLCipher+`sqlite-vec` `PASS` (upstream CVE note), LLM/SSM Canary `PASS` (`Qwen3.5-4B` CUDA `4137 MiB` `-c 4096` / `4253 MiB` `-c 8192`, `canary_leaked=false`, `erase_ok_mode=body_model`), `docling-slim` `FALLBACK_ACTIVATED`, `models.lock.json` `PASS_SPIKE_PINNED` (`3/23` pinned), WSL2 Sandbox `PASS` -> see [SPIKE_LOG.md](./SPIKE_LOG.md)
-- **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `118` workspace Rust tests passing in Step 4 Gate 4, `0 aws-lc-*`, `0` leaks)
+- **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `just ci-pre-push` exit `0` with `123/123` workspace Rust tests, `0 aws-lc-*`, `0` leaks via `gitleaks`)
 - **Operational Memory (Tier-2):** Live local coordination state in gitignored `.agents/state/` (`STATUS.md`, `state.json`, `events.jsonl`) managed by `.agents/scripts/project_memory.py` (`8/8` tests) + `SessionStart`/`PostToolUse`/`Stop` hooks (`nuka-project-memory` skill)
 
 ## Core Registry Docs
@@ -29,7 +29,7 @@ Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.m
 | `nuka-ports` | `core/nuka-ports/` | `G4-PASS` (24 exact traits + 24 deterministic fakes) | [crates/nuka-ports.md](./crates/nuka-ports.md) |
 | `nuka-infra-common` | `core/nuka-infra-common/` | `G4-PASS` (`crypto` + `http-client`, direct `PASETO v4.public`, `SafeHttpClient` 6 profiles, `RedactingJsonLayer`, `NuktLedger` exact append-only API; 44 tests, `83.67%` cov) | [crates/nuka-infra-common.md](./crates/nuka-infra-common.md) |
 | `nuka-application` | `core/nuka-application/` | `PRE-CODE` (scaffold) | [crates/nuka-application.md](./crates/nuka-application.md) |
-| `nuka-adapters-sqlcipher` | `core/nuka-adapters-sqlcipher/` | `G4-PASS` (21+2/6+2 DDL, `vec0`+FTS5, `NuktFileStore`, `rekey`, `REENCRYPT_ALL`, `DualStoragePool`, 4 port repos; 26 tests, `75.34%` cov) | [crates/nuka-adapters-sqlcipher.md](./crates/nuka-adapters-sqlcipher.md) |
+| `nuka-adapters-sqlcipher` | `core/nuka-adapters-sqlcipher/` | `G4-PASS` (21+2/6+2 DDL, `vec0`+FTS5, `NuktFileStore`, `rekey`, `REENCRYPT_ALL`, `DualStoragePool`, 4 port repos; 31 tests, `87.76%` cov) | [crates/nuka-adapters-sqlcipher.md](./crates/nuka-adapters-sqlcipher.md) |
 | `nuka-adapters-ai` | `core/nuka-adapters-ai/` | `PRE-CODE` (scaffold) | [crates/nuka-adapters-ai.md](./crates/nuka-adapters-ai.md) |
 | `nuka-adapters-mcp` | `core/nuka-adapters-mcp/` | `PRE-CODE` (scaffold) | [crates/nuka-adapters-mcp.md](./crates/nuka-adapters-mcp.md) |
 | `nuka-adapters-push` | `core/nuka-adapters-push/` | `PRE-CODE` (scaffold) | [crates/nuka-adapters-push.md](./crates/nuka-adapters-push.md) |

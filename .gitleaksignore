@@ -1,0 +1,8 @@
+# Exact historical false-positive fingerprints reviewed during Phase 0 Step 4.
+# Do NOT add broad path or rule exclusions here.
+
+# Doc comment describing epoch range (`sqlcipher_key_epoch = 1..=max_epoch`), not a secret.
+0dde3328cb54eefa81bc3636d80f4fe10d777ca8:core/nuka-adapters-sqlcipher/src/rekey.rs:generic-api-key:410
+
+# Synthetic unit-test redaction fixture string in test_project_memory.py, not a real key.
+7f7fbe824bf4b2974c8abc15d220777f1759ee99:.agents/scripts/test_project_memory.py:generic-api-key:276
