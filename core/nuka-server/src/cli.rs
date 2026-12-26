@@ -1,5 +1,6 @@
 //! Clap CLI definitions for `nuka-server` and unified `nuka-server admin`.
 
+use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
@@ -17,6 +18,17 @@ pub enum Command {
     Admin {
         #[command(subcommand)]
         action: AdminCommand,
+    },
+    /// Run the loopback-only HTTP API v1 server (default 127.0.0.1:8445).
+    Serve {
+        #[arg(long)]
+        data_dir: PathBuf,
+        #[arg(long)]
+        tenant_id: String,
+        #[arg(long, default_value = "127.0.0.1:8445")]
+        bind: SocketAddr,
+        #[arg(long)]
+        seed_file: Option<PathBuf>,
     },
 }
 
@@ -118,7 +130,7 @@ pub enum AdminCommand {
         #[arg(long)]
         seed_file: Option<PathBuf>,
     },
-    /// Export ET 64.4.d transparency sheet or SKU SBOM metadata.
+    /// Export ET 64.4.d transparency sheet, SKU SBOM metadata, or frozen OpenAPI 3.1 spec.
     Export {
         #[arg(value_enum)]
         target: ExportTarget,
@@ -163,4 +175,5 @@ pub enum ReencryptMode {
 pub enum ExportTarget {
     Et64,
     SbomInfo,
+    Openapi,
 }

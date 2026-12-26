@@ -109,8 +109,21 @@ check-cargo-tree:
         fi; \
     done
 
+# Verify frozen OpenAPI 3.1.0 contract, zero drift, and nuka-server admin --help.
+check-openapi:
+    python3 -m unittest scripts/test_check_openapi_diff.py
+    @tmp="$(mktemp)"; \
+    trap 'rm -f "$tmp"' EXIT; \
+    cargo run --quiet --no-default-features --features sku-personal -p nuka-server -- admin --help >/dev/null; \
+    cargo run --quiet --no-default-features --features sku-personal -p nuka-server -- admin export openapi > "$tmp"; \
+    python3 scripts/check_openapi_diff.py --base contracts/openapi.v1.json --candidate "$tmp" --strict --require-phase-annotations --oasdiff
+
+# Verify release nuka-server idle VmRSS <= 192 MiB and clean SIGTERM shutdown.
+check-server-rss:
+    bash scripts/check_server_rss.sh
+
 # Tier 2 - Fast local pre-push gate (< 2-3 min with sccache; excludes llvm-cov and multi-GB models lock).
-ci-pre-push: check-hygiene check-sql-clock check-dag
+ci-pre-push: check-hygiene check-sql-clock check-dag check-openapi
     if ! command -v sccache >/dev/null 2>&1; then \
         echo "warn: sccache not installed, clearing RUSTC_WRAPPER"; \
         unset RUSTC_WRAPPER; \
@@ -175,6 +188,9 @@ ci-nightly: check-hygiene check-sql-clock check-dag
     for worker in rag_ner_worker_py doc_ingest_worker_py media_batch_worker_py; do \
         (cd "workers/$worker" && uv export --locked --no-dev --format cyclonedx1.5 -o "../../evals/reports/sbom-${worker}.cdx.json"); \
     done
+    if [ -x scripts/check_server_rss.sh ]; then \
+        bash scripts/check_server_rss.sh; \
+    fi
     if [ -x scripts/run_redteam_wsl_airgap.sh ]; then \
         bash scripts/run_redteam_wsl_airgap.sh F1D nightly-fast; \
     else \

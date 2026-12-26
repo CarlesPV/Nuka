@@ -3,15 +3,20 @@
 //! Nuka v5.4.0 backend server binary and unified `nuka-server admin` CLI.
 //! Zero `ort`. Idle RSS budget <= 192 MiB.
 
+use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use clap::Parser;
+use nuka_adapters_sqlcipher::admin_ops::load_revocation_cache;
 use nuka_infra_common::crypto::RedactingJsonLayer;
 use nuka_infra_common::crypto::disable_core_dumps;
 use nuka_infra_common::system_clock::SystemClock;
 use nuka_server::admin::{OsCommandRunner, execute_admin};
 use nuka_server::cli::{Cli, Command};
-use nuka_server::{active_packs, compiled_sku};
+use nuka_server::http::{AuditHttpState, serve_loopback, validate_loopback_bind};
+use nuka_server::seed::load_seed_512;
+use nuka_server::{ServerError, active_packs, compiled_sku};
 use tracing_subscriber::prelude::*;
 
 fn init_tracing(clock: Arc<SystemClock>) {
@@ -19,7 +24,60 @@ fn init_tracing(clock: Arc<SystemClock>) {
     let _ = tracing_subscriber::registry().with(layer).try_init();
 }
 
+fn run_serve(
+    data_dir: PathBuf,
+    tenant_id: String,
+    bind: SocketAddr,
+    seed_file: Option<PathBuf>,
+    clock: Arc<SystemClock>,
+) -> Result<(), ServerError> {
+    let valid_bind = validate_loopback_bind(bind)?;
+
+    let stdin = std::io::stdin();
+    let mut locked = stdin.lock();
+    let seed = load_seed_512(seed_file.as_deref(), &mut locked)?;
+
+    let cfg = nuka_adapters_sqlcipher::pool::DualStorageConfig {
+        vault_path: data_dir.join("nuka_vault.db"),
+        header_path: data_dir.join("vault_header.json"),
+        ephemeral_path: data_dir.join("nuka_ephemeral.db"),
+        tenant_id: tenant_id.clone(),
+        high_priority_capacity: nuka_adapters_sqlcipher::pool::DEFAULT_HIGH_PRIORITY_CAPACITY,
+        low_priority_capacity: nuka_adapters_sqlcipher::pool::DEFAULT_LOW_PRIORITY_CAPACITY,
+    };
+    if !cfg.vault_path.exists() || !cfg.header_path.exists() {
+        return Err(ServerError::NotFound(
+            "vault database or vault_header.json not found in data_dir".to_owned(),
+        ));
+    }
+    let pool = Arc::new(
+        nuka_adapters_sqlcipher::pool::DualStoragePool::open_or_init(cfg, &seed, clock.clone())?,
+    );
+
+    // Preload cross-DB revocation cache BEFORE binding the TCP listener.
+    let revocation_cache = Arc::new(load_revocation_cache(&pool, &tenant_id)?);
+
+    let state = Arc::new(AuditHttpState::new_zeroizing(
+        pool,
+        revocation_cache,
+        clock,
+        tenant_id,
+        seed,
+    ));
+
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?;
+    rt.block_on(serve_loopback(valid_bind, state))
+}
+
 fn main() {
+    #[cfg(unix)]
+    if let Err(err) = disable_core_dumps() {
+        eprintln!("error: failed to disable core dumps: {err}");
+        std::process::exit(1);
+    }
+    #[cfg(not(unix))]
     let _ = disable_core_dumps();
     let clock = Arc::new(SystemClock::new());
     init_tracing(clock.clone());
@@ -42,6 +100,17 @@ fn main() {
                     eprintln!("error: {err}");
                     std::process::exit(1);
                 }
+            }
+        }
+        Some(Command::Serve {
+            data_dir,
+            tenant_id,
+            bind,
+            seed_file,
+        }) => {
+            if let Err(err) = run_serve(data_dir, tenant_id, bind, seed_file, clock) {
+                eprintln!("error: {err}");
+                std::process::exit(1);
             }
         }
         None => {

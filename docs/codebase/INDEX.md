@@ -1,15 +1,15 @@
 # Nuka v5.4.0 Codebase Index
 
-Single-screen AI-first map of the live Phase 0 Step 5 monorepo on `feat/f0-step5-audit-admin` (branched from `develop` @ `20e0434`, Steps 1-4 merged).
+Single-screen AI-first map of the live Phase 0 Step 6 monorepo on `feat/f0-step6-openapi-freeze` (branched from `develop` @ `cd95e1a`, Steps 1-5 merged).
 Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.md`, `docs/03_Documento_de_Arquitectura.md`, `docs/04_Ingenieria_Seguridad_y_QA.md`.
 
 ## Phase & Spike Summary
 
 - **Spec Version:** `v5.4.0` (62 requirements: 27 `RF`, 18 `RNF`, 13 `RLEG`, 4 `RHW`)
-- **Current Phase:** `F0` Step 5 (chained audit, DR endpoints, `nuka-server` admin CLI, section 2.2 stress tests) Gates 0-5 `PASS` on `feat/f0-step5-audit-admin`; Day-1 Spike 5/5 gates `PASS`; next: merge PR `feat/f0-step5-audit-admin -> develop`, then Phase 0 Step 6 (freeze OpenAPI 3.1 contract + clean `nuka-server` build `<= 192 MiB RSS` idle) before opening Phase 1A
+- **Current Phase:** `F0` Step 6 (OpenAPI 3.1 freeze, multi-language parity, and clean `<= 192 MiB RSS` build) Gates 0-5 `PASS` on `feat/f0-step6-openapi-freeze` (ready to close F0 and open Phase 1A); Day-1 Spike 5/5 gates `PASS`
 - **Toolchain:** Rust `1.100.1` (`edition = "2024"`, MSRV `1.92`, `global-min-publish-age = "7 days"`), CPython `3.14.4` (`uv`), Flutter `3.38.2` (CI pinned; `>=3.38.0`) / Dart `>=3.10.0`
 - **Day-1 Spike Status:** SQLCipher+`sqlite-vec` `PASS` (upstream CVE note), LLM/SSM Canary `PASS` (`Qwen3.5-4B` CUDA `4137 MiB` `-c 4096` / `4253 MiB` `-c 8192`, `canary_leaked=false`, `erase_ok_mode=body_model`), `docling-slim` `FALLBACK_ACTIVATED`, `models.lock.json` `PASS_SPIKE_PINNED` (`3/23` pinned), WSL2 Sandbox `PASS` -> see [SPIKE_LOG.md](./SPIKE_LOG.md)
-- **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `just ci-pre-push` exit `0` with `142/142` workspace Rust tests + `2/2` nightly section 2.2 stress tests, `0 aws-lc-*`, `0` new external crates in `Cargo.lock`, `0` leaks via `gitleaks`)
+- **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `utoipa 6.0.0` `MIT OR Apache-2.0`, `contracts/openapi.v1.json` frozen, release `nuka-server` idle `VmRSS = 16.62 MiB <= 192 MiB`, `just ci-pre-push` exit `0` with `148/148` workspace Rust tests + `2/2` nightly + `26` OpenAPI diff tests + `28` Python parity/worker tests + `16` Flutter tests, `0 aws-lc-*`, `0` leaks via `gitleaks`)
 - **Operational Memory (Tier-2):** Live local coordination state in gitignored `.agents/state/` (`STATUS.md`, `state.json`, `events.jsonl`) managed by `.agents/scripts/project_memory.py` (`8/8` tests) + `SessionStart`/`PostToolUse`/`Stop` hooks (`nuka-project-memory` skill)
 
 ## Core Registry Docs
@@ -33,7 +33,7 @@ Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.m
 | `nuka-adapters-ai` | `core/nuka-adapters-ai/` | `PRE-CODE` (scaffold) | [crates/nuka-adapters-ai.md](./crates/nuka-adapters-ai.md) |
 | `nuka-adapters-mcp` | `core/nuka-adapters-mcp/` | `PRE-CODE` (scaffold) | [crates/nuka-adapters-mcp.md](./crates/nuka-adapters-mcp.md) |
 | `nuka-adapters-push` | `core/nuka-adapters-push/` | `PRE-CODE` (scaffold) | [crates/nuka-adapters-push.md](./crates/nuka-adapters-push.md) |
-| `nuka-server` | `core/nuka-server/` | `G4-PASS` (`lib.rs`+`main.rs`, 9 `admin` subcommands, DR/audit HTTP endpoints, `RLIMIT_CORE = 0`, 3 SKU builds; `86.44%` cov) | [crates/nuka-server.md](./crates/nuka-server.md) |
+| `nuka-server` | `core/nuka-server/` | `G4-PASS` (`lib.rs`+`main.rs`, 9 `admin` subcommands + `export openapi`, OpenAPI 3.1 freeze, `/healthz`, `/readyz`, loopback `serve`, `RLIMIT_CORE = 0`, 3 SKU builds; `88.80%` cov, `16.62 MiB` idle RSS) | [crates/nuka-server.md](./crates/nuka-server.md) |
 | `pack-personal` | `packs/pack-personal/` | `PRE-CODE` (scaffold) | [crates/pack-personal.md](./crates/pack-personal.md) |
 | `pack-search` | `packs/pack-search/` | `PRE-CODE` (scaffold) | [crates/pack-search.md](./crates/pack-search.md) |
 | `pack-domotics` | `packs/pack-domotics/` | `PRE-CODE` (scaffold; excl. B2B) | [crates/pack-domotics.md](./crates/pack-domotics.md) |
@@ -53,7 +53,7 @@ Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.m
 
 | Unit | Path | Status | Card |
 |---|---|---|---|
-| `core` | `client_flutter/lib/core/` | `IMPL` (tokens, theme, `FLAG_SECURE`, mascot state) | [flutter/core.md](./flutter/core.md) |
+| `core` | `client_flutter/lib/core/` | `IMPL` (tokens, theme, `FLAG_SECURE`, mascot state, `api_v1_models.dart`, 16 Flutter tests) | [flutter/core.md](./flutter/core.md) |
 | `nuka_mascot` | `client_flutter/lib/features/nuka_mascot/` | `PRE-CODE` (UI scaffold) | [flutter/nuka_mascot.md](./flutter/nuka_mascot.md) |
 | `assistant_chat` | `client_flutter/lib/features/assistant_chat/` | `PRE-CODE` (UI scaffold) | [flutter/assistant_chat.md](./flutter/assistant_chat.md) |
 | `approvals_inbox` | `client_flutter/lib/features/approvals_inbox/` | `PRE-CODE` (UI scaffold) | [flutter/approvals_inbox.md](./flutter/approvals_inbox.md) |

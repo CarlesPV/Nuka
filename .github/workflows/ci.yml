@@ -87,10 +87,10 @@ jobs:
             fi
           }
 
-          echo "rust=$(match_any '^(core/|packs/|bins/|Cargo\.(toml|lock)$|\.cargo/|deny\.toml$|clippy\.toml$|rust-toolchain\.toml$|\.agents/skills/(nuka-architect-orchestrator/scripts/check_crate_dag|nuka-rust-core/scripts/check_rust_invariants)\.py$|scripts/(check_sql_clock_lint|check_hygiene)\.py$|docs/|design/|assets/)')" >> "$GITHUB_OUTPUT"
-          echo "python=$(match_any '^(workers/|tools/|evals/pyproject\.toml$|evals/uv\.lock$|scripts/(verify_py_licenses|verify_models_lock)\.py$|models\.lock\.json$|NOTICE$)')" >> "$GITHUB_OUTPUT"
+          echo "rust=$(match_any '^(core/|packs/|bins/|contracts/|Cargo\.(toml|lock)$|justfile$|\.cargo/|deny\.toml$|clippy\.toml$|rust-toolchain\.toml$|\.agents/skills/(nuka-architect-orchestrator/scripts/check_crate_dag|nuka-rust-core/scripts/check_rust_invariants)\.py$|scripts/(check_sql_clock_lint|check_hygiene|check_openapi_diff|test_check_openapi_diff)\.py$|scripts/check_server_rss\.sh$|docs/|design/|assets/)')" >> "$GITHUB_OUTPUT"
+          echo "python=$(match_any '^(workers/|tools/|contracts/|evals/pyproject\.toml$|evals/uv\.lock$|scripts/(verify_py_licenses|verify_models_lock|check_openapi_diff|test_check_openapi_diff)\.py$|models\.lock\.json$|NOTICE$)')" >> "$GITHUB_OUTPUT"
           echo "evals_js=$(match_any '^(evals/|scripts/.*\.sh$)')" >> "$GITHUB_OUTPUT"
-          echo "flutter=$(match_any '^(client_flutter/|design/|assets/branding_v3/|\.agents/skills/nuka-flutter-client/scripts/check_flutter_elf16k_and_flavors\.py$|scripts/check_hygiene\.py$)')" >> "$GITHUB_OUTPUT"
+          echo "flutter=$(match_any '^(client_flutter/|contracts/|design/|assets/branding_v3/|\.agents/skills/nuka-flutter-client/scripts/check_flutter_elf16k_and_flavors\.py$|scripts/check_hygiene\.py$)')" >> "$GITHUB_OUTPUT"
 
   secret-scan:
     name: Secret scan (gitleaks)
@@ -241,6 +241,17 @@ jobs:
           done
           cargo audit
 
+      - name: Verify frozen OpenAPI 3.1.0 zero-drift and nuka-server admin --help
+        if: steps.cargo_present.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          python3 -m unittest scripts/test_check_openapi_diff.py
+          cargo run --quiet --no-default-features --features sku-personal -p nuka-server -- admin --help >/dev/null
+          tmp="$(mktemp)"
+          trap 'rm -f "$tmp"' EXIT
+          cargo run --quiet --no-default-features --features sku-personal -p nuka-server -- admin export openapi > "$tmp"
+          python3 scripts/check_openapi_diff.py --base contracts/openapi.v1.json --candidate "$tmp" --strict --require-phase-annotations --oasdiff
+
       - name: Run deterministic unit tests, real SQLCipher integration tests, and core coverage
         if: steps.cargo_present.outputs.present == 'true'
         run: |
@@ -317,7 +328,7 @@ jobs:
               --python-executable "workers/${worker}/.venv/bin/python" \
               "workers/${worker}/src"
             uv --directory "workers/${worker}" sync --locked --extra dev
-            "workers/${worker}/.venv/bin/pytest" -c "workers/${worker}/pyproject.toml" "workers/${worker}/tests"
+            PYTHONPATH=. "workers/${worker}/.venv/bin/pytest" -c "workers/${worker}/pyproject.toml" "workers/${worker}/tests"
           done
 
   evals-js-supply-chain:

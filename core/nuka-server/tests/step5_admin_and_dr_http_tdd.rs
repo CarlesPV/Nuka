@@ -144,7 +144,7 @@ fn parse_admin(args: &[&str]) -> nuka_server::cli::AdminCommand {
     let cli = Cli::try_parse_from(args).expect("CLI args must parse");
     match cli.command {
         Some(Command::Admin { action }) => action,
-        None => panic!("expected admin subcommand"),
+        other => panic!("expected admin subcommand, got {other:?}"),
     }
 }
 

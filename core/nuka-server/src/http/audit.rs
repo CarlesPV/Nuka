@@ -99,7 +99,23 @@ impl AuditHttpState {
         tenant_id: String,
         seed_512: [u8; 64],
     ) -> Self {
-        Self::with_limits(
+        Self::new_zeroizing(
+            pool,
+            revocation_cache,
+            clock,
+            tenant_id,
+            Zeroizing::new(seed_512),
+        )
+    }
+
+    pub fn new_zeroizing(
+        pool: Arc<DualStoragePool>,
+        revocation_cache: Arc<RevocationCache>,
+        clock: Arc<dyn Clock>,
+        tenant_id: String,
+        seed_512: Zeroizing<[u8; 64]>,
+    ) -> Self {
+        Self::with_limits_zeroizing(
             pool,
             revocation_cache,
             clock,
@@ -119,12 +135,32 @@ impl AuditHttpState {
         max_dr_challenges: usize,
         max_idempotency_entries: usize,
     ) -> Self {
+        Self::with_limits_zeroizing(
+            pool,
+            revocation_cache,
+            clock,
+            tenant_id,
+            Zeroizing::new(seed_512),
+            max_dr_challenges,
+            max_idempotency_entries,
+        )
+    }
+
+    pub fn with_limits_zeroizing(
+        pool: Arc<DualStoragePool>,
+        revocation_cache: Arc<RevocationCache>,
+        clock: Arc<dyn Clock>,
+        tenant_id: String,
+        seed_512: Zeroizing<[u8; 64]>,
+        max_dr_challenges: usize,
+        max_idempotency_entries: usize,
+    ) -> Self {
         Self {
             pool,
             revocation_cache,
             clock,
             tenant_id,
-            seed_512: Zeroizing::new(seed_512),
+            seed_512,
             max_dr_challenges,
             max_idempotency_entries,
             dr_challenges: Mutex::new(HashMap::new()),
@@ -133,23 +169,24 @@ impl AuditHttpState {
         }
     }
 
-    fn next_trace_id(&self) -> String {
+    pub(crate) fn next_trace_id(&self) -> String {
         let seq = self.trace_seq.fetch_add(1, Ordering::Relaxed);
         format!("tr_{seq:016x}")
     }
 }
 
-#[derive(Debug, Serialize)]
-struct AuditSealDto {
-    tenant_id: String,
-    epoch_id: i64,
-    seal_reason: String,
-    prev_seal_hash: String,
-    last_purged_audit_id: i64,
-    last_purged_entry_mac: String,
-    audit_key_epoch: u32,
-    sealed_at: String,
-    server_sig_ed25519: String,
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AuditSealDto {
+    pub tenant_id: String,
+    pub epoch_id: i64,
+    pub seal_reason: String,
+    pub prev_seal_hash: String,
+    pub last_purged_audit_id: i64,
+    pub last_purged_entry_mac: String,
+    pub audit_key_epoch: u32,
+    pub sealed_at: String,
+    pub server_sig_ed25519: String,
 }
 
 impl From<AuditSealRecord> for AuditSealDto {
@@ -168,26 +205,26 @@ impl From<AuditSealRecord> for AuditSealDto {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
-struct DrChallengeRequest {
-    client_prev_known_epoch: i64,
+pub(crate) struct DrChallengeRequest {
+    pub(crate) client_prev_known_epoch: i64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 #[serde(deny_unknown_fields)]
-struct DrAckRequest {
-    v: u32,
-    tenant_id: String,
-    restored_epoch_id: i64,
-    client_prev_known_epoch: i64,
-    new_epoch_id: i64,
-    dr_challenge_nonce: String,
-    client_timestamp: i64,
-    client_signature_es256: String,
+pub(crate) struct DrAckRequest {
+    pub(crate) v: u32,
+    pub(crate) tenant_id: String,
+    pub(crate) restored_epoch_id: i64,
+    pub(crate) client_prev_known_epoch: i64,
+    pub(crate) new_epoch_id: i64,
+    pub(crate) dr_challenge_nonce: String,
+    pub(crate) client_timestamp: i64,
+    pub(crate) client_signature_es256: String,
 }
 
-fn attach_hardened_headers(headers: &mut HeaderMap, trace_id: &str) {
+pub(crate) fn attach_hardened_headers(headers: &mut HeaderMap, trace_id: &str) {
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
@@ -208,7 +245,7 @@ fn attach_hardened_headers(headers: &mut HeaderMap, trace_id: &str) {
     headers.remove(header::ACCESS_CONTROL_ALLOW_ORIGIN);
 }
 
-fn json_response(status: StatusCode, body: &Value, trace_id: &str) -> Response<Body> {
+pub(crate) fn json_response(status: StatusCode, body: &Value, trace_id: &str) -> Response<Body> {
     let bytes = serde_json::to_vec(body).unwrap_or_else(|_| b"{}".to_vec());
     let mut resp = Response::new(Body::from(bytes));
     *resp.status_mut() = status;
@@ -221,7 +258,7 @@ fn json_response(status: StatusCode, body: &Value, trace_id: &str) -> Response<B
     resp
 }
 
-fn problem_response(
+pub(crate) fn problem_response(
     status: StatusCode,
     slug: &str,
     title: &str,
@@ -247,7 +284,7 @@ fn problem_response(
     resp
 }
 
-async fn security_headers_middleware(
+pub(crate) async fn security_headers_middleware(
     State(state): State<Arc<AuditHttpState>>,
     req: Request<Body>,
     next: Next,
@@ -422,7 +459,7 @@ fn parse_epochs_query(query: Option<&str>) -> Result<(Option<i64>, usize), &'sta
     Ok((cursor, limit))
 }
 
-fn load_latest_audit_seal(
+pub(crate) fn load_latest_audit_seal(
     pool: &DualStoragePool,
     tenant_id: &str,
 ) -> Result<(i64, u32), nuka_adapters_sqlcipher::StorageError> {
@@ -475,7 +512,7 @@ fn random_nonce_hex_32() -> Result<String, &'static str> {
     Ok(hex::encode(buf))
 }
 
-async fn handle_get_epochs(
+pub(crate) async fn handle_get_epochs(
     State(state): State<Arc<AuditHttpState>>,
     req: Request<Body>,
 ) -> Response<Body> {
@@ -531,7 +568,7 @@ async fn handle_get_epochs(
     }
 }
 
-async fn handle_post_dr_challenge(
+pub(crate) async fn handle_post_dr_challenge(
     State(state): State<Arc<AuditHttpState>>,
     req: Request<Body>,
 ) -> Response<Body> {
@@ -700,7 +737,7 @@ fn is_allowed_crl_status(status: &str) -> bool {
     }
 }
 
-async fn handle_post_dr_ack(
+pub(crate) async fn handle_post_dr_ack(
     State(state): State<Arc<AuditHttpState>>,
     req: Request<Body>,
 ) -> Response<Body> {
