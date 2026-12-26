@@ -5332,21 +5332,36 @@
         "responses": {
           "200": {
             "content": {
+              "application/openmetrics-text": {
+                "schema": {
+                  "type": "string"
+                }
+              },
               "text/plain": {
                 "schema": {
                   "type": "string"
                 }
               }
             },
-            "description": "OpenMetrics text exposition"
+            "description": "OpenMetrics 1.0.0 text exposition"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable (RFC 9457)"
           }
         },
         "summary": "Loopback OpenMetrics exposition (0 PII)",
         "tags": [
           "health"
         ],
-        "x-nuka-phase": "F2",
-        "x-nuka-status": "planned"
+        "x-nuka-phase": "F0",
+        "x-nuka-status": "implemented"
       }
     },
     "/readyz": {

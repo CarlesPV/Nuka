@@ -295,8 +295,8 @@ fn openapi_v1_is_deterministic_and_contains_full_closed_catalog() {
     }
 
     let metrics_op = &paths["/metrics"]["get"];
-    assert_eq!(metrics_op["x-nuka-phase"], "F2");
-    assert_eq!(metrics_op["x-nuka-status"], "planned");
+    assert_eq!(metrics_op["x-nuka-phase"], "F0");
+    assert_eq!(metrics_op["x-nuka-status"], "implemented");
 }
 
 #[test]

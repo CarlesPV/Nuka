@@ -325,6 +325,20 @@ impl DualStoragePool {
         &self.config
     }
 
+    /// Returns the lock-free count of queued writer jobs across both high- and low-priority
+    /// bounded `mpsc` channels (`max_capacity - capacity`).
+    pub fn pending_writer_queue_depth(&self) -> usize {
+        let high = self
+            .writer_tx_high
+            .as_ref()
+            .map_or(0, |tx| tx.max_capacity().saturating_sub(tx.capacity()));
+        let low = self
+            .writer_tx_low
+            .as_ref()
+            .map_or(0, |tx| tx.max_capacity().saturating_sub(tx.capacity()));
+        high.saturating_add(low)
+    }
+
     /// Re-seals `vault_header.json` with an updated (monotonic) `auth_epoch` under the current
     /// `vault_dek`, persists it atomically with `0600` permissions, and updates cached header state.
     pub fn update_vault_header_auth_epoch(

@@ -115,6 +115,7 @@ import urllib.request
 port = int(sys.argv[1])
 health_url = f"http://127.0.0.1:{port}/healthz"
 ready_url = f"http://127.0.0.1:{port}/readyz"
+metrics_url = f"http://127.0.0.1:{port}/metrics"
 deadline = time.monotonic() + 15.0
 
 while time.monotonic() < deadline:
@@ -128,13 +129,21 @@ while time.monotonic() < deadline:
                 time.sleep(0.05)
                 continue
             body = json.loads(rresp.read().decode("utf-8"))
-            if body.get("vault_ready") is True and body.get("ephemeral_ready") is True:
+            if body.get("vault_ready") is not True or body.get("ephemeral_ready") is not True:
+                time.sleep(0.05)
+                continue
+        with urllib.request.urlopen(metrics_url, timeout=2.0) as mresp:
+            if mresp.status != 200:
+                time.sleep(0.05)
+                continue
+            mbody = mresp.read().decode("utf-8")
+            if mbody.endswith("# EOF\n"):
                 sys.exit(0)
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
         pass
     time.sleep(0.05)
 
-sys.exit("error: timed out waiting for /healthz and /readyz HTTP 200 readiness")
+sys.exit("error: timed out waiting for /healthz, /readyz, and /metrics HTTP 200 readiness")
 EOF
 
 if [[ ! -r "/proc/${SERVER_PID}/status" ]]; then

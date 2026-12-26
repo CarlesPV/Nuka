@@ -21,6 +21,9 @@ use crate::http::audit::{
     AuditHttpState, handle_get_epochs, handle_post_dr_ack, handle_post_dr_challenge, json_response,
     load_latest_audit_seal, problem_response, security_headers_middleware,
 };
+use crate::http::metrics::{
+    handle_get_metrics, metrics_http_middleware, tag_matched_route_middleware,
+};
 
 const MAX_JSON_BODY_BYTES: usize = 1024 * 1024;
 
@@ -107,16 +110,22 @@ pub fn validate_loopback_bind(addr: SocketAddr) -> Result<SocketAddr, ServerErro
     }
 }
 
-/// Builds the full `nuka-server` HTTP router combining `/healthz`, `/readyz`,
-/// and `/api/v1/audit/*` with hardened headers and 1 MiB body cap.
+/// Builds the full `nuka-server` HTTP router combining `/healthz`, `/readyz`, `/metrics`,
+/// and `/api/v1/audit/*` with hardened headers, bounded-cardinality metrics, and 1 MiB body cap.
 pub fn build_server_router(state: Arc<AuditHttpState>) -> Router {
     Router::new()
         .route("/healthz", get(handle_healthz))
         .route("/readyz", get(handle_readyz))
+        .route("/metrics", get(handle_get_metrics))
         .route("/api/v1/audit/epochs", get(handle_get_epochs))
         .route("/api/v1/audit/dr-challenge", post(handle_post_dr_challenge))
         .route("/api/v1/audit/dr-ack", post(handle_post_dr_ack))
+        .route_layer(middleware::from_fn(tag_matched_route_middleware))
         .layer(DefaultBodyLimit::max(MAX_JSON_BODY_BYTES))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            metrics_http_middleware,
+        ))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             security_headers_middleware,
