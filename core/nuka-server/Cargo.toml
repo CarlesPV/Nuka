@@ -30,4 +30,22 @@ pack-corporate = { workspace = true, optional = true }
 axum.workspace = true
 tokio.workspace = true
 clap.workspace = true
+serde.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+base64.workspace = true
+hex.workspace = true
+ring.workspace = true
+zeroize.workspace = true
+ed25519-dalek.workspace = true
+libc.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+
+[dev-dependencies]
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
+http = "1.6.0"
+http-body-util = "0.1.5"
+rusqlite.workspace = true

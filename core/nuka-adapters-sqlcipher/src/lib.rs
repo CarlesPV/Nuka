@@ -5,6 +5,8 @@
 //! persistent `NUKT` tombstones, atomic forensic `vec0`/`FTS5` purges, and all 5 `nuka-ports` traits.
 //! Zero `reqwest`, zero `ort`, zero wall-clock calls, zero SQL clock functions.
 
+pub mod admin_ops;
+pub mod audit;
 pub mod error;
 pub mod ffi;
 pub mod migrations;

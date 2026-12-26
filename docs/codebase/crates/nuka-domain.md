@@ -1,6 +1,6 @@
 # Module: `nuka-domain` (`core/nuka-domain`)
 
-- **Status:** `G4-PASS` (8 pure modules, 42 tests, `93.55%` line coverage)
+- **Status:** `G4-PASS` (8 pure modules, 44 tests, `92.99%` line coverage)
 - **Owner Skill:** `nuka-rust-core`
 - **Phase:** `F0` Step 3 (expanded F1A-F4.0)
 - **Requirements:** `RF-01, RF-10, RF-17, RF-27, RLEG-01, RLEG-02, RHW-03`
@@ -17,7 +17,7 @@ Pure domain entities, authorization scopes, monotonic taint and classification l
 - `core/nuka-domain/src/language.rs`: `LanguagePack`
 - `core/nuka-domain/src/markdown_ast.rs`: `MarkdownWarning`, `SanitizedMarkdown`, `sanitize_markdown_ast`
 - `core/nuka-domain/src/pii.rs`: `PiiKind`, `PiiMatch`, `ScrubResult`, `is_valid_dni`, `is_valid_nie`, `is_valid_cif`, `is_valid_iban`, `is_valid_spanish_ss`, `is_valid_luhn_card`, `scrub_pii`
-- `core/nuka-domain/src/revocation.rs`: `RevocationCache`
+- `core/nuka-domain/src/revocation.rs`: `RevocationCache` (incl. single-lock `RevocationCache::with_checked_read_guard` eliminating TOCTOU gap between revocation check and commit)
 
 ## Dependencies & Forbidden Imports
 - Allowed: `serde`, `serde_json`, `serde_json_canonicalizer`, `sha2`, `hex`, `regex`, `pulldown-cmark`, `thiserror` (dev: `proptest`)
@@ -34,4 +34,4 @@ Pure domain entities, authorization scopes, monotonic taint and classification l
 
 ## Tests & Gates
 - Unit/proptest: `core/nuka-domain/src/lib.rs`, `core/nuka-domain/tests/step3_domain_tdd.rs` (plus `step3_domain_tdd.proptest-regressions`)
-- Test count & measured coverage: `42` tests passing, `93.55%` line coverage (target `>= 85%`)
+- Test count & measured coverage: `44` tests passing, `92.99%` line coverage (target `>= 85%`)

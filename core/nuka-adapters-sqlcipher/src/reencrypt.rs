@@ -15,7 +15,7 @@ use nuka_infra_common::crypto::aead::{
 };
 use nuka_infra_common::crypto::kdf::{
     derive_app_aead_kek, derive_blind_index_key, derive_server_ed25519_audit_seed,
-    derive_sqlcipher_dek, derive_sqlcipher_vault_kek,
+    derive_sqlcipher_dek, derive_sqlcipher_vault_kek, hmac_sha256,
 };
 use nuka_infra_common::crypto::signing::sign_domain_jcs_ed25519;
 use nuka_infra_common::crypto::stream::{
@@ -123,6 +123,7 @@ pub struct ReencryptReport {
     pub new_header: VaultHeaderFile,
     pub new_key_version: u32,
     pub columns_reencrypted: usize,
+    pub blind_indexes_reindexed: usize,
     pub blobs_reencrypted: usize,
     pub ephemeral_recreated: bool,
     pub nukt_reencrypted: bool,
@@ -165,6 +166,47 @@ fn check_fault(fault: ReencryptFaultInjection, phase: ReencryptPhase) -> Result<
     Ok(())
 }
 
+fn read_regular_file_nofollow(path: &Path, require_0600: bool) -> Result<Vec<u8>, StorageError> {
+    use std::io::Read;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.custom_flags(libc::O_NOFOLLOW);
+    }
+    let mut file = opts.open(path).map_err(|e| {
+        StorageError::Reencrypt(format!(
+            "failed to open {:?} without following symlinks: {e}",
+            path.file_name()
+        ))
+    })?;
+    let meta = file.metadata()?;
+    if !meta.file_type().is_file() {
+        return Err(StorageError::Reencrypt(format!(
+            "refusing non-regular file {:?}",
+            path.file_name()
+        )));
+    }
+    #[cfg(unix)]
+    if require_0600 {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = meta.permissions().mode() & 0o777;
+        if mode != 0o600 {
+            return Err(StorageError::Reencrypt(format!(
+                "checkpoint file {:?} must have mode 0600 (got {mode:04o})",
+                path.file_name()
+            )));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = require_0600;
+
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 fn max_blob_size_in_dir(dir: &Path) -> Result<u64, StorageError> {
     if !dir.exists() {
         return Ok(0);
@@ -173,9 +215,15 @@ fn max_blob_size_in_dir(dir: &Path) -> Result<u64, StorageError> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let p = entry.path();
-        if p.is_file() && p.extension().and_then(|e| e.to_str()) == Some("nukb") {
-            let len = entry.metadata()?.len();
-            max_sz = max_sz.max(len);
+        let meta = std::fs::symlink_metadata(&p)?;
+        if meta.file_type().is_symlink() {
+            return Err(StorageError::Reencrypt(format!(
+                "refusing symlink blob entry {:?}",
+                p.file_name()
+            )));
+        }
+        if meta.file_type().is_file() && p.extension().and_then(|e| e.to_str()) == Some("nukb") {
+            max_sz = max_sz.max(meta.len());
         }
     }
     Ok(max_sz)
@@ -475,6 +523,110 @@ fn reencrypt_all_columns(
     Ok(total)
 }
 
+fn reindex_decryptable_blind_indexes(
+    conn: &Connection,
+    tenant_id: &str,
+    new_aead_dek: &[u8; 32],
+    new_blind_key: &[u8; 32],
+    new_key_version: u32,
+    new_blind_key_version: u32,
+) -> Result<usize, StorageError> {
+    let mut reindexed = 0usize;
+    let tx = conn.unchecked_transaction()?;
+
+    // 1. action_message_queue.sender_or_target_hmac (from decrypted sender_or_target_enc).
+    let act_rows: Vec<(String, u32, Vec<u8>)> = {
+        let mut stmt = tx.prepare(
+            "SELECT id, key_version, sender_or_target_enc
+             FROM action_message_queue
+             WHERE tenant_id = ?1
+               AND blind_key_version < ?2
+               AND sender_or_target_hmac NOT LIKE 'REDACTED:%';",
+        )?;
+        stmt.query_map(params![tenant_id, i64::from(new_blind_key_version)], |r| {
+            Ok((r.get(0)?, r.get::<_, i64>(1)?.max(1) as u32, r.get(2)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    for (row_id, kv, ct) in act_rows {
+        let ctx = AadColumnContext {
+            tenant_id: tenant_id.to_owned(),
+            table: "action_message_queue".to_owned(),
+            row_id: row_id.clone(),
+            column: "sender_or_target_enc".to_owned(),
+            key_version: kv.max(new_key_version),
+        };
+        let pt = Zeroizing::new(decrypt_column_aead(new_aead_dek, &ctx, &ct)?);
+        let raw_str = std::str::from_utf8(&pt).map_err(|_| {
+            StorageError::Reencrypt(format!(
+                "non-UTF-8 sender_or_target_enc in action_message_queue.{row_id}"
+            ))
+        })?;
+        let normalized = raw_str.trim().to_ascii_lowercase();
+        let new_hmac = hex::encode(hmac_sha256(new_blind_key, normalized.as_bytes())?);
+        tx.execute(
+            "UPDATE action_message_queue
+             SET sender_or_target_hmac = ?1, blind_key_version = ?2
+             WHERE tenant_id = ?3 AND id = ?4;",
+            params![
+                new_hmac,
+                i64::from(new_blind_key_version),
+                tenant_id,
+                row_id
+            ],
+        )?;
+        reindexed += 1;
+    }
+
+    // 2. user_context_rules.target_hmac (from decrypted target_label_enc).
+    let rule_rows: Vec<(String, u32, Vec<u8>)> = {
+        let mut stmt = tx.prepare(
+            "SELECT id, key_version, target_label_enc
+             FROM user_context_rules
+             WHERE tenant_id = ?1
+               AND target_hmac IS NOT NULL
+               AND target_label_enc IS NOT NULL
+               AND blind_key_version < ?2;",
+        )?;
+        stmt.query_map(params![tenant_id, i64::from(new_blind_key_version)], |r| {
+            Ok((r.get(0)?, r.get::<_, i64>(1)?.max(1) as u32, r.get(2)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    for (row_id, kv, ct) in rule_rows {
+        let ctx = AadColumnContext {
+            tenant_id: tenant_id.to_owned(),
+            table: "user_context_rules".to_owned(),
+            row_id: row_id.clone(),
+            column: "target_label_enc".to_owned(),
+            key_version: kv.max(new_key_version),
+        };
+        let pt = Zeroizing::new(decrypt_column_aead(new_aead_dek, &ctx, &ct)?);
+        let raw_str = std::str::from_utf8(&pt).map_err(|_| {
+            StorageError::Reencrypt(format!(
+                "non-UTF-8 target_label_enc in user_context_rules.{row_id}"
+            ))
+        })?;
+        let normalized = raw_str.trim().to_ascii_lowercase();
+        let new_hmac = hex::encode(hmac_sha256(new_blind_key, normalized.as_bytes())?);
+        tx.execute(
+            "UPDATE user_context_rules
+             SET target_hmac = ?1, blind_key_version = ?2
+             WHERE tenant_id = ?3 AND id = ?4;",
+            params![
+                new_hmac,
+                i64::from(new_blind_key_version),
+                tenant_id,
+                row_id
+            ],
+        )?;
+        reindexed += 1;
+    }
+
+    tx.commit()?;
+    Ok(reindexed)
+}
+
 struct TempDirGuard {
     path: std::path::PathBuf,
 }
@@ -513,10 +665,18 @@ fn reencrypt_stream_blobs_dir(
     for entry in std::fs::read_dir(blobs_dir)? {
         let entry = entry?;
         let path = entry.path();
-        if !path.is_file() || path.extension().and_then(|e| e.to_str()) != Some("nukb") {
+        let meta = std::fs::symlink_metadata(&path)?;
+        if meta.file_type().is_symlink() {
+            return Err(StorageError::Reencrypt(format!(
+                "refusing symlink blob entry {:?}",
+                path.file_name()
+            )));
+        }
+        if !meta.file_type().is_file() || path.extension().and_then(|e| e.to_str()) != Some("nukb")
+        {
             continue;
         }
-        let encoded = std::fs::read(&path)?;
+        let encoded = read_regular_file_nofollow(&path, false)?;
         if encoded.len() < 10 || &encoded[0..4] != b"NUKB" {
             return Err(StorageError::Reencrypt(format!(
                 "invalid NUKB header in blob {:?}",
@@ -579,10 +739,21 @@ pub fn run_reencrypt_all(req: &ReencryptRequest<'_>) -> Result<ReencryptReport, 
     let new_app_kek = Zeroizing::new(derive_app_aead_kek(req.new_seed_512, req.tenant_id)?);
     let expected_fp = seed_fingerprint(req.new_seed_512);
 
-    // Load checkpoint if resuming an interrupted rotation.
-    let resuming = req.checkpoint_path.exists();
+    // Load checkpoint if resuming an interrupted rotation (reject symlinks & loose perms).
+    let resuming = match std::fs::symlink_metadata(req.checkpoint_path) {
+        Ok(meta) => {
+            if meta.file_type().is_symlink() {
+                return Err(StorageError::Reencrypt(
+                    "refusing symlink checkpoint file".to_owned(),
+                ));
+            }
+            true
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(e) => return Err(e.into()),
+    };
     let mut checkpoint = if resuming {
-        let bytes = std::fs::read(req.checkpoint_path)?;
+        let bytes = read_regular_file_nofollow(req.checkpoint_path, true)?;
         let cp: ReencryptCheckpoint = serde_json::from_slice(&bytes)?;
         if cp.tenant_id != req.tenant_id {
             return Err(StorageError::Reencrypt(
@@ -848,6 +1019,7 @@ pub fn run_reencrypt_all(req: &ReencryptRequest<'_>) -> Result<ReencryptReport, 
 
     // Phase 4: ReencryptColumns.
     let mut columns_reencrypted = 0usize;
+    let mut blind_indexes_reindexed = 0usize;
     if checkpoint.last_completed_phase < ReencryptPhase::ReencryptColumns {
         columns_reencrypted = reencrypt_all_columns(
             &conn,
@@ -856,6 +1028,19 @@ pub fn run_reencrypt_all(req: &ReencryptRequest<'_>) -> Result<ReencryptReport, 
             &new_aead_dek,
             checkpoint.new_key_version,
             &rng,
+        )?;
+        let new_blind_key = Zeroizing::new(derive_blind_index_key(
+            req.new_seed_512,
+            req.tenant_id,
+            checkpoint.new_epochs.blind_key_version,
+        )?);
+        blind_indexes_reindexed = reindex_decryptable_blind_indexes(
+            &conn,
+            req.tenant_id,
+            &new_aead_dek,
+            &new_blind_key,
+            checkpoint.new_key_version,
+            checkpoint.new_epochs.blind_key_version,
         )?;
         checkpoint.last_completed_phase = ReencryptPhase::ReencryptColumns;
         checkpoint.updated_at = now.clone();
@@ -1044,6 +1229,7 @@ pub fn run_reencrypt_all(req: &ReencryptRequest<'_>) -> Result<ReencryptReport, 
         new_header,
         new_key_version: checkpoint.new_key_version,
         columns_reencrypted,
+        blind_indexes_reindexed,
         blobs_reencrypted,
         ephemeral_recreated,
         nukt_reencrypted,
