@@ -1428,11 +1428,26 @@ dependencies = [
 name = "nuka-adapters-sqlcipher"
 version = "5.4.0"
 dependencies = [
+ "base64",
+ "ed25519-dalek",
+ "hex",
+ "jiff",
+ "libc",
  "nuka-domain",
  "nuka-infra-common",
  "nuka-ports",
+ "proptest",
+ "ring",
  "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
  "sqlite-vec",
+ "subtle",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "zeroize",
 ]
 
 [[package]]

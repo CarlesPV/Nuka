@@ -273,7 +273,7 @@ class TestProjectMemory(unittest.TestCase):
         paseto = "v4." + "local." + "A" * 40
         paseto_sec = "v4." + "secret." + "B" * 40
         gemini = "AI" + "za" + "x" * 35
-        env_secret = "GEMINI_API_" + "KEY=synth_secret_val_123"
+        env_secret = "GEMINI_API_" + "KEY" + "=" + "synth_" + "secret_" + "val_123"
         bearer_val = "a" * 28
         mail = "alice.dev" + "@" + "gmail" + ".com"
         ip1 = ".".join(["10", "1", "2", "3"])

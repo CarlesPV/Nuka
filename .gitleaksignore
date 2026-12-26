@@ -1,0 +1,11 @@
+# Exact historical false-positive fingerprints reviewed during Phase 0 Step 4.
+# Do NOT add broad path or rule exclusions here.
+
+# Doc comment describing the DR epoch probe range in rekey.rs (not a secret).
+0dde3328cb54eefa81bc3636d80f4fe10d777ca8:core/nuka-adapters-sqlcipher/src/rekey.rs:generic-api-key:410
+
+# Comment in df15545 quoting the rekey.rs doc comment above (not a secret).
+df15545bee3d5bdbfe5df04242a91d48cd743bed:.gitleaksignore:generic-api-key:4
+
+# Synthetic unit-test redaction fixture string in test_project_memory.py, not a real key.
+7f7fbe824bf4b2974c8abc15d220777f1759ee99:.agents/scripts/test_project_memory.py:generic-api-key:276
