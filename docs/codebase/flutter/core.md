@@ -1,9 +1,9 @@
 # Module: `flutter/core` (`client_flutter/lib/core`)
 
-- **Status:** `IMPL` (tokens, theme, `FLAG_SECURE`, mascot state enum, ES/EN `.arb`)
+- **Status:** `IMPL` (tokens, theme, `FLAG_SECURE`, mascot state enum, ES/EN `.arb`, `api_v1_models.dart`, 16 Flutter tests PASS)
 - **Owner Skill:** `nuka-flutter-client`
 - **Phase:** `F0` (hardening F1A-F4.0)
-- **Requirements:** `RF-23, RF-24, RLEG-13, RHW-03`
+- **Requirements:** `RF-23, RF-24, RNF-09, RNF-16, RLEG-13, RHW-03`
 - **ADRs:** `ADR-001`
 
 ## Responsibility
@@ -15,6 +15,7 @@ Shared Flutter foundation: Design System v3.0 tokens (`Palette A "Hielo"`), Mate
 - `client_flutter/lib/core/theme/nuka_theme.dart`: light/dark theme wiring
 - `client_flutter/lib/core/security/flag_secure_channel.dart`: Android `FLAG_SECURE` channel
 - `client_flutter/lib/core/mascot/nuka_mascot_state.dart`: mascot state enum
+- `client_flutter/lib/core/api/api_v1_models.dart`: 10 strict immutable Dart DTOs (`v == 1`, status/epoch bounds, unknown-key rejection, zero new `pubspec.yaml` deps) matching `contracts/openapi.v1.json`
 - `client_flutter/lib/l10n/app_es.arb`, `client_flutter/lib/l10n/app_en.arb`: ES/EN strings
 
 ## Dependencies & Forbidden Imports
@@ -27,5 +28,5 @@ Shared Flutter foundation: Design System v3.0 tokens (`Palette A "Hielo"`), Mate
 - Zero forbidden Unicode/emojis in `.arb` files
 
 ## Tests & Gates
-- `flutter analyze` + `flutter test` under `client_flutter/test/`
+- `flutter analyze` (0 issues) + `flutter test` (`16/16` PASS) under `client_flutter/test/`, including `client_flutter/test/api_v1_contract_test.dart`
 - Coverage target: `>= 80%` (core)

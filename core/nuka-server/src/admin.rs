@@ -21,6 +21,7 @@ use nuka_adapters_sqlcipher::reencrypt::{
 };
 use nuka_infra_common::crypto::x509_crl::CrlBundle;
 use nuka_ports::Clock;
+use ring::rand::{SecureRandom, SystemRandom};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use zeroize::Zeroizing;
@@ -102,8 +103,12 @@ fn write_json_atomic_0600(path: &Path, value: &Value) -> Result<(), ServerError>
     {
         fs::create_dir_all(parent)?;
     }
-    let tmp = PathBuf::from(format!("{}.tmp", path.display()));
-    let _ = fs::remove_file(&tmp);
+    let mut rand_bytes = [0u8; 16];
+    SystemRandom::new().fill(&mut rand_bytes).map_err(|_| {
+        ServerError::Internal("CSPRNG failure generating temporary filename".to_owned())
+    })?;
+    let suffix = hex::encode(rand_bytes);
+    let tmp = PathBuf::from(format!("{}.tmp.{suffix}", path.display()));
     let mut opts = OpenOptions::new();
     opts.write(true).create_new(true);
     #[cfg(unix)]
@@ -112,11 +117,22 @@ fn write_json_atomic_0600(path: &Path, value: &Value) -> Result<(), ServerError>
         opts.mode(0o600);
     }
     let mut file = opts.open(&tmp)?;
-    let bytes = serde_json::to_vec_pretty(value)?;
-    file.write_all(&bytes)?;
-    file.sync_all()?;
+    let write_res = (|| -> Result<(), ServerError> {
+        let mut bytes = serde_json::to_vec_pretty(value)?;
+        bytes.push(b'\n');
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+        Ok(())
+    })();
     drop(file);
-    fs::rename(&tmp, path)?;
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp);
+        return Err(err);
+    }
+    if let Err(err) = fs::rename(&tmp, path) {
+        let _ = fs::remove_file(&tmp);
+        return Err(err.into());
+    }
     Ok(())
 }
 
@@ -221,7 +237,7 @@ fn remove_orphan_sockets(sockets_dir: &Path) -> Result<usize, ServerError> {
     Ok(removed)
 }
 
-fn open_existing_pool(
+pub(crate) fn open_existing_pool(
     data_dir: &Path,
     tenant_id: &str,
     seed: &Zeroizing<[u8; 64]>,
@@ -614,6 +630,7 @@ pub fn execute_admin(
                     ],
                     "mpl2_source_offer": "See NOTICE section 1 for full MPL-2.0 section 3.2 upstream source links and release source bundle.",
                 }),
+                ExportTarget::Openapi => crate::openapi::build_openapi_v1(),
             };
             if let Some(path) = output {
                 write_json_atomic_0600(&path, &doc)?;

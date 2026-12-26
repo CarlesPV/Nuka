@@ -28,6 +28,7 @@ pack-search = { workspace = true, optional = true }
 pack-domotics = { workspace = true, optional = true }
 pack-corporate = { workspace = true, optional = true }
 axum.workspace = true
+utoipa.workspace = true
 tokio.workspace = true
 clap.workspace = true
 serde.workspace = true

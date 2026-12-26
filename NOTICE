@@ -49,7 +49,7 @@ cada lanzamiento comercial F4.0+:
 - RustCore / Crypto / Persistencia:
   * rusqlite >= 0.44.0 (MIT), SQLite >= 3.55.0 (Public Domain), SQLCipher >= 4.21.0 (BSD-3-Clause), OpenSSL 3.x (Apache-2.0)
   * sqlite-vec 0.1.9 estable (MIT OR Apache-2.0), rmcp >= 3.15.0 (MIT), ed25519-dalek 3.0.0 (BSD-3-Clause, PASETO v4.public directo sin orion/pasetors), rubato 5.1.1 (MIT OR Apache-2.0)
-  * tokio 1.54.2 / axum 0.8.9 / reqwest 0.13.5 / tracing / pulldown-cmark 0.13.6 / x509-parser 0.18.1 / webpki-roots 1.0.12 / rustls 0.23.49 / ring 0.17.14 / jiff 1.1.1 / schemars 1.2 / utoipa 5.5 (MIT/Apache-2.0/ISC/CDLA-Permissive-2.0/Unlicense)
+  * tokio 1.54.2 / axum 0.8.9 / reqwest 0.13.5 / tracing / pulldown-cmark 0.13.6 / x509-parser 0.18.1 / webpki-roots 1.0.12 / rustls 0.23.49 / ring 0.17.14 / jiff 1.1.1 / schemars 1.2 / utoipa 6.0 (MIT/Apache-2.0/ISC/CDLA-Permissive-2.0/Unlicense)
   * ort (MIT OR Apache-2.0, =2.0.0-rc.15 default-features=false load-dynamic -> 2.0.0 GA pre-F4.0), c2pa (MIT OR Apache-2.0, solo F4.0+)
 - Motores e IA Local:
   * llama.cpp (MIT), whisper.cpp (MIT: whisper-small, whisper-large-v3-turbo), Silero VAD (MIT)

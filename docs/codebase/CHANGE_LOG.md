@@ -2,6 +2,23 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-26 - Phase 0 Step 6: OpenAPI 3.1 Freeze, Multi-Language Parity & Clean `<= 192 MiB` RSS Build (`feat/f0-step6-openapi-freeze`)
+
+- **Requirements:** `RF-23`, `RF-26`, `RNF-05`, `RNF-09`, `RNF-13`, `RNF-15`, `RNF-16`, `RLEG-05`, `RLEG-10`
+- **Summary:**
+  - Branched `feat/f0-step6-openapi-freeze` from `develop` @ `cd95e1a` (Steps 1-5 merged). Added `utoipa 6.0.0` (`MIT OR Apache-2.0`) to `core/nuka-server/Cargo.toml` (`18/18` `cargo-deny 0.22.3` PASS).
+  - `core/nuka-server/`:
+    - Added `src/openapi.rs` (`build_openapi_v1`, `openapi_v1_json`): frozen 37 API v1 paths / 49 strict schemas with `additionalProperties: false`, zero `/test/*` or `/v1/chat/completions`, zero floats in signed JCS payloads, body-only `/api/v1/rgpd/subjects/*`, and `bearer_paseto` on protected `/api/v1/*`.
+    - Added `src/http/health.rs` (`GET /healthz`, `GET /readyz`, `build_server_router`, `validate_loopback_bind`, `serve_loopback`), `Command::Serve`, and `ExportTarget::Openapi`.
+    - Hardened `write_json_atomic_0600` (`CSPRNG` temp suffix), `AuditHttpState::new_zeroizing`, and fail-closed `disable_core_dumps()` on Unix.
+    - Added `tests/step6_openapi_and_serve_tdd.rs`.
+  - Multi-language contract parity & CI gates:
+    - Froze `contracts/openapi.v1.json` and added `scripts/check_openapi_diff.py` (`26` tests) + `scripts/check_server_rss.sh`.
+    - Added `contracts/pydantic_models.py` (strict Pydantic v2 models; `28` Python parity/worker tests PASS).
+    - Added `client_flutter/lib/core/api/api_v1_models.dart` (10 strict immutable Dart DTOs with `v == 1`, status/epoch bounds, unknown-key rejection, zero new pubspec deps) and `client_flutter/test/api_v1_contract_test.dart` (`16/16` Flutter tests PASS, `flutter analyze` 0 issues).
+- **Gate Status:** Gate 3A (`nuka-cybersecurity`) & 3B (`nuka-compliance-licensing`) remediation & delta audits `PASS` (0 Critical, 0 High, 0 Medium; `18/18` `cargo-deny 0.22.3` PASS). Gate 4 (`nuka-qa-testing`) `PASS`: `148/148` workspace Rust tests + `2/2` nightly + `26` OpenAPI diff tests + `28` Python parity/worker tests + `16` Flutter tests (`nuka-server`: `17/17` `sku-personal`, `18/18` `sku-b2b-f40`, `17/17` `sku-b2c-f4x`, `88.80%` line cov); empirical release idle `VmRSS = 16.62 MiB <= 192 MiB`; `just ci-pre-push` exit `0`. Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (additive `serve` subcommand, `export openapi` target, `/healthz`, `/readyz`, and frozen `contracts/openapi.v1.json`).
+
 ## 2026-12-26 - Phase 0 Step 5: Chained Audit, DR Endpoints & `nuka-server` Admin CLI (`feat/f0-step5-audit-admin`)
 
 - **Requirements:** `RF-04`, `RF-26`, `RF-27`, `RNF-05`, `RNF-07`, `RNF-09`, `RNF-12`, `RNF-13`, `RNF-15`, `RNF-16`, `RLEG-05`, `RLEG-10`, `RLEG-12`

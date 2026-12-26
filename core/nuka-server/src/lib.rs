@@ -7,6 +7,7 @@ pub mod admin;
 pub mod cli;
 pub mod error;
 pub mod http;
+pub mod openapi;
 pub mod seed;
 
 pub use error::ServerError;

@@ -1,0 +1,178 @@
+//! Loopback health/readiness endpoints (`GET /healthz`, `GET /readyz`), combined
+//! `nuka-server` HTTP router, fail-closed loopback bind guard, and graceful server startup.
+//! Zero raw SQL, zero direct wall-clock calls, zero `unwrap()`/`expect()`.
+
+use std::net::SocketAddr;
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::Body;
+use axum::extract::{DefaultBodyLimit, State};
+use axum::http::{Response, StatusCode};
+use axum::middleware;
+use axum::routing::{get, post};
+use nuka_adapters_sqlcipher::migrations::verify_schema_version_skew;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use crate::compiled_sku;
+use crate::error::ServerError;
+use crate::http::audit::{
+    AuditHttpState, handle_get_epochs, handle_post_dr_ack, handle_post_dr_challenge, json_response,
+    load_latest_audit_seal, problem_response, security_headers_middleware,
+};
+
+const MAX_JSON_BODY_BYTES: usize = 1024 * 1024;
+
+/// Liveness probe response (`GET /healthz`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HealthzResponse {
+    pub v: u32,
+    pub status: String,
+    pub version: String,
+    pub sku: String,
+}
+
+/// Readiness probe response (`GET /readyz`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ReadyzResponse {
+    pub v: u32,
+    pub status: String,
+    pub vault_ready: bool,
+    pub ephemeral_ready: bool,
+    pub audit_epoch_id: i64,
+}
+
+async fn handle_healthz(State(state): State<Arc<AuditHttpState>>) -> Response<Body> {
+    let trace_id = state.next_trace_id();
+    let body = json!({
+        "v": 1,
+        "status": "ok",
+        "version": env!("CARGO_PKG_VERSION"),
+        "sku": compiled_sku(),
+    });
+    json_response(StatusCode::OK, &body, &trace_id)
+}
+
+async fn handle_readyz(State(state): State<Arc<AuditHttpState>>) -> Response<Body> {
+    let trace_id = state.next_trace_id();
+
+    let vault_schema_ok = state
+        .pool
+        .read_vault_interactive(|conn| verify_schema_version_skew(conn, conn))
+        .is_ok();
+    let latest_epoch_id = if vault_schema_ok {
+        load_latest_audit_seal(&state.pool, &state.tenant_id)
+            .ok()
+            .map(|(epoch_id, _)| epoch_id)
+    } else {
+        None
+    };
+    let ephemeral_ok = state
+        .pool
+        .with_ephemeral(|conn| verify_schema_version_skew(conn, conn))
+        .is_ok();
+
+    match (vault_schema_ok, latest_epoch_id, ephemeral_ok) {
+        (true, Some(audit_epoch_id), true) => {
+            let body = json!({
+                "v": 1,
+                "status": "ready",
+                "vault_ready": true,
+                "ephemeral_ready": true,
+                "audit_epoch_id": audit_epoch_id,
+            });
+            json_response(StatusCode::OK, &body, &trace_id)
+        }
+        _ => problem_response(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "not-ready",
+            "Service Unavailable",
+            "dual SQLCipher storage readiness check failed",
+            &trace_id,
+        ),
+    }
+}
+
+/// Validates that `addr` is strictly loopback (`127.0.0.1` or `[::1]`). Fail-closed.
+pub fn validate_loopback_bind(addr: SocketAddr) -> Result<SocketAddr, ServerError> {
+    if addr.ip().is_loopback() {
+        Ok(addr)
+    } else {
+        Err(ServerError::InvalidInput(format!(
+            "refusing non-loopback bind address {addr}; loopback only (127.0.0.1 or [::1])"
+        )))
+    }
+}
+
+/// Builds the full `nuka-server` HTTP router combining `/healthz`, `/readyz`,
+/// and `/api/v1/audit/*` with hardened headers and 1 MiB body cap.
+pub fn build_server_router(state: Arc<AuditHttpState>) -> Router {
+    Router::new()
+        .route("/healthz", get(handle_healthz))
+        .route("/readyz", get(handle_readyz))
+        .route("/api/v1/audit/epochs", get(handle_get_epochs))
+        .route("/api/v1/audit/dr-challenge", post(handle_post_dr_challenge))
+        .route("/api/v1/audit/dr-ack", post(handle_post_dr_ack))
+        .layer(DefaultBodyLimit::max(MAX_JSON_BODY_BYTES))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            security_headers_middleware,
+        ))
+        .with_state(state)
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut sig) => {
+                let _ = sig.recv().await;
+            }
+            Err(_) => {
+                std::future::pending::<()>().await;
+            }
+        }
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => {}
+        _ = terminate => {}
+    }
+}
+
+/// Starts the loopback-only HTTP server with graceful `SIGINT`/`SIGTERM` shutdown.
+pub async fn serve_loopback(
+    bind: SocketAddr,
+    state: Arc<AuditHttpState>,
+) -> Result<(), ServerError> {
+    let valid_addr = validate_loopback_bind(bind)?;
+    let listener = tokio::net::TcpListener::bind(valid_addr).await?;
+    let local_addr = listener.local_addr()?;
+
+    let ready_line = json!({
+        "v": 1,
+        "status": "listening",
+        "bind": local_addr.to_string(),
+        "version": env!("CARGO_PKG_VERSION"),
+        "sku": compiled_sku(),
+    });
+    if let Ok(line) = serde_json::to_string(&ready_line) {
+        println!("{line}");
+    }
+
+    let router = build_server_router(state);
+    axum::serve(listener, router)
+        .with_graceful_shutdown(shutdown_signal())
+        .await?;
+    Ok(())
+}
