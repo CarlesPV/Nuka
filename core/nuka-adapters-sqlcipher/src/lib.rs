@@ -1,7 +1,29 @@
+#![deny(unsafe_code)]
+
 //! Dual SQLCipher persistence adapter (`nuka_vault.db` + `nuka_ephemeral.db`).
-//! Zero `reqwest`, zero `ort`.
+//! Implements the 21+2 / 6+2 schemas, crash-safe copy-to-temp `rekey`, resumable `REENCRYPT_ALL`,
+//! persistent `NUKT` tombstones, atomic forensic `vec0`/`FTS5` purges, and all 5 `nuka-ports` traits.
+//! Zero `reqwest`, zero `ort`, zero wall-clock calls, zero SQL clock functions.
+
+pub mod error;
+pub mod ffi;
+pub mod migrations;
+pub mod nukt_store;
+pub mod pool;
+pub mod pragmas;
+pub mod reencrypt;
+pub mod rekey;
+pub mod repositories;
+pub mod vault_header;
+pub mod vector_fts;
 
 pub const ADAPTER_NAME: &str = "nuka-adapters-sqlcipher";
+
+pub use error::StorageError;
+pub use pool::{DualStorageConfig, DualStoragePool};
+pub use repositories::{
+    SqlCipherAuditRepo, SqlCipherEphemeralRepo, SqlCipherVaultRepo, SqlCipherVectorStore,
+};
 
 #[cfg(test)]
 mod tests {

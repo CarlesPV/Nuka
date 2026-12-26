@@ -2,6 +2,21 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-25 - Phase 0 Step 4: Dual SQLCipher Adapter (`feat/f0-step4-sqlcipher`)
+
+- **Requirements:** `RF-09`, `RF-11`, `RF-13`, `RNF-05`, `RNF-07`, `RNF-12`, `RLEG-04`, `RLEG-05`
+- **Summary:**
+  - Implemented `core/nuka-adapters-sqlcipher/` (0 new crates, 0 `reqwest`/`ort`/`aws-lc-*`/`chrono`, `#![deny(unsafe_code)]` with `ffi.rs` as sole `#[allow(unsafe_code)]` module):
+    - `migrations/0001_vault_schema.sql` (21 tables + 2 virtual tables with 3 `PARTITION KEY`s `tenant_id`, `namespace`, `owner_user_id` on `vec_rag_chunks`, 15 triggers, 22 indexes, `auto_vacuum = INCREMENTAL`, `user_version = 1`, FTS5 `secure-delete=1`, 0 SQL clock functions).
+    - `migrations/0001_ephemeral_schema.sql` (6 tables + 2 virtual tables with 3 `PARTITION KEY`s on `ephem_vec_rag_chunks`, 4 triggers, 12 indexes, 0 cross-DB FKs, `expires_at NOT NULL`, FTS5 `secure-delete=1`, 0 SQL clock functions).
+    - 12 modules under `src/`: `lib.rs`, `error.rs`, `ffi.rs` (`sqlite3_vec_init`, `soft_heap_limit64(96 MiB)`, `statvfs`), `pragmas.rs` (4-role `72,000 KiB` budget, `cipher_page_size = 16384`, `query_only` readers, `jiff` RFC 3339 UTC via `Clock`), `migrations.rs`, `vault_header.rs` (4-epoch `nuka-vault-hdr-v1\0`, `0600` atomic write + `fsync`), `vector_fts.rs` (`quantize_f32_to_i8_768`, 3-key `vec0` + FTS5, in-place `BEGIN IMMEDIATE` forensic rebuild with `Zeroizing<Vec<u8>>` + `wal_checkpoint(TRUNCATE)` + `incremental_vacuum(200)`), `nukt_store.rs` (`NuktFileStore`, anti-truncation watermark, 7-table Art. 17 replay), `rekey.rs` (copy-to-temp `sqlcipher_export`, orphan `-wal`/`-shm` cleanup, `{epoch, epoch+1}` boot probe, DR `1..=4096` probe, ephemeral 24h `rekey`), `reencrypt.rs` (Runbook 2 resumable `REENCRYPT_ALL`, `DiskSpaceProvider` budget, `NUKB` rotation, `BLIND_INDEX_LOOKUP_ONLY <= 3 yr`, `KEY_ROTATION` seal sentinel `0`), `pool.rs` (`DualStoragePool` `RwLock` barrier + 2-queue `mpsc` writer actor, Online Backup API, persistent `0600` sibling `.key` for ephemeral), and `repositories.rs` (`SqlCipherVaultRepo`, `SqlCipherEphemeralRepo`, `SqlCipherVectorStore`, `SqlCipherAuditRepo`).
+    - 4 deterministic integration test suites + `common/mod.rs`: `step4_schema_invariants_tdd.rs`, `step4_forensic_vec_fts_tdd.rs`, `step4_pool_rekey_dr_tdd.rs`, `step4_reencrypt_nukt_ports_tdd.rs`.
+  - Updated `core/nuka-infra-common/src/crypto/nukt.rs`: added `NuktLedger::verify_and_read_records` and `NuktLedger::from_verified_bytes` preserving exact raw bytes, nonces, `record_count`, `head_hash`, and per-record `blind_key_version`.
+  - Empirical finding: `sqlite-vec 0.1.9` lacks `xRename` (`/* xRename */ 0`, upstream issue #43), so forensic `vec0` purge uses in-place `BEGIN IMMEDIATE ... COMMIT` with `Zeroizing<Vec<u8>>` RAM staging instead of `ALTER TABLE ... RENAME TO`.
+  - Follow-ups noted: exclude `nuka_ephemeral.db.key` alongside `nuka_ephemeral.db*` in `restic` backups (`nuka-devsecops-infra`); blind-index HMAC re-indexing in `nuka-server admin reencrypt` (`nuka-rust-core`); existing `blk-89a688` (`SQLCipher 4.21.0` -> `4.22.0`); pre-existing unrelated `gitleaks` false positive in `.agents/scripts/test_project_memory.py:276`.
+- **Gate Status:** Gate 3 initial `BLOCK` (`SEC-01`..`SEC-08`, `COMP-01`) remediated -> Re-Audit `PASS` (0 Critical, 0 High, 0 Medium; `18/18` `cargo-deny` PASS; 0 forbidden chars; 0 production `unwrap`/`expect`). Gate 4 `PASS`: `nuka-adapters-sqlcipher` `26/26` tests (0 flakiness x2), `75.34%` line coverage; `nuka-infra-common` `44/44` tests, `83.67%` line coverage; `118/118` workspace Rust tests passing; all 15 crates + 3 SKUs + `ci-system-sqlite` clippy/check PASS; Python workers license checks PASS. Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (new Step 4 implementation; uncommitted pending user review).
+
 ## 2026-12-25 - Day-1 CUDA LLM Spike PASS & Qwen3.5-4B Pinning (`feat/spike-day1-llm`)
 
 - **Requirements:** `RHW-01`, `RHW-02`, `RNF-04`, `RNF-08`, `RNF-10`, `RNF-15`, `RF-01`

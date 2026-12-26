@@ -140,11 +140,13 @@ impl NuktLedger {
         })
     }
 
-    pub fn verify_and_read_all(
+    /// Verifies chain integrity and returns `(blind_key_version, plaintext)` for every record.
+    #[allow(clippy::type_complexity)]
+    pub fn verify_and_read_records(
         bytes: &[u8],
         app_aead_kek: &[u8; 32],
         expected_tenant_id: &str,
-    ) -> Result<(Vec<Vec<u8>>, [u8; 32]), CryptoError> {
+    ) -> Result<(Vec<(u32, Vec<u8>)>, [u8; 32]), CryptoError> {
         if bytes.len() < 10 {
             return Err(CryptoError::TombstoneError(
                 "NUKT ledger shorter than header".to_owned(),
@@ -222,7 +224,7 @@ impl NuktLedger {
 
             let aad = build_record_aad(tenant_id, seq, &current_hash);
             let pt = aead_open(app_aead_kek, &aad, sealed)?;
-            records.push(pt);
+            records.push((blind_key_version, pt));
             current_hash = next_chain_hash(&current_hash, blind_key_version, seq, sealed);
             expected_seq = expected_seq
                 .checked_add(1)
@@ -230,6 +232,38 @@ impl NuktLedger {
         }
 
         Ok((records, current_hash))
+    }
+
+    /// Reconstructs an appendable `NuktLedger` from verified raw bytes without re-encrypting
+    /// or altering existing nonces, `record_count`, or `head_hash`.
+    #[allow(clippy::type_complexity)]
+    pub fn from_verified_bytes(
+        bytes: Vec<u8>,
+        app_aead_kek: &[u8; 32],
+        expected_tenant_id: &str,
+    ) -> Result<(Self, Vec<(u32, Vec<u8>)>), CryptoError> {
+        let (records, head_hash) =
+            Self::verify_and_read_records(&bytes, app_aead_kek, expected_tenant_id)?;
+        let record_count = u64::try_from(records.len())
+            .map_err(|_| CryptoError::TombstoneError("record count overflow".to_owned()))?;
+        let ledger = Self {
+            tenant_id: expected_tenant_id.to_owned(),
+            buf: bytes,
+            record_count,
+            head_hash,
+        };
+        Ok((ledger, records))
+    }
+
+    pub fn verify_and_read_all(
+        bytes: &[u8],
+        app_aead_kek: &[u8; 32],
+        expected_tenant_id: &str,
+    ) -> Result<(Vec<Vec<u8>>, [u8; 32]), CryptoError> {
+        let (records, head_hash) =
+            Self::verify_and_read_records(bytes, app_aead_kek, expected_tenant_id)?;
+        let plaintexts = records.into_iter().map(|(_, pt)| pt).collect();
+        Ok((plaintexts, head_hash))
     }
 
     pub fn verify_manifest_and_ledger(
@@ -283,5 +317,40 @@ impl NuktLedger {
             ));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn from_verified_bytes_preserves_exact_head_hash_and_allows_append() {
+        let kek = [0x11u8; 32];
+        let mut orig = NuktLedger::new("tnt_exact");
+        orig.append(&kek, &[0x01; 12], 1, b"{\"subject_hmac\":\"s1\"}")
+            .unwrap();
+        orig.append(&kek, &[0x02; 12], 2, b"{\"subject_hmac\":\"s2\"}")
+            .unwrap();
+        let raw = orig.to_bytes();
+        let orig_head = orig.head_hash();
+
+        let (mut reopened, recs) = NuktLedger::from_verified_bytes(raw.clone(), &kek, "tnt_exact")
+            .expect("reopen verified bytes");
+        assert_eq!(reopened.to_bytes(), raw);
+        assert_eq!(reopened.head_hash(), orig_head);
+        assert_eq!(reopened.record_count(), 2);
+        assert_eq!(recs.len(), 2);
+        assert_eq!(recs[0].0, 1);
+        assert_eq!(recs[1].0, 2);
+
+        reopened
+            .append(&kek, &[0x03; 12], 3, b"{\"subject_hmac\":\"s3\"}")
+            .expect("append after reopen");
+        assert_eq!(reopened.record_count(), 3);
+        let (all_recs, final_hash) =
+            NuktLedger::verify_and_read_records(&reopened.to_bytes(), &kek, "tnt_exact").unwrap();
+        assert_eq!(all_recs.len(), 3);
+        assert_eq!(final_hash, reopened.head_hash());
     }
 }
