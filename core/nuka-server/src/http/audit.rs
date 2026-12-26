@@ -39,6 +39,8 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
+use crate::http::metrics::MetricsRegistry;
+
 pub const MAX_DR_CHALLENGES: usize = 1024;
 pub const MAX_IDEMPOTENCY_ENTRIES: usize = 4096;
 
@@ -83,6 +85,7 @@ pub struct AuditHttpState {
     pub revocation_cache: Arc<RevocationCache>,
     pub clock: Arc<dyn Clock>,
     pub tenant_id: String,
+    pub metrics: Arc<MetricsRegistry>,
     seed_512: Zeroizing<[u8; 64]>,
     max_dr_challenges: usize,
     max_idempotency_entries: usize,
@@ -160,6 +163,7 @@ impl AuditHttpState {
             revocation_cache,
             clock,
             tenant_id,
+            metrics: Arc::new(MetricsRegistry::new()),
             seed_512,
             max_dr_challenges,
             max_idempotency_entries,

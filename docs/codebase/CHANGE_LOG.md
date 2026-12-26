@@ -2,6 +2,26 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-26 - F0 Closeout: OpenMetrics `GET /metrics` on Loopback `:8445` (`feat/f0-openmetrics`)
+
+- **Requirements:** `RNF-13` (F0 observability `G4-PASS`), `RNF-05`, `RNF-16`, `RLEG-05`
+- **Summary:**
+  - Branched `feat/f0-openmetrics` from `develop` @ `97f3ac0` (Steps 1-6 merged; remote GH Actions Tier 1 CI run `51944581342` `success`; merged local branch `feat/f0-step6-openapi-freeze` deleted). Zero `Cargo.toml`/`Cargo.lock` changes.
+  - `core/nuka-adapters-sqlcipher/`:
+    - `src/pool.rs`: added lock-free `DualStoragePool::pending_writer_queue_depth(&self) -> usize`.
+    - `src/admin_ops.rs`: added `StorageMetricsSnapshot` and `collect_storage_metrics(pool, tenant_id)` aggregating all 5 vault + ephemeral queues (`action_message_queue`, `ephem_action_message_queue`, `async_jobs_and_outbox`, `vault_confidential_jobs`, `ephem_async_jobs`) with pre-seeded canonical statuses (incl. `UNKNOWN_EXTERNAL_OUTCOME`, `DEAD_LETTER`) and `COALESCE(MAX(id), 0)` from `security_audit_logs` strictly scoped by `tenant_id = ?1`.
+    - Added `tests/step6_metrics_storage_tdd.rs` (`3/3` tests). Total crate tests: `41` normal + `2` nightly, line coverage `87.37%`.
+  - `core/nuka-server/`:
+    - Added `src/http/metrics.rs` (`MetricsRegistry`, `tag_matched_route_middleware`, `metrics_http_middleware`, `handle_get_metrics`): OpenMetrics 1.0.0 exposition (`application/openmetrics-text; version=1.0.0; charset=utf-8`, trailing `# EOF\n`) on loopback-only `127.0.0.1:8445`, all 14 mandatory metric families from `docs/04_Ingenieria_Seguridad_y_QA.md` section 6.2, closed route/worker allowlists, zero PII/tenant leakage, non-finite float rejection, live `/proc/self/status` `VmRSS` and `/proc/meminfo` `MemAvailable`, hardened security headers, `503` RFC 9457 `ProblemDetails` on storage error.
+    - Updated `src/http/{mod.rs, audit.rs, health.rs}` to wire `MetricsRegistry` on `AuditHttpState`, mount `GET /metrics`, and instrument HTTP requests.
+    - Updated `src/openapi.rs` and regenerated `contracts/openapi.v1.json` (`/metrics` marked `F0`/`implemented`, additive `application/openmetrics-text` + `503` `ProblemDetails`, zero breaking diff vs `develop`).
+    - Added `tests/step6_openmetrics_tdd.rs` (`2/2` tests) and updated `tests/step6_openapi_and_serve_tdd.rs`.
+    - Total crate tests: `19/19` `sku-personal`, `20/20` `sku-b2b-f40`, `19/19` `sku-b2c-f4x`, line coverage `89.15%` (`http/metrics.rs` `91.37%`).
+  - `scripts/check_server_rss.sh`: added `/metrics` HTTP 200 + `# EOF\n` verification alongside `/healthz` and `/readyz`. Empirical release idle `VmRSS = 16.69 MiB <= 192 MiB`.
+  - Tracked open blockers (confirmed upstream-blocked on crates.io, compliant for F0-F3 non-commercial): `blk-89a688` (`medium`: `rusqlite 0.44.0` / `libsqlite3-sys 0.41.0` bundle `SQLCipher 4.21.0` / `SQLite 3.54.1`; waiting upstream bump to `sqlcipher-src 422.0.0` / `CVE-2026-119374`), `blk-780323` (`low`: `ort =2.0.0-rc.15` in `bins/nuka-tts-worker`; waiting `ort 2.0.0 GA` or Plan B Python `onnxruntime` UDS before F4.0 CRA).
+- **Gate Status:** Gate 3A (`nuka-cybersecurity`) `PASS` (0 Critical, 0 High, 0 Medium; 4 Low non-blocking defense-in-depth notes; `gitleaks` 0 leaks; SQL clock lint clean). Gate 3B (`nuka-compliance-licensing`) `PASS` (`0` `Cargo.toml`/`Cargo.lock` changes, `18/18` `cargo-deny` PASS, OpenAPI non-breaking diff PASS, hygiene PASS). Gate 4 (`nuka-qa-testing`) `PASS`: `153/153` workspace Rust tests + `2/2` nightly + `26` OpenAPI diff tests, `just ci-pre-push` exit `0`, `16.69 MiB` idle RSS. Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (additive OpenMetrics `GET /metrics` route, `application/openmetrics-text` response, and `503` `ProblemDetails`).
+
 ## 2026-12-26 - Phase 0 Step 6: OpenAPI 3.1 Freeze, Multi-Language Parity & Clean `<= 192 MiB` RSS Build (`feat/f0-step6-openapi-freeze`)
 
 - **Requirements:** `RF-23`, `RF-26`, `RNF-05`, `RNF-09`, `RNF-13`, `RNF-15`, `RNF-16`, `RLEG-05`, `RLEG-10`

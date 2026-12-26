@@ -3,6 +3,7 @@
 //! `restore_dr_vault`, `load_revocation_cache`, and `lookup_device_for_dr_ack`.
 //! Zero secrets/PII in logs or error strings, zero wall-clock calls, zero SQL clock functions.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use jiff::SignedDuration;
@@ -907,5 +908,121 @@ pub fn lookup_device_for_dr_ack(
             )
             .optional()?;
         Ok(row)
+    })
+}
+
+const L3_CANONICAL_STATUSES: &[&str] = &[
+    "PENDING_REVIEW",
+    "WAITING_DATA",
+    "EXECUTING_L3",
+    "UNKNOWN_EXTERNAL_OUTCOME",
+    "EXECUTED",
+    "RECONCILED_NOT_EXECUTED",
+    "REJECTED",
+    "EXPIRED",
+];
+
+const ASYNC_CANONICAL_STATUSES: &[&str] = &[
+    "QUEUED",
+    "RUNNING",
+    "COMPLETED",
+    "FAILED",
+    "CANCELLED",
+    "DEAD_LETTER",
+];
+
+/// Tenant-scoped storage metrics snapshot collected across vault and ephemeral databases
+/// for OpenMetrics exposition (zero PII, zero raw payloads).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StorageMetricsSnapshot {
+    pub sqlcipher_queue_depth: u64,
+    pub l3_queue_depth: BTreeMap<String, u64>,
+    pub async_jobs_depth: BTreeMap<String, u64>,
+    pub audit_chain_head_id: i64,
+}
+
+fn add_grouped_status_counts(
+    conn: &Connection,
+    sql: &str,
+    tenant_id: &str,
+    target: &mut BTreeMap<String, u64>,
+) -> Result<(), StorageError> {
+    let mut stmt = conn.prepare(sql)?;
+    let rows = stmt.query_map(params![tenant_id], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+    })?;
+    for row in rows {
+        let (status, count) = row?;
+        let add = u64::try_from(count.max(0)).unwrap_or(0);
+        let entry = target.entry(status).or_insert(0);
+        *entry = entry.saturating_add(add);
+    }
+    Ok(())
+}
+
+/// Collects queue depths across all 5 L3/async tables (vault + ephemeral) and the latest
+/// `security_audit_logs.id` strictly scoped to `tenant_id`.
+pub fn collect_storage_metrics(
+    pool: &DualStoragePool,
+    tenant_id: &str,
+) -> Result<StorageMetricsSnapshot, StorageError> {
+    let mut l3_queue_depth = BTreeMap::new();
+    for status in L3_CANONICAL_STATUSES {
+        l3_queue_depth.insert((*status).to_owned(), 0);
+    }
+
+    let mut async_jobs_depth = BTreeMap::new();
+    for status in ASYNC_CANONICAL_STATUSES {
+        async_jobs_depth.insert((*status).to_owned(), 0);
+    }
+
+    let audit_chain_head_id = pool.read_vault_interactive(|conn| {
+        add_grouped_status_counts(
+            conn,
+            "SELECT status, COUNT(*) FROM action_message_queue WHERE tenant_id = ?1 GROUP BY status;",
+            tenant_id,
+            &mut l3_queue_depth,
+        )?;
+        add_grouped_status_counts(
+            conn,
+            "SELECT status, COUNT(*) FROM async_jobs_and_outbox WHERE tenant_id = ?1 GROUP BY status;",
+            tenant_id,
+            &mut async_jobs_depth,
+        )?;
+        add_grouped_status_counts(
+            conn,
+            "SELECT status, COUNT(*) FROM vault_confidential_jobs WHERE tenant_id = ?1 GROUP BY status;",
+            tenant_id,
+            &mut async_jobs_depth,
+        )?;
+        let head_id: i64 = conn.query_row(
+            "SELECT COALESCE(MAX(id), 0) FROM security_audit_logs WHERE tenant_id = ?1;",
+            params![tenant_id],
+            |r| r.get(0),
+        )?;
+        Ok(head_id)
+    })?;
+
+    pool.with_ephemeral(|conn| {
+        add_grouped_status_counts(
+            conn,
+            "SELECT status, COUNT(*) FROM ephem_action_message_queue WHERE tenant_id = ?1 GROUP BY status;",
+            tenant_id,
+            &mut l3_queue_depth,
+        )?;
+        add_grouped_status_counts(
+            conn,
+            "SELECT status, COUNT(*) FROM ephem_async_jobs WHERE tenant_id = ?1 GROUP BY status;",
+            tenant_id,
+            &mut async_jobs_depth,
+        )?;
+        Ok(())
+    })?;
+
+    Ok(StorageMetricsSnapshot {
+        sqlcipher_queue_depth: pool.pending_writer_queue_depth() as u64,
+        l3_queue_depth,
+        async_jobs_depth,
+        audit_chain_head_id,
     })
 }

@@ -784,13 +784,13 @@ fn build_paths() -> utoipa::openapi::Paths {
                 .operation_id(Some("get_metrics"))
                 .summary(Some("Loopback OpenMetrics exposition (0 PII)"))
                 .tag("health")
-                .extensions(Some(op_extensions("F2", "planned")))
+                .extensions(Some(op_extensions("F0", "implemented")))
                 .responses(
                     ResponsesBuilder::new()
                         .response(
                             "200",
                             ResponseBuilder::new()
-                                .description("OpenMetrics text exposition")
+                                .description("OpenMetrics 1.0.0 text exposition")
                                 .content(
                                     "text/plain",
                                     ContentBuilder::new()
@@ -801,7 +801,21 @@ fn build_paths() -> utoipa::openapi::Paths {
                                         ))
                                         .build(),
                                 )
+                                .content(
+                                    "application/openmetrics-text",
+                                    ContentBuilder::new()
+                                        .schema(Some(
+                                            utoipa::openapi::ObjectBuilder::new()
+                                                .schema_type(utoipa::openapi::schema::Type::String)
+                                                .build(),
+                                        ))
+                                        .build(),
+                                )
                                 .build(),
+                        )
+                        .response(
+                            "503",
+                            problem_response_entry("Service Unavailable (RFC 9457)"),
                         )
                         .build(),
                 )
