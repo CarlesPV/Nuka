@@ -370,6 +370,7 @@ jobs:
             python3 -m py_compile "$f"
           done
           python3 -m unittest evals/generators/test_router_golden_validator.py
+          python3 -m evals.generators.validate_router_golden evals/datasets/router_golden_es_en.jsonl
           for s in scripts/*.sh; do
             bash -n "$s"
           done

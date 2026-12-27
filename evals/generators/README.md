@@ -17,7 +17,7 @@ Strictly excluded from `evals/.venv`, `workers/`, CI runtime dependencies, produ
    ```bash
    python3 -m evals.generators.generate_router_golden --dry-run
    ```
-3. **Generate `router_golden_es_en.jsonl` (10 requests, `< 0.15 USD`, isolated venv):**
+3. **Generate `router_golden_es_en.jsonl` (10 requests, `gemini-helium` + `thinking_level=high`, `~0.20-0.45 USD`, isolated venv):**
    ```bash
    export GEMINI_API_KEY="<from-password-manager>"
    python3 -m evals.generators.generate_router_golden --output evals/datasets/router_golden_es_en.jsonl

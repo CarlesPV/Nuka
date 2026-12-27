@@ -156,6 +156,7 @@ ci-pre-push: check-hygiene check-sql-clock check-dag check-openapi
     cargo nextest run -p nuka-server --no-default-features --features sku-personal
     python3 scripts/verify_models_lock.py --only-format prompt
     python3 -m unittest evals/generators/test_router_golden_validator.py
+    python3 -m evals.generators.validate_router_golden evals/datasets/router_golden_es_en.jsonl
     just check-py-licenses
     @echo "ci-pre-push: PASS"
 
