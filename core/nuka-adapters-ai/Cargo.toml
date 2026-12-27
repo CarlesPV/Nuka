@@ -13,3 +13,15 @@ nuka-ports.workspace = true
 nuka-infra-common = { workspace = true, features = ["crypto", "http-client"] }
 symphonia.workspace = true
 rubato.workspace = true
+hex.workspace = true
+libc.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+url.workspace = true
+zeroize.workspace = true

@@ -13,6 +13,9 @@ use nuka_domain::{DomainError, LanguageCode, ScopedUserCtx};
 pub trait LlmProvider: Send + Sync {
     fn model_id(&self) -> &str;
     fn complete(&self, prompt: &str, enable_thinking: bool) -> Result<String, DomainError>;
+
+    /// Fail-closed KV/recurrent slot erase on session, tenant, taint, or fork boundaries.
+    fn erase_slot(&self, slot_id: u32) -> Result<(), DomainError>;
 }
 
 /// 2. Isolated VLM provider (`tools = []`, `RAG = 0`).

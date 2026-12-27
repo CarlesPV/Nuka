@@ -252,6 +252,56 @@
       "phase": "F4.0",
       "status": "pending_download",
       "notes": "EU AI Act Art. 50(2) imperceptible audio watermark (24->16->24 kHz, T % 320 == 0)"
+    },
+    {
+      "id": "prompt-system-es",
+      "path": "prompts/system_es.txt",
+      "sha256": "21343a59b7a261e58782767995f9d4e738945285cc502079685b52695f8b8faf",
+      "format": "prompt",
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "phase": "F1A",
+      "status": "pinned",
+      "notes": "Versioned Spanish system prompt enforcing passive untrusted data tags, L3 gating, and [Doc | p.X | s.Y] citations"
+    },
+    {
+      "id": "prompt-system-en",
+      "path": "prompts/system_en.txt",
+      "sha256": "2c0bfd57e4c349a1a18b14b198c9ba770a409fe3d23856cf5cec0ab3db132efc",
+      "format": "prompt",
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "phase": "F1A",
+      "status": "pinned",
+      "notes": "Versioned English system prompt enforcing passive untrusted data tags, L3 gating, and [Doc | p.X | s.Y] citations"
+    },
+    {
+      "id": "prompt-router-l1",
+      "path": "prompts/router_l1.txt",
+      "sha256": "40b44bf4100248bcb38b18d53b40ed9b302c6d2b157c2fcfa55049dc1dd0ea30",
+      "format": "prompt",
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "phase": "F1A",
+      "status": "pinned",
+      "notes": "Versioned L1 intent classifier prompt emitting strict JSON route label"
+    },
+    {
+      "id": "prompt-citations",
+      "path": "prompts/citations.txt",
+      "sha256": "16f205921395457ed81fcc82cba19265005ba136b4c548896f792c1223c2e731",
+      "format": "prompt",
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "phase": "F1A",
+      "status": "pinned",
+      "notes": "Versioned inline citation policy prompt ([Doc | p.X | s.Y])"
+    },
+    {
+      "id": "prompt-verified-user-facts",
+      "path": "prompts/verified_user_facts.txt",
+      "sha256": "07e20d77420a4322706f0a013f772344ae8855cd0eae906cd3ad845e342ef996",
+      "format": "prompt",
+      "license": "PolyForm-Noncommercial-1.0.0",
+      "phase": "F1A",
+      "status": "pinned",
+      "notes": "Versioned <verified_user_facts> prompt block preventing tainted memory promotion"
     }
   ]
 }

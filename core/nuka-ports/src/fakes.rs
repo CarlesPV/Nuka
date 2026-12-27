@@ -38,6 +38,8 @@ pub struct FakeLlmProvider {
     model_id: String,
     canned_response: String,
     fail: Mutex<Option<DomainError>>,
+    erase_fail: Mutex<Option<DomainError>>,
+    erase_calls: Mutex<Vec<u32>>,
 }
 
 impl FakeLlmProvider {
@@ -46,11 +48,24 @@ impl FakeLlmProvider {
             model_id: model_id.into(),
             canned_response: canned_response.into(),
             fail: Mutex::new(None),
+            erase_fail: Mutex::new(None),
+            erase_calls: Mutex::new(Vec::new()),
         }
     }
 
     pub fn fail_with(&self, err: DomainError) {
         set_error(&self.fail, err);
+    }
+
+    pub fn fail_erase_with(&self, err: DomainError) {
+        set_error(&self.erase_fail, err);
+    }
+
+    pub fn erase_calls(&self) -> Vec<u32> {
+        self.erase_calls
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default()
     }
 }
 
@@ -64,6 +79,16 @@ impl LlmProvider for FakeLlmProvider {
             return Err(err);
         }
         Ok(self.canned_response.clone())
+    }
+
+    fn erase_slot(&self, slot_id: u32) -> Result<(), DomainError> {
+        if let Ok(mut calls) = self.erase_calls.lock() {
+            calls.push(slot_id);
+        }
+        if let Some(err) = take_error(&self.erase_fail) {
+            return Err(err);
+        }
+        Ok(())
     }
 }
 

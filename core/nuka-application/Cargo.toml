@@ -10,3 +10,8 @@ publish = false
 [dependencies]
 nuka-domain.workspace = true
 nuka-ports.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

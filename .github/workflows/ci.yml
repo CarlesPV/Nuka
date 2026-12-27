@@ -87,8 +87,8 @@ jobs:
             fi
           }
 
-          echo "rust=$(match_any '^(core/|packs/|bins/|contracts/|Cargo\.(toml|lock)$|justfile$|\.cargo/|deny\.toml$|clippy\.toml$|rust-toolchain\.toml$|\.agents/skills/(nuka-architect-orchestrator/scripts/check_crate_dag|nuka-rust-core/scripts/check_rust_invariants)\.py$|scripts/(check_sql_clock_lint|check_hygiene|check_openapi_diff|test_check_openapi_diff)\.py$|scripts/check_server_rss\.sh$|docs/|design/|assets/)')" >> "$GITHUB_OUTPUT"
-          echo "python=$(match_any '^(workers/|tools/|contracts/|evals/pyproject\.toml$|evals/uv\.lock$|scripts/(verify_py_licenses|verify_models_lock|check_openapi_diff|test_check_openapi_diff)\.py$|models\.lock\.json$|NOTICE$)')" >> "$GITHUB_OUTPUT"
+          echo "rust=$(match_any '^(core/|packs/|bins/|contracts/|prompts/|config/llama_presets.*\.ini$|Cargo\.(toml|lock)$|justfile$|\.cargo/|deny\.toml$|clippy\.toml$|rust-toolchain\.toml$|\.agents/skills/(nuka-architect-orchestrator/scripts/check_crate_dag|nuka-rust-core/scripts/check_rust_invariants)\.py$|scripts/(check_sql_clock_lint|check_hygiene|check_openapi_diff|test_check_openapi_diff|verify_models_lock)\.py$|scripts/check_server_rss\.sh$|models\.lock\.json$|docs/|design/|assets/)')" >> "$GITHUB_OUTPUT"
+          echo "python=$(match_any '^(workers/|tools/|contracts/|prompts/|config/llama_presets.*\.ini$|evals/pyproject\.toml$|evals/uv\.lock$|scripts/(verify_py_licenses|verify_models_lock|check_openapi_diff|test_check_openapi_diff)\.py$|models\.lock\.json$|NOTICE$)')" >> "$GITHUB_OUTPUT"
           echo "evals_js=$(match_any '^(evals/|scripts/.*\.sh$)')" >> "$GITHUB_OUTPUT"
           echo "flutter=$(match_any '^(client_flutter/|contracts/|design/|assets/branding_v3/|\.agents/skills/nuka-flutter-client/scripts/check_flutter_elf16k_and_flavors\.py$|scripts/check_hygiene\.py$)')" >> "$GITHUB_OUTPUT"
 
@@ -255,7 +255,9 @@ jobs:
       - name: Run deterministic unit tests, real SQLCipher integration tests, and core coverage
         if: steps.cargo_present.outputs.present == 'true'
         run: |
+          python3 scripts/verify_models_lock.py --only-format prompt
           cargo nextest run -p nuka-domain -p nuka-ports -p nuka-application
+          cargo nextest run -p nuka-adapters-ai
           cargo nextest run -p nuka-infra-common --features crypto,http-client
           cargo nextest run -p nuka-adapters-sqlcipher --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec
           cargo nextest run -p nuka-server --no-default-features --features sku-personal
@@ -360,13 +362,15 @@ jobs:
             echo "skip: evals/package-lock.json not yet generated"
           fi
 
-      - name: Syntax check evals/*.py and scripts/*.sh
+      - name: Syntax check evals/*.py, evals/generators/*.py, run validator tests, and check scripts/*.sh
         run: |
           set -euo pipefail
           shopt -s nullglob
-          for f in evals/*.py; do
+          for f in evals/*.py evals/generators/*.py; do
             python3 -m py_compile "$f"
           done
+          python3 -m unittest evals/generators/test_router_golden_validator.py
+          python3 -m evals.generators.validate_router_golden evals/datasets/router_golden_es_en.jsonl
           for s in scripts/*.sh; do
             bash -n "$s"
           done
