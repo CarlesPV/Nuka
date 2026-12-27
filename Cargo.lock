@@ -1401,11 +1401,23 @@ dependencies = [
 name = "nuka-adapters-ai"
 version = "5.4.0"
 dependencies = [
+ "hex",
+ "libc",
  "nuka-domain",
  "nuka-infra-common",
  "nuka-ports",
+ "reqwest",
  "rubato",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
  "symphonia",
+ "thiserror",
+ "tokio",
+ "url",
+ "zeroize",
 ]
 
 [[package]]
@@ -1458,6 +1470,9 @@ version = "5.4.0"
 dependencies = [
  "nuka-domain",
  "nuka-ports",
+ "proptest",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

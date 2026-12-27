@@ -3,6 +3,9 @@
 //! Application orchestration services for Nuka v5.4.0.
 //! Depends exclusively on `nuka-domain` and `nuka-ports`.
 
+pub mod context_budget;
+pub mod router;
+
 use nuka_domain::{DomainError, LanguageCode, RiskLevel, TaintState, validate_cloud_byo_allowed};
 use nuka_ports::Clock;
 

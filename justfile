@@ -150,9 +150,12 @@ ci-pre-push: check-hygiene check-sql-clock check-dag check-openapi
     just check-cargo-tree
     just check-deny
     cargo nextest run -p nuka-domain -p nuka-ports -p nuka-application
+    cargo nextest run -p nuka-adapters-ai
     cargo nextest run -p nuka-infra-common --features crypto,http-client
     cargo nextest run -p nuka-adapters-sqlcipher --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec
     cargo nextest run -p nuka-server --no-default-features --features sku-personal
+    python3 scripts/verify_models_lock.py --only-format prompt
+    python3 -m unittest evals/generators/test_router_golden_validator.py
     just check-py-licenses
     @echo "ci-pre-push: PASS"
 

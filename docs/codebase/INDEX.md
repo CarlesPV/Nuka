@@ -1,15 +1,15 @@
 # Nuka v5.4.0 Codebase Index
 
-Single-screen AI-first map of the live Phase 0 closeout monorepo on `feat/f0-openmetrics` (branched from `develop` @ `97f3ac0`, Steps 1-6 merged; remote GH Actions Tier 1 CI run `51944581342` `success`).
+Single-screen AI-first map of the live Phase 1A Step 1 monorepo on `feat/f1a-step1-llm-router` (branched from `develop` @ `602e3f0`; `feat/f0-openmetrics` merged & deleted).
 Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.md`, `docs/03_Documento_de_Arquitectura.md`, `docs/04_Ingenieria_Seguridad_y_QA.md`.
 
 ## Phase & Spike Summary
 
 - **Spec Version:** `v5.4.0` (62 requirements: 27 `RF`, 18 `RNF`, 13 `RLEG`, 4 `RHW`)
-- **Current Phase:** `F0` closeout (`GET /metrics` OpenMetrics on loopback `:8445`) Gates 0-5 `PASS` on `feat/f0-openmetrics` (ready to merge and open Phase 1A); Day-1 Spike 5/5 gates `PASS`
+- **Current Phase:** `F1A` Step 1 (`nuka-adapters-ai`, `ContextBudget`, Router L0-L1, pinned `prompts/`, Playbook B generator) Gates 0-5 `PASS` on `feat/f1a-step1-llm-router` (branched from `develop` @ `602e3f0`; uncommitted pending user review); Day-1 Spike 5/5 gates `PASS`
 - **Toolchain:** Rust `1.100.1` (`edition = "2024"`, MSRV `1.92`, `global-min-publish-age = "7 days"`), CPython `3.14.4` (`uv`), Flutter `3.38.2` (CI pinned; `>=3.38.0`) / Dart `>=3.10.0`
-- **Day-1 Spike Status:** SQLCipher+`sqlite-vec` `PASS` (upstream CVE note), LLM/SSM Canary `PASS` (`Qwen3.5-4B` CUDA `4137 MiB` `-c 4096` / `4253 MiB` `-c 8192`, `canary_leaked=false`, `erase_ok_mode=body_model`), `docling-slim` `FALLBACK_ACTIVATED`, `models.lock.json` `PASS_SPIKE_PINNED` (`3/23` pinned), WSL2 Sandbox `PASS` -> see [SPIKE_LOG.md](./SPIKE_LOG.md)
-- **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `utoipa 6.0.0` `MIT OR Apache-2.0`, `contracts/openapi.v1.json` frozen with additive `/metrics` OpenMetrics, release `nuka-server` idle `VmRSS = 16.69 MiB <= 192 MiB`, `just ci-pre-push` exit `0` with `153/153` workspace Rust tests + `2/2` nightly + `26` OpenAPI diff tests + `28` Python parity/worker tests + `16` Flutter tests, `0 aws-lc-*`, `0` leaks via `gitleaks`)
+- **Day-1 Spike Status:** SQLCipher+`sqlite-vec` `PASS` (upstream CVE note), LLM/SSM Canary `PASS` (`Qwen3.5-4B` CUDA `4137 MiB` `-c 4096` / `4253 MiB` `-c 8192`, `canary_leaked=false`, `erase_ok_mode=body_model`), `docling-slim` `FALLBACK_ACTIVATED`, `models.lock.json` `PASS_SPIKE_PINNED` (`28` entries w/ `8` pinned incl. `5` `prompts/*.txt`), WSL2 Sandbox `PASS` -> see [SPIKE_LOG.md](./SPIKE_LOG.md)
+- **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `utoipa 6.0.0` `MIT OR Apache-2.0`, `contracts/openapi.v1.json` frozen with additive `/metrics` OpenMetrics, release `nuka-server` idle `VmRSS = 16.69 MiB <= 192 MiB`, `just ci-pre-push` exit `0` with `199/199` workspace Rust tests + `2/2` nightly + `26` OpenAPI diff tests + `11` router golden validator tests + `28` Python parity/worker tests + `16` Flutter tests, `0 aws-lc-*`, `0` new external crates in `Cargo.lock`, `0` leaks via `gitleaks`)
 - **Operational Memory (Tier-2):** Live local coordination state in gitignored `.agents/state/` (`STATUS.md`, `state.json`, `events.jsonl`) managed by `.agents/scripts/project_memory.py` (`8/8` tests) + `SessionStart`/`PostToolUse`/`Stop` hooks (`nuka-project-memory` skill)
 
 ## Core Registry Docs
@@ -26,11 +26,11 @@ Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.m
 | Crate | Path | Status | Card |
 |---|---|---|---|
 | `nuka-domain` | `core/nuka-domain/` | `G4-PASS` (8 pure modules, Barrier 1, Markdown AST, PII scrubber, L0-L3, RFC 7396, `RevocationCache::with_checked_read_guard`; 44 tests, `92.99%` cov) | [crates/nuka-domain.md](./crates/nuka-domain.md) |
-| `nuka-ports` | `core/nuka-ports/` | `G4-PASS` (24 exact traits + 24 deterministic fakes) | [crates/nuka-ports.md](./crates/nuka-ports.md) |
+| `nuka-ports` | `core/nuka-ports/` | `G4-PASS` (24 exact traits incl. required `LlmProvider::erase_slot` + 24 fakes incl. erase tracking; 4 tests, `83.23%` cov) | [crates/nuka-ports.md](./crates/nuka-ports.md) |
 | `nuka-infra-common` | `core/nuka-infra-common/` | `G4-PASS` (`crypto` + `http-client`, direct `PASETO v4.public`, `SafeHttpClient` 6 profiles, `RedactingJsonLayer`, `NuktLedger` exact append-only API; 44 tests, `83.67%` cov) | [crates/nuka-infra-common.md](./crates/nuka-infra-common.md) |
-| `nuka-application` | `core/nuka-application/` | `PRE-CODE` (scaffold) | [crates/nuka-application.md](./crates/nuka-application.md) |
+| `nuka-application` | `core/nuka-application/` | `G4-PASS` (`#![forbid(unsafe_code)]`, `context_budget.rs`, `router.rs` L0-L1 + 1-retry local `enable_thinking` + `<untrusted_data_<nonce>>`; 25 tests, `95.96%` cov) | [crates/nuka-application.md](./crates/nuka-application.md) |
 | `nuka-adapters-sqlcipher` | `core/nuka-adapters-sqlcipher/` | `G4-PASS` (21+2/6+2 DDL, `vec0`+FTS5, `audit.rs`, `admin_ops.rs` incl. `collect_storage_metrics`, `reencrypt.rs` blind-index HMAC re-index, `DualStoragePool`; 41 normal + 2 nightly tests, `87.37%` cov) | [crates/nuka-adapters-sqlcipher.md](./crates/nuka-adapters-sqlcipher.md) |
-| `nuka-adapters-ai` | `core/nuka-adapters-ai/` | `PRE-CODE` (scaffold) | [crates/nuka-adapters-ai.md](./crates/nuka-adapters-ai.md) |
+| `nuka-adapters-ai` | `core/nuka-adapters-ai/` | `G4-PASS` (`#![deny(unsafe_code)]`, `llama_client.rs` loopback/`.no_proxy()`/`cache_prompt: false`/`erase_slot`, `api_key.rs` `0600`+`O_NOFOLLOW`, `models_lock.rs`, `preset_config.rs`; `0 ort`, `0 aws-lc-*`, 22 tests, `77.36%` cov) | [crates/nuka-adapters-ai.md](./crates/nuka-adapters-ai.md) |
 | `nuka-adapters-mcp` | `core/nuka-adapters-mcp/` | `PRE-CODE` (scaffold) | [crates/nuka-adapters-mcp.md](./crates/nuka-adapters-mcp.md) |
 | `nuka-adapters-push` | `core/nuka-adapters-push/` | `PRE-CODE` (scaffold) | [crates/nuka-adapters-push.md](./crates/nuka-adapters-push.md) |
 | `nuka-server` | `core/nuka-server/` | `G4-PASS` (`lib.rs`+`main.rs`, 9 `admin` subcommands + `export openapi`, OpenAPI 3.1 freeze, `/healthz`, `/readyz`, OpenMetrics `:8445 /metrics`, loopback `serve`, `RLIMIT_CORE = 0`, 3 SKU builds; `89.15%` cov, `16.69 MiB` idle RSS) | [crates/nuka-server.md](./crates/nuka-server.md) |
