@@ -13,7 +13,7 @@ Local AI adapter bridging `llama-server` Router Mode (loopback-only HTTP, `.no_p
 - `core/nuka-adapters-ai/src/lib.rs`: crate root (`#![deny(unsafe_code)]`), re-exports
 - `core/nuka-adapters-ai/src/api_key.rs`: `0600` + `O_NOFOLLOW` API key file loader
 - `core/nuka-adapters-ai/src/error.rs`: typed adapter error enum
-- `core/nuka-adapters-ai/src/llama_client.rs`: loopback-only `LlamaRouterClient` implementing `LlmProvider` (`cache_prompt: false`, `.no_proxy()`, fail-closed `erase_slot`, `<think>` stripping, VLM `tools=[]`/`RAG=0`)
+- `core/nuka-adapters-ai/src/llama_client.rs`: loopback-only `async` `LlamaRouterClient` using structured messages (does not yet implement sync `LlmProvider`; adapter planned in F1A Step 2; `cache_prompt: false`, `.no_proxy()`, fail-closed `erase_slot`, `<think>` stripping, VLM `tools=[]`/`RAG=0`)
 - `core/nuka-adapters-ai/src/models_lock.rs`: single-open `O_NOFOLLOW` `models.lock.json` & pinned `prompts/*.txt` SHA-256 verifier
 - `core/nuka-adapters-ai/src/preset_config.rs`: `config/llama_presets*.ini` validator (`[qwen3.5-4b]` `ctx-size = 8192`, `image-max-tokens = 1024`)
 

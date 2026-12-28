@@ -73,15 +73,39 @@ pub struct ContextWindowLimits {
     pub vlm_history_max: u32,
 }
 
+fn is_dense_token_byte(b: u8) -> bool {
+    b.is_ascii_digit()
+        || matches!(
+            b,
+            b'{' | b'}'
+                | b'['
+                | b']'
+                | b':'
+                | b'"'
+                | b','
+                | b';'
+                | b'='
+                | b'<'
+                | b'>'
+                | b'/'
+                | b'\\'
+        )
+}
+
 /// Deterministic, monotonic, conservative integer token estimator.
-/// Returns 0 for empty or whitespace-only text and uses ceiling division over UTF-8 bytes.
+/// Returns 0 for empty or whitespace-only text. Keeps `ceil(bytes / 4)` for normal ES/EN prose
+/// and smoothly increases weight for dense JSON/code/digit syntax (up to ~1.0-2.8 bytes/token).
 pub fn estimate_tokens(text: &str) -> u32 {
     let trimmed = text.trim();
     if trimmed.is_empty() {
         return 0;
     }
-    let estimated = trimmed.len().div_ceil(4);
-    u32::try_from(estimated).unwrap_or(u32::MAX)
+    let bytes = trimmed.as_bytes();
+    let n = bytes.len();
+    let dense = bytes.iter().filter(|&&b| is_dense_token_byte(b)).count();
+    let base = n.div_ceil(4);
+    let dense_weighted = n.saturating_add(dense.saturating_mul(7)).div_ceil(8);
+    u32::try_from(base.max(dense_weighted)).unwrap_or(u32::MAX)
 }
 
 /// Token counts requested for a standard text/tool turn.
@@ -186,6 +210,9 @@ impl ContextBudget {
             .iter()
             .take(self.limits.rag_top_k_inject_max as usize)
         {
+            if chunk_tokens > self.limits.rag_chunk_max_tokens {
+                break;
+            }
             let Some(next) = rag_tokens_used.checked_add(chunk_tokens) else {
                 break;
             };

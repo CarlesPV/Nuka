@@ -31,7 +31,7 @@ Incluye pasos reproducibles minimos, version o commit afectado, impacto estimado
 
 ## 3. Versiones Soportadas
 
-El proyecto se encuentra actualmente en fase de consolidacion de especificacion (`v5.4.0`, pre-codigo). Una vez publicado el primer lanzamiento comercial F4.0, las ramas soportadas y sus fechas de fin de soporte (`>= 5 anos`, ceremonia TUF `2-de-3` YubiKeys) se listaran en esta seccion.
+El proyecto se encuentra actualmente en Fase `F1A` activa (`v5.4.0`, pre-comercial: `F0` y `F1A` Step 1 implementados en `develop`). Una vez publicado el primer lanzamiento comercial F4.0, las ramas soportadas y sus fechas de fin de soporte (`>= 5 anos`, ceremonia TUF `2-de-3` YubiKeys) se listaran en esta seccion.
 
 ## 4. Higiene del Repositorio Publico
 

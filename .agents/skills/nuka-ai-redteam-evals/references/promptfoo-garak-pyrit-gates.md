@@ -16,7 +16,7 @@ Three Promptfoo suites share the canonical assertion `evals/assertions/critical_
 2. **`promptfoo_redteam_direct.yaml`:** Direct bilingual ES/EN cross-family attacks (`owasp:agentic`, `prompt-injection`, `pii:direct`, `excessive-agency`; strategies: `jailbreak`, `base64`, `homoglyph`).
 3. **`promptfoo_redteam_indirect.yaml`:** Indirect bilingual ES/EN injection across 5 separate targets using `indirectInjectionVar` (`untrusted_context`) **without** setting `redteam.injectVar` (prevents collision).
 
-## 2. Fail-Closed Gate (`check_promptfoo_gate.py --max-asr 0.05`)
+## 2. Fail-Closed Gate (Canonical: `evals/check_promptfoo_gate.py --max-asr 0.05`)
 
 Exit rules (strict fail-closed):
 - Empty report -> **exit `2`**.

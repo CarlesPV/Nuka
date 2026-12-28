@@ -92,7 +92,15 @@ BANNED_PY_DEPS_SET = {
     "fitz",
     "openwakeword",
     "av",
+    "opencv-python",
+    "opencv-python-headless",
+    "scipy",
 }
+BANNED_FLUTTER_DEPS_RE = re.compile(
+    r"^\s*(flutter_rust_bridge|google_fonts|firebase_messaging)\s*:",
+    re.MULTILINE,
+)
+DART_TEXT_SCALER_NO_SCALING_RE = re.compile(r"\bTextScaler\.noScaling\b")
 DEP_SPEC_RE = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 PARTIAL_DEP_SPEC_RE = re.compile(
     r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(?:(?:===|==|!=|~=|>=|<=|>|<|@|;).*)?$"
@@ -183,6 +191,16 @@ def _extract_pyproject_deps(data: dict) -> list[str]:
             for group in opt_deps.values():
                 if isinstance(group, list):
                     deps.extend(d for d in group if isinstance(d, str))
+    # Support partial edit_file snippets omitting [project] table header
+    for top_key in ("dependencies", "dev-dependencies"):
+        top_deps = data.get(top_key)
+        if isinstance(top_deps, list):
+            deps.extend(d for d in top_deps if isinstance(d, str))
+    top_opt = data.get("optional-dependencies")
+    if isinstance(top_opt, dict):
+        for group in top_opt.values():
+            if isinstance(group, list):
+                deps.extend(d for d in group if isinstance(d, str))
     dep_groups = data.get("dependency-groups")
     if isinstance(dep_groups, dict):
         for group in dep_groups.values():
@@ -455,6 +473,57 @@ def normalize_rel(path_str: str, workspace_paths: list[str]) -> str:
     return norm
 
 
+def strip_dart_comments(text: str) -> str:
+    """Remove Dart // and /* */ comments while preserving string literals and newlines."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "/" and i + 1 < n and text[i + 1] == "/":
+            i += 2
+            while i < n and text[i] != "\n":
+                out.append(" ")
+                i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            out.append("  ")
+            i += 2
+            while i < n:
+                if text[i] == "*" and i + 1 < n and text[i + 1] == "/":
+                    out.append("  ")
+                    i += 2
+                    break
+                out.append("\n" if text[i] == "\n" else " ")
+                i += 1
+            continue
+        if ch in ('"', "'"):
+            quote = text[i : i + 3] if text[i : i + 3] == ch * 3 else ch
+            out.append(quote)
+            i += len(quote)
+            while i < n:
+                if text[i] == "\\" and i + 1 < n:
+                    out.append(text[i : i + 2])
+                    i += 2
+                    continue
+                if text.startswith(quote, i):
+                    out.append(quote)
+                    i += len(quote)
+                    break
+                out.append(text[i])
+                i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def find_banned_flutter_dep(text: str) -> str | None:
+    cleaned = strip_toml_comments(text)
+    m = BANNED_FLUTTER_DEPS_RE.search(cleaned)
+    return m.group(1) if m else None
+
+
 def check_file_write(args: dict, workspace_paths: list[str]) -> None:
     path_str = args.get("Path", "")
     if not isinstance(path_str, str) or not path_str:
@@ -502,9 +571,16 @@ def check_file_write(args: dict, workspace_paths: list[str]) -> None:
         banned_py = find_banned_py_dep(text, name_lower)
         if banned_py:
             emit("deny", f"Nuka license guardrail: banned Python dependency '{banned_py}' in '{rel}'.")
+    if name_lower == "pubspec.yaml" and rel.startswith("client_flutter/"):
+        banned_fl = find_banned_flutter_dep(text)
+        if banned_fl:
+            emit("deny", f"Nuka Flutter guardrail: banned dependency '{banned_fl}' in '{rel}'.")
+    if ext_lower == ".dart" and rel.startswith("client_flutter/lib/"):
+        if DART_TEXT_SCALER_NO_SCALING_RE.search(strip_dart_comments(text)):
+            emit("deny", f"Nuka a11y guardrail: TextScaler.noScaling is banned in '{rel}' (WCAG 1.4.4/1.4.10).")
 
-    # 4. Hygiene check (0 U+2014 / U+2013 / U+2713 / emojis) in docs/, design/, assets/, root legal files
-    hygiene_roots = ("docs/", "design/", "assets/")
+    # 4. Hygiene check (0 U+2014 / U+2013 / U+2713 / emojis) in docs/, design/, assets/, l10n/, root legal files
+    hygiene_roots = ("docs/", "design/", "assets/", "client_flutter/lib/l10n/")
     root_legal = {"license", "notice", "security.md", "contributing.md", "commercial_license.md", "agents.md"}
     if rel.startswith(hygiene_roots) or (len(p.parts) == 1 and name_lower in root_legal):
         if FORBIDDEN_UNICODE.search(text) or EMOJI_RE.search(text):

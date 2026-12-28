@@ -2,6 +2,8 @@
 //! manifest, `0600` atomic writes, key rotation re-encryption, and Art. 17 vault replay.
 
 use std::collections::BTreeSet;
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -15,7 +17,7 @@ use serde_json::Value;
 use zeroize::Zeroizing;
 
 use crate::error::StorageError;
-use crate::vault_header::write_bytes_atomic_0600;
+use crate::vault_header::{fsync_parent_dir, sibling_temp_path, write_bytes_atomic_0600};
 #[cfg(feature = "sqlite-vec")]
 use crate::vector_fts::purge_vault_vec0_atomic;
 
@@ -54,6 +56,80 @@ fn random_nonce(rng: &SystemRandom) -> Result<[u8; 12], StorageError> {
 fn write_manifest_atomic(path: &Path, manifest: &NuktManifest) -> Result<(), StorageError> {
     let json = serde_json::to_vec_pretty(manifest)?;
     write_bytes_atomic_0600(path, &json)
+}
+
+fn write_temp_0600_fsync(tmp_path: &Path, bytes: &[u8]) -> Result<(), StorageError> {
+    if let Some(parent) = tmp_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)?;
+    }
+    let _ = std::fs::remove_file(tmp_path);
+    let mut opts = OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut file = opts.open(tmp_path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+    }
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    Ok(())
+}
+
+/// Persists both ledger and manifest via staged `0600` temp files + `fsync` before renaming
+/// either live file into place, followed by parent directory `fsync`.
+fn persist_ledger_and_manifest_atomic(
+    ledger_path: &Path,
+    ledger: &NuktLedger,
+    manifest_path: &Path,
+    manifest: &NuktManifest,
+) -> Result<(), StorageError> {
+    if ledger_path.is_dir() {
+        return Err(StorageError::Io(std::io::Error::new(
+            std::io::ErrorKind::IsADirectory,
+            "NUKT ledger path is a directory",
+        )));
+    }
+    if manifest_path.is_dir() {
+        return Err(StorageError::Io(std::io::Error::new(
+            std::io::ErrorKind::IsADirectory,
+            "NUKT manifest path is a directory",
+        )));
+    }
+    let ledger_tmp = sibling_temp_path(ledger_path, ".tmp");
+    let manifest_tmp = sibling_temp_path(manifest_path, ".tmp");
+    let manifest_json = serde_json::to_vec_pretty(manifest)?;
+
+    if let Err(err) = write_temp_0600_fsync(&ledger_tmp, &ledger.to_bytes()) {
+        let _ = std::fs::remove_file(&ledger_tmp);
+        return Err(err);
+    }
+    if let Err(err) = write_temp_0600_fsync(&manifest_tmp, &manifest_json) {
+        let _ = std::fs::remove_file(&ledger_tmp);
+        let _ = std::fs::remove_file(&manifest_tmp);
+        return Err(err);
+    }
+    if let Err(err) = std::fs::rename(&ledger_tmp, ledger_path) {
+        let _ = std::fs::remove_file(&ledger_tmp);
+        let _ = std::fs::remove_file(&manifest_tmp);
+        return Err(err.into());
+    }
+    if let Err(err) = std::fs::rename(&manifest_tmp, manifest_path) {
+        let _ = std::fs::remove_file(&manifest_tmp);
+        return Err(err.into());
+    }
+    fsync_parent_dir(ledger_path)?;
+    if ledger_path.parent() != manifest_path.parent() {
+        fsync_parent_dir(manifest_path)?;
+    }
+    Ok(())
 }
 
 fn audit_pubkey_from_seed(seed: &[u8; 32]) -> [u8; 32] {
@@ -146,6 +222,7 @@ impl NuktFileStore {
 
     /// Appends an encrypted record with a fresh 12-byte CSPRNG nonce, signs the updated
     /// anti-truncation manifest, and atomically persists both files (`0600`).
+    /// In-memory state is committed ONLY after both disk writes succeed.
     pub fn append_record(
         &self,
         blind_key_version: u32,
@@ -158,15 +235,19 @@ impl NuktFileStore {
         let nonce = random_nonce(&self.rng)?;
         let kek = *guard.app_aead_kek;
         let seed = *guard.audit_ed25519_seed;
-        guard
-            .ledger
-            .append(&kek, &nonce, blind_key_version, plaintext)?;
-        let manifest = guard.ledger.sign_manifest(&seed)?;
-        write_bytes_atomic_0600(&self.ledger_path, &guard.ledger.to_bytes())?;
-        write_manifest_atomic(&self.manifest_path, &manifest)?;
-        guard.min_record_count = guard.min_record_count.max(manifest.record_count);
-        guard.manifest = manifest.clone();
-        Ok(manifest)
+        let mut candidate_ledger = guard.ledger.clone();
+        candidate_ledger.append(&kek, &nonce, blind_key_version, plaintext)?;
+        let candidate_manifest = candidate_ledger.sign_manifest(&seed)?;
+        persist_ledger_and_manifest_atomic(
+            &self.ledger_path,
+            &candidate_ledger,
+            &self.manifest_path,
+            &candidate_manifest,
+        )?;
+        guard.min_record_count = guard.min_record_count.max(candidate_manifest.record_count);
+        guard.ledger = candidate_ledger;
+        guard.manifest = candidate_manifest.clone();
+        Ok(candidate_manifest)
     }
 
     /// Re-reads the ledger and manifest from disk and verifies chain integrity, Ed25519 signature,
@@ -224,8 +305,12 @@ impl NuktFileStore {
             new_ledger.append(&new_kek_z, &nonce, rec_blind_ver, &pt)?;
         }
         let new_manifest = new_ledger.sign_manifest(&new_seed_z)?;
-        write_bytes_atomic_0600(&self.ledger_path, &new_ledger.to_bytes())?;
-        write_manifest_atomic(&self.manifest_path, &new_manifest)?;
+        persist_ledger_and_manifest_atomic(
+            &self.ledger_path,
+            &new_ledger,
+            &self.manifest_path,
+            &new_manifest,
+        )?;
 
         guard.app_aead_kek = new_kek_z;
         guard.audit_ed25519_seed = new_seed_z;

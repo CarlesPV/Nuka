@@ -1,6 +1,6 @@
 # Module: `nuka-domain` (`core/nuka-domain`)
 
-- **Status:** `G4-PASS` (8 pure modules, 44 tests, `92.99%` line coverage)
+- **Status:** `G4-PASS` (8 pure modules, 45 tests; hardened `strip_thinking_blocks`, `is_dangerous_uri_scheme_only`, TGSS `is_valid_spanish_ss`, fail-closed monotonic `RevocationCache`)
 - **Owner Skill:** `nuka-rust-core`
 - **Phase:** `F0` Step 3 (expanded F1A-F4.0)
 - **Requirements:** `RF-01, RF-10, RF-17, RF-27, RLEG-01, RLEG-02, RHW-03`
@@ -34,4 +34,4 @@ Pure domain entities, authorization scopes, monotonic taint and classification l
 
 ## Tests & Gates
 - Unit/proptest: `core/nuka-domain/src/lib.rs`, `core/nuka-domain/tests/step3_domain_tdd.rs` (plus `step3_domain_tdd.proptest-regressions`)
-- Test count & measured coverage: `44` tests passing, `92.99%` line coverage (target `>= 85%`)
+- Test count & measured coverage: `45` tests passing (target `>= 85%`)

@@ -384,7 +384,8 @@ fn pii_validators_verify_exact_checksums() {
     assert!(!is_valid_iban("ES9121000418450200051333"));
 
     assert!(is_valid_spanish_ss("281234567840"));
-    assert!(is_valid_spanish_ss("280000004279"));
+    assert!(is_valid_spanish_ss("280000004236"));
+    assert!(!is_valid_spanish_ss("280000004279"));
     assert!(!is_valid_spanish_ss("541234567800"));
     assert!(!is_valid_spanish_ss("281234567841"));
 
@@ -691,6 +692,40 @@ fn approve_edited_rfc7396_http_422_rules_9a_9b_9c() {
         validate_approve_edited_patch(&orig_mail, &patch_uri, &mail_policy(), &sha_uri, &[])
             .is_err()
     );
+
+    // Benign https:// and click:https:// links stay allowed
+    for allowed in [
+        "see https://example.com/docs",
+        "click:https://example.com/docs",
+        "http://example.com",
+    ] {
+        let patch_ok = json!({"body": allowed});
+        let sha_ok =
+            sha256_jcs_no_float_hex(&merge_rfc7396(&orig_mail, &patch_ok).unwrap()).unwrap();
+        assert!(
+            validate_approve_edited_patch(&orig_mail, &patch_ok, &mail_policy(), &sha_ok, &[])
+                .is_ok(),
+            "expected benign URI allowed for {allowed:?}"
+        );
+    }
+
+    // Protocol-relative and delimiter-joined dangerous schemes stay blocked
+    for blocked in [
+        "//evil.example/path",
+        "click:javascript:alert(1)",
+        "click:data:text/html,x",
+        "file:///etc/passwd",
+        &format!("mailto:a@b.test?body={}", "x".repeat(260)),
+    ] {
+        let patch_bad = json!({"body": blocked});
+        let sha_bad =
+            sha256_jcs_no_float_hex(&merge_rfc7396(&orig_mail, &patch_bad).unwrap()).unwrap();
+        assert!(
+            validate_approve_edited_patch(&orig_mail, &patch_bad, &mail_policy(), &sha_bad, &[])
+                .is_err(),
+            "expected dangerous URI blocked for {blocked:?}"
+        );
+    }
 
     // 9c: immutable/unlisted/type/len/hash mismatch rejected
     let patch_imm = json!({"to": ["evil@example.com"]});

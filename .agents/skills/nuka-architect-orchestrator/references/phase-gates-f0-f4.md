@@ -1,20 +1,27 @@
 # Spike Day-1 Gates, Phase Milestones (F0-F4.0), 6-Gate Workflow, and ADRs
 
-## Spike Day-1 Blocking Gates (Before Opening Phase 1A)
+## Spike Day-1 Blocking Gates (`5/5 PASS` - `2026-12-25`)
 
-Phase 0 executes these 4 empirical checks before any F1A feature coding:
+Phase 0 executed and passed all empirical checks before opening F1A (details in `docs/codebase/SPIKE_LOG.md`):
 
-1. **SQLCipher + `sqlite-vec` + `ring` Linkage:** Compile and link `rusqlite >= 0.44.0` (`bundled-sqlcipher-vendored-openssl`, `SQLCipher >= 4.21.0 (4.21.0 bundled / 4.22.0 estable)`, `SQLite >= 3.55.0` patching `CVE-2026-119374`, `fts5`) + `sqlite-vec 0.1.9` stable + `tokio-rustls`/`reqwest` (`ring`, `0 aws-lc-*`) with `auto_vacuum = INCREMENTAL`, `temp_store = MEMORY`, and `soft_heap_limit64(96 MiB)`. Verify whether `sqlite-vec` supports a 3rd `PARTITION KEY` for `owner_user_id`.
-2. **VRAM + SSM Canary Bleed + Jinja Audit:** Measure peak VRAM of `Qwen3.5-4B` (`Q4_K_M` + `mmproj-Q8_0`) with Flutter + browser open (prefer `-c 8192` KV `q4_0`/`q8_0` if `<= 5.2 GB`; guaranteed floor `-c 4096`). Confirm exact Router Mode `POST /slots/{i}?action=erase` HTTP contract and run SSM/Gated DeltaNet canary bleed test: **if bleed persists, auto-switch to `Gemma 4 E4B` (`IQ4_XS` + `-ot` CPU PLE offload)**. Verify `chat_template_kwargs.enable_thinking` under `reasoning-budget = 1024`, Jinja template SHA-256 audit, `<think>` stripping, and `Gemma 4 26B-A4B` non-expert VRAM `<= 5.5-6.2 GB`.
-3. **Docling Zero-PyTorch Check:** Validate `docling-slim[convert-core,format-pdf,feat-ocr-rapidocr-onnx]` installs with `0 torch`. If transitive `torch` appears, execute formal fallback to `docling-parse` + `RapidOCR` + `pypdfium2`.
-4. **Initial `models.lock.json`:** Record SHA-256 hashes (and magic headers for GGML `.bin`/`voices-v1.0.bin`) for all verified weights, `mmproj`, Jinja templates, and tokenizers.
+1. **SQLCipher + `sqlite-vec` + `ring` Linkage (`PASS` w/ `blk-89a688`):** `rusqlite 0.44.0` (`bundled-sqlcipher-vendored-openssl`, `SQLCipher 4.21.0 community`, `SQLite 3.54.1`; target `4.22.0 / 3.55.0` patching `CVE-2026-119374` tracked in `blk-89a688`) + `sqlite-vec 0.1.9` (`xRename = 0`, 3-key `vec0 int8[768]`) + `rustls 0.23.49` (`ring`, `0 aws-lc-*`) + `auto_vacuum = INCREMENTAL`, `temp_store = MEMORY`, `soft_heap_limit64(96 MiB)`.
+2. **VRAM + SSM Canary Bleed + Jinja Audit (`PASS`):** `Qwen3.5-4B Q4_K_M` + `mmproj-Q8_0` (`llama.cpp 1.2.0-dev+26d4e03` CUDA) peaks at `4137 MiB` (`-c 4096`) and `4253 MiB` (`-c 8192`, `<= 5.2 GB`). Exact erase contract: `erase_ok_mode = body_model` (`{"model": "qwen3.5-4b"}`) requiring `0500 --slot-save-path`; `canary_leaked = false`. Fallback `[gemma4-e4b-alt]` not needed. Jinja template audited and pinned.
+3. **Docling Zero-PyTorch Check (`FALLBACK_ACTIVATED`):** `docling-slim` extras pull `opencv-python*` (FFmpeg), `scipy` (LGPL `libquadmath`), and `pillow==13.0.0` (`CVE-2026-137940`). Clean fallback activated in `workers/doc_ingest_worker_py`: **`pypdfium2`, `onnxruntime`, `charset-normalizer`, `numpy`, `pyclipper`, `pydantic`, `shapely`** (`0 torch`, `0 CVEs`, `0 LGPL`, `0 FFmpeg`).
+4. **Initial `models.lock.json` (`PASS_SPIKE_PINNED`):** **`28` entries / `8` pinned** (3 Spike model/template artifacts + **`5` `prompts/*.txt`** templates; `20` pending download for later phases).
+5. **WSL2 `Ubuntu 26.04.1 LTS` Sandbox (`PASS`):** `bwrap 0.11.1`, `unshare -r -n`, `cgroup2fs`, `systemd` PID 1, `ulimit -l = 65536`.
+
+## ADR Amendment Protocol
+
+- `ADR-001`..`ADR-010` are frozen baseline decisions.
+- When empirical evidence requires changing an ADR (e.g., `docling-slim` fallback, `vec0` in-place rebuild for `xRename = 0`, `body_model` + `0500 --slot-save-path`), submit a short ADR amendment note specifying: affected ADR + req IDs, empirical trigger, security/license impact (`nuka-cybersecurity` / `nuka-compliance-licensing`), and doc sync target (`docs/codebase/INVARIANTS.md` / `CHANGE_LOG.md`).
+- Never silently diverge from an ADR in code.
 
 ## Phase Roadmap (F0-F4.0, Solo-Dev 10-15 h/wk)
 
 | Phase | Core Deliverables | Exit Gate Highlights |
 | :--- | :--- | :--- |
-| **F0 - Foundations** | 6 acyclic steps: WSL2 `Ubuntu 26.04 LTS` + AppArmor `bwrap` + Spike Day 1; Git/monorepo (15 crates, 3 `.venv`, Flutter, evals, GH Actions `ubuntu:26.04`); `nuka-domain`/`nuka-ports`/`nuka-infra-common` (`crypto,http-client`); `nuka-adapters-sqlcipher` (21+6 tables); chained audit + `nuka-server admin` + 5 real SQLCipher tests; frozen OpenAPI 3.1. | Clean `nuka-server <= 192 MiB RSS`, `0 ort`, `0 aws-lc-*`, all 5 SQLCipher tests green in GH Actions. |
-| **F1A - Text + Nuka (MVP)** | Router `[qwen3.5-4b]`, `ContextBudget`, Taint Spillover (`ABORTED_CRASH`), Layer-1/2 memory, Fork Clean, Flutter chat + `NukaMascotPainter`, `RwLock` revoke, incremental Garak (`:8081/v1`). | `evals/datasets/router_golden_es_en.jsonl >= 95%`, Garak `<= 5%`, `<= 192 MiB RSS`. |
+| **F0 - Foundations (`DONE`)** | 6 acyclic steps: WSL2 `Ubuntu 26.04 LTS` + AppArmor `bwrap` + Spike Day 1 (`5/5 PASS`); Git/monorepo (15 crates, 3 `.venv`, Flutter `3.50.4`, evals, GH Actions `ubuntu:26.04`); `nuka-domain`/`nuka-ports`/`nuka-infra-common`; `nuka-adapters-sqlcipher` (`21+6` tables); chained audit + `nuka-server admin` (`+ export openapi`) + 5 real SQLCipher tests; frozen `contracts/openapi.v1.json`. | `nuka-server` `16.69 MiB` RSS (`<= 192 MiB`), `0 ort`, `0 aws-lc-*`, `18/18` `cargo-deny`. |
+| **F1A - Text + Nuka (Step 1 `DONE`)** | Step 1 done: `nuka-adapters-ai`, `ContextBudget`, Router L0-L1, `5` pinned `prompts/*.txt`, `router_golden_es_en.jsonl` (`150/150`). Remaining: Taint Spillover (`ABORTED_CRASH`), Layer-1/2 memory, Fork Clean, Flutter chat + `NukaMascotPainter`, `RwLock` revoke, incremental Garak (`:8081/v1`). | `router_golden_es_en.jsonl >= 95%`, Garak `<= 5%`, `<= 192 MiB RSS`. |
 | **F1B - RAG + Dual MCP + L3** | `pack-personal`, `pack-search`, `nuka-adapters-mcp` Class A (`bwrap`+AppArmor+`seccomp`+cgroup v2), 3 async queues (`DEAD_LETTER`), `RRF k=60`, HITL L3 (`APPROVE_EDITED` 422, `reconcile`), `SafeHttpClient` 6 profiles, `run_redteam_wsl_airgap.sh` (`nightly-fast` 40 probes), 4 `cargo-fuzz` targets. | `Recall@5 >= 0.88`, DeepEval `Faithfulness >= 0.90`, Promptfoo `0` critical / `ASR <= 5%`. |
 | **F1C-core - PTT Voice (MVP)** | `whisper.cpp` (`whisper-small` CPU chunked), `nuka-tts-worker` (`kokoro-v1.0.onnx` ES/EN), `Silero VAD` 16 KB ELF, barge-in `< 250 ms`, AI Act Art. 50(1)/(5) notices. | `WER <= 12%` ES/EN (Common Voice/VoxPopuli CC0), `nuka-server <= 192 MiB RSS`. |
 | **F1D-hardening - Pre-B2B** | G2P ES (`>= 150` phrases `PER <= 2%`), Promptfoo `pre-release` (80 probes), PyRIT multi-turn ES/EN (`<= 5%`), +2 binary fuzzers (6 total), `cargo-mutants` on `nuka-domain` (`>= 75%`). | Zero high/critical red-team gaps; mutation threshold met. |

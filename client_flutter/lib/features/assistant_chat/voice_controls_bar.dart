@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/app_localizations.dart';
 
 /// Push-to-talk / hands-free voice bar inside `assistant_chat/`.
+/// Uses `Wrap` so controls reflow cleanly at 200% text scale (WCAG 1.4.4 / 1.4.10).
 class VoiceControlsBar extends StatelessWidget {
   const VoiceControlsBar({super.key});
 
@@ -10,16 +11,16 @@ class VoiceControlsBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return Row(
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: () {},
-            icon: const Icon(Icons.mic_none),
-            label: Text(l10n.voiceHoldToTalk),
-          ),
+        OutlinedButton.icon(
+          onPressed: () {},
+          icon: const Icon(Icons.mic_none),
+          label: Text(l10n.voiceHoldToTalk),
         ),
-        const SizedBox(width: 8),
         TextButton(
           onPressed: () {},
           child: Text(l10n.voiceHandsFree),

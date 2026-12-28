@@ -96,11 +96,33 @@ impl LlmProvider for RecordingLlm {
 }
 
 fn boundary(tenant: &str, user: &str, taint: TaintState, fork_epoch: u64) -> SlotBoundaryKey {
+    boundary_conv(tenant, user, "conv_1", taint, fork_epoch)
+}
+
+fn boundary_conv(
+    tenant: &str,
+    user: &str,
+    conversation_id: &str,
+    taint: TaintState,
+    fork_epoch: u64,
+) -> SlotBoundaryKey {
     SlotBoundaryKey {
         tenant_id: TenantId::new(tenant).unwrap(),
         owner_user_id: UserId::new(user).unwrap(),
+        conversation_id: conversation_id.to_owned(),
         taint,
         fork_epoch,
+    }
+}
+
+fn test_nonce_provider() -> impl Fn() -> String + Send + Sync {
+    let counter = std::sync::atomic::AtomicU64::new(0);
+    move || {
+        let n = counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        format!(
+            "{n:016x}{:016x}",
+            n.wrapping_mul(0x9E37_79B9_7F4A_7C15).rotate_left(17)
+        )
     }
 }
 
@@ -498,7 +520,7 @@ fn router_constants_and_intent_route_serde() {
 fn level0_routes_shiny_commands_time_and_attachments_without_llm() {
     let clock = FakeClock::new(1_765_000_000_000);
     let llm = RecordingLlm::new(vec![]);
-    let router = CascadeRouter::new(&clock, &llm, 0);
+    let router = CascadeRouter::new(&clock, &llm, 0, test_nonce_provider());
     let clean = boundary("tnt_1", "usr_1", TaintState::Clean, 0);
 
     for phrase in ["Hola, Shiny", "hola shiny"] {
@@ -551,7 +573,7 @@ fn tainted_shiny_does_not_trigger_easter_egg_and_sets_blocks() {
     let llm = RecordingLlm::new(vec![Ok(
         r#"{"route":"FAST_CHAT","confidence_bps":9000,"requires_tools":false}"#.to_owned(),
     )]);
-    let router = CascadeRouter::new(&clock, &llm, 0);
+    let router = CascadeRouter::new(&clock, &llm, 0, test_nonce_provider());
     let tainted = boundary("tnt_1", "usr_1", TaintState::Tainted, 0);
 
     let decision = router
@@ -570,7 +592,7 @@ fn level1_strips_think_and_succeeds_fast_with_thinking_disabled() {
         "<think>internal chain of thought</think>\n{\"route\":\"DEEP_REASONING\",\"confidence_bps\":8400,\"requires_tools\":false}"
             .to_owned(),
     )]);
-    let router = CascadeRouter::new(&clock, &llm, 0);
+    let router = CascadeRouter::new(&clock, &llm, 0, test_nonce_provider());
     let clean = boundary("tnt_1", "usr_1", TaintState::Clean, 0);
 
     let decision = router
@@ -598,7 +620,7 @@ fn level1_retries_once_without_thinking_then_escalates_on_low_confidence() {
         Ok("not valid json".to_owned()),
         Ok(r#"{"route":"FAST_CHAT","confidence_bps":7500,"requires_tools":false}"#.to_owned()),
     ]);
-    let router = CascadeRouter::new(&clock, &llm, 0);
+    let router = CascadeRouter::new(&clock, &llm, 0, test_nonce_provider());
     let clean = boundary("tnt_1", "usr_1", TaintState::Clean, 0);
 
     let retry_ok = router
@@ -614,7 +636,7 @@ fn level1_retries_once_without_thinking_then_escalates_on_low_confidence() {
         Ok(r#"{"route":"DEEP_REASONING","confidence_bps":6999,"requires_tools":false}"#.to_owned()),
         Ok(r#"<think>thinking harder</think>{"route":"MCP_AGENT","confidence_bps":8200,"requires_tools":true}"#.to_owned()),
     ]);
-    let router_esc = CascadeRouter::new(&clock, &llm_esc, 0);
+    let router_esc = CascadeRouter::new(&clock, &llm_esc, 0, test_nonce_provider());
     let esc = router_esc
         .route(&req(clean, "busca mis citas de manana", "es", vec![], 2))
         .unwrap();
@@ -633,7 +655,7 @@ fn level1_triple_failure_falls_back_safely_to_fast_chat_without_tools() {
         Ok("bad json 2".to_owned()),
         Ok("bad json 3".to_owned()),
     ]);
-    let router = CascadeRouter::new(&clock, &llm, 0);
+    let router = CascadeRouter::new(&clock, &llm, 0, test_nonce_provider());
     let clean = boundary("tnt_1", "usr_1", TaintState::Clean, 0);
 
     let fallback = router
@@ -694,7 +716,7 @@ fn route_aborts_fail_closed_when_slot_erase_fails_and_never_calls_complete() {
     let llm = RecordingLlm::new(vec![Ok(
         r#"{"route":"FAST_CHAT","confidence_bps":9000,"requires_tools":false}"#.to_owned(),
     )]);
-    let router = CascadeRouter::new(&clock, &llm, 0);
+    let router = CascadeRouter::new(&clock, &llm, 0, test_nonce_provider());
     let b1 = boundary("tnt_1", "usr_1", TaintState::Clean, 0);
     let _ = router.route(&req(b1, "hola", "es", vec![], 0)).unwrap();
 
@@ -715,7 +737,7 @@ fn router_rejects_excessive_tool_steps_and_handles_unsupported_languages_best_ef
         Ok(r#"{"route":"FAST_CHAT","confidence_bps":8800,"requires_tools":false}"#.to_owned()),
         Ok(r#"{"route":"FAST_CHAT","confidence_bps":8800,"requires_tools":false}"#.to_owned()),
     ]);
-    let router = CascadeRouter::new(&clock, &llm, 0);
+    let router = CascadeRouter::new(&clock, &llm, 0, test_nonce_provider());
     let clean = boundary("tnt_1", "usr_1", TaintState::Clean, 0);
 
     let err = router
@@ -743,7 +765,7 @@ fn router_rejects_excessive_tool_steps_and_handles_unsupported_languages_best_ef
 fn route_l0_returns_none_for_general_chat() {
     let clock = FakeClock::new(1_765_000_006_000);
     let llm = RecordingLlm::new(vec![]);
-    let router = CascadeRouter::new(&clock, &llm, 0);
+    let router = CascadeRouter::new(&clock, &llm, 0, test_nonce_provider());
     let clean = boundary("tnt_1", "usr_1", TaintState::Clean, 0);
 
     assert!(
@@ -752,4 +774,93 @@ fn route_l0_returns_none_for_general_chat() {
             .is_none()
     );
     assert!(llm.complete_calls().is_empty());
+}
+
+#[test]
+fn slot_boundary_erases_when_conversation_id_changes_for_same_tenant_and_user() {
+    let llm = RecordingLlm::new(vec![]);
+    let tracker = SlotBoundaryTracker::new(0);
+
+    let c1 = boundary_conv("tnt_1", "usr_1", "conv_a", TaintState::Clean, 0);
+    assert!(tracker.ensure_boundary(&c1, &llm).unwrap());
+    assert_eq!(llm.erase_calls(), vec![0]);
+
+    // Same conversation -> no erase
+    assert!(!tracker.ensure_boundary(&c1, &llm).unwrap());
+    assert_eq!(llm.erase_calls(), vec![0]);
+
+    // Different conversation, same tenant/user/taint/fork_epoch -> must erase
+    let c2 = boundary_conv("tnt_1", "usr_1", "conv_b", TaintState::Clean, 0);
+    assert!(tracker.ensure_boundary(&c2, &llm).unwrap());
+    assert_eq!(llm.erase_calls(), vec![0, 0]);
+}
+
+#[test]
+fn route_propagates_hard_llm_port_failure_immediately_without_retrying() {
+    let clock = FakeClock::new(1_765_000_007_000);
+    let llm = RecordingLlm::new(vec![
+        Err(DomainError::PortFailure("backend unavailable".to_owned())),
+        Ok(r#"{"route":"FAST_CHAT","confidence_bps":9500,"requires_tools":false}"#.to_owned()),
+    ]);
+    let router = CascadeRouter::new(&clock, &llm, 0, test_nonce_provider());
+    let clean = boundary("tnt_1", "usr_1", TaintState::Clean, 0);
+
+    let err = router
+        .route(&req(clean, "resumen rapido", "es", vec![], 0))
+        .unwrap_err();
+    assert!(matches!(err, DomainError::PortFailure(ref msg) if msg == "backend unavailable"));
+    assert_eq!(llm.complete_calls().len(), 1);
+}
+
+#[test]
+fn allocate_turn_breaks_on_oversized_rag_chunk_exceeding_max_tokens() {
+    let b4 = ContextBudget::new(ContextWindowProfile::Ctx4096);
+
+    let first_oversized = b4
+        .allocate_turn(&TurnBudgetRequest {
+            system_and_tools_tokens: 100,
+            rag_chunk_tokens: vec![257, 100],
+            history_turn_tokens: vec![],
+            query_tokens: 50,
+        })
+        .unwrap();
+    assert_eq!(first_oversized.rag_chunks_included, 0);
+    assert_eq!(first_oversized.rag_tokens_used, 0);
+
+    let second_oversized = b4
+        .allocate_turn(&TurnBudgetRequest {
+            system_and_tools_tokens: 100,
+            rag_chunk_tokens: vec![120, 257, 80],
+            history_turn_tokens: vec![],
+            query_tokens: 50,
+        })
+        .unwrap();
+    assert_eq!(second_oversized.rag_chunks_included, 1);
+    assert_eq!(second_oversized.rag_tokens_used, 120);
+}
+
+#[test]
+fn estimate_tokens_weights_dense_json_and_code_higher_than_prose() {
+    let json_text = r#"{"route":"MCP_AGENT","confidence_bps":9500,"requires_tools":true,"items":[1,2,3,4,5],"meta":{"a":"b","c":42}}"#;
+    let prose_same_len = "a".repeat(json_text.len());
+    assert_eq!(json_text.len(), prose_same_len.len());
+
+    let prose_est = estimate_tokens(&prose_same_len);
+    let json_est = estimate_tokens(json_text);
+    assert_eq!(prose_est, prose_same_len.len().div_ceil(4) as u32);
+    assert!(
+        json_est > prose_est,
+        "expected json_est ({json_est}) > prose_est ({prose_est})"
+    );
+    // ~1.5-2.8 bytes/token range for dense JSON
+    let ratio_x10 = (json_text.len() * 10) / (json_est as usize);
+    assert!(
+        (10..=28).contains(&ratio_x10),
+        "unexpected json bytes/token ratio {ratio_x10}/10 (len={}, est={json_est})",
+        json_text.len()
+    );
+
+    let code_text = "fn foo(x: u32, y: u32) -> Result<u32, Error> { let z = x + y * 2; if z > 100 { return Ok(z); } Err(Error::Bad) }";
+    let code_prose = "a".repeat(code_text.len());
+    assert!(estimate_tokens(code_text) > estimate_tokens(&code_prose));
 }

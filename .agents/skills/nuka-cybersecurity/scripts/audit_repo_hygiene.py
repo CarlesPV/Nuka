@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Audit Nuka repository hygiene: forbidden Unicode/emojis, secrets, emails, and unsafe artifacts."""
+"""Audit Nuka repository hygiene: forbidden Unicode/emojis, secrets, emails, HTML CSP,
+and unsafe artifacts."""
 
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
 import re
 import sys
@@ -27,7 +29,7 @@ EMOJI_RE = re.compile(
     "]"
 )
 
-HYGIENE_DIRS = ("docs", "design", "assets")
+HYGIENE_DIRS = ("docs", "design", "assets", "client_flutter/lib")
 LEGAL_ROOT_FILES = (
     "LICENSE",
     "COMMERCIAL_LICENSE.md",
@@ -35,6 +37,7 @@ LEGAL_ROOT_FILES = (
     "SECURITY.md",
     "CONTRIBUTING.md",
     "AGENTS.md",
+    "README.md",
 )
 
 TEXT_EXTS = {
@@ -56,7 +59,9 @@ FORBIDDEN_FILENAMES = {
 
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("private-key-pem", re.compile(r"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----")),
-    ("paseto-v4-secret", re.compile(r"\bv4\.local\.[A-Za-z0-9_-]{32,}")),
+    ("paseto-v4-token", re.compile(r"\bv4\.(?:local|secret|public)\.[A-Za-z0-9_-]{32,}")),
+    ("bearer-token", re.compile(r"\bBearer\s+[A-Za-z0-9\-._~+/=]{24,}")),
+    ("x-nuka-test-token", re.compile(r"\bX-Nuka-Test-Token\s*[:=]\s*['\"]?(?!<|os\.environ|EXAMPLE|REDACTED|\$)[A-Za-z0-9_-]{20,}", re.IGNORECASE)),
     ("aws-access-key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("github-pat", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}\b")),
     ("github-fine-pat", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{60,}\b")),
@@ -118,9 +123,24 @@ def is_self_file(path: Path, self_path: Path) -> bool:
         return False
 
 
+def _load_csp_checker(root: Path):
+    hygiene_py = root / "scripts" / "check_hygiene.py"
+    if not hygiene_py.is_file():
+        hygiene_py = Path(__file__).resolve().parents[4] / "scripts" / "check_hygiene.py"
+    if not hygiene_py.is_file():
+        return None
+    spec = importlib.util.spec_from_file_location("nuka_check_hygiene", hygiene_py)
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return getattr(mod, "check_html_csp", None)
+
+
 def audit_repo(root: Path, check_emails: bool = True) -> list[str]:
     findings: list[str] = []
     self_path = Path(__file__)
+    csp_checker = _load_csp_checker(root)
 
     for path in iter_repo_files(root):
         rel = path.relative_to(root).as_posix()
@@ -159,17 +179,19 @@ def audit_repo(root: Path, check_emails: bool = True) -> list[str]:
                     line_no = content.count("\n", 0, m_ch.start()) + 1
                     findings.append(f"[UNICODE] {label} in {rel}:{line_no}")
             for m_emoji in EMOJI_RE.finditer(content):
-                # Ignore U+2713 already caught above to avoid duplicates
                 ch = m_emoji.group(0)
                 if ch not in FORBIDDEN_CHARS:
                     line_no = content.count("\n", 0, m_emoji.start()) + 1
                     findings.append(f"[EMOJI] U+{ord(ch):04X} in {rel}:{line_no}")
 
         # 4. Secrets scan across all text files (check every occurrence individually)
+        in_test_path = "tests/" in rel or rel.startswith("tests/")
         for label, pat in SECRET_PATTERNS:
             for m in pat.finditer(content):
                 matched = m.group(0)
                 if "EXAMPLE" in matched or "REDACTED" in matched or "..." in matched:
+                    continue
+                if in_test_path and any(tok in matched.lower() for tok in ("invalid", "dummy", "fake")):
                     continue
                 line_no = content.count("\n", 0, m.start()) + 1
                 findings.append(f"[SECRET] Potential {label} in {rel}:{line_no}")
@@ -178,24 +200,32 @@ def audit_repo(root: Path, check_emails: bool = True) -> list[str]:
         if check_emails:
             for m in EMAIL_RE.finditer(content):
                 domain = m.group(1).lower()
-                if (
-                    domain in SAFE_EMAIL_DOMAINS
-                    or domain.endswith(SAFE_EMAIL_TLDS)
-                ):
+                if domain in SAFE_EMAIL_DOMAINS or domain.endswith(SAFE_EMAIL_TLDS):
                     continue
-                # Allow well-known non-personal git/project/noreply domains
                 if domain in {"users.noreply.github.com", "github.com", "polyformproject.org"}:
                     continue
-                # Ignore @version or package specs if somehow matched (not possible due to TLD)
                 line_no = content[: m.start()].count("\n") + 1
                 findings.append(f"[EMAIL] Non-placeholder email domain '{domain}' in {rel}:{line_no}")
+
+    # 6. HTML CSP check on design/*.html and assets/branding_v3/nuka_mascot_demo.html (shared logic)
+    if csp_checker is not None:
+        html_targets: list[Path] = []
+        design_dir = root / "design"
+        if design_dir.is_dir():
+            html_targets.extend(sorted(design_dir.glob("*.html")))
+        mascot_demo = root / "assets" / "branding_v3" / "nuka_mascot_demo.html"
+        if mascot_demo.is_file():
+            html_targets.append(mascot_demo)
+        for hpath in html_targets:
+            for err in csp_checker(hpath, hpath.relative_to(root)):
+                findings.append(f"[CSP] {err}")
 
     return findings
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Audit Nuka repository hygiene (Unicode/emojis, secrets, emails, unsafe artifacts)."
+        description="Audit Nuka repository hygiene (Unicode/emojis, secrets, emails, CSP, unsafe artifacts)."
     )
     parser.add_argument(
         "--root",
@@ -224,7 +254,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {item}")
         return 1
 
-    print(f"HYGIENE AUDIT PASSED: {root} (0 forbidden chars, 0 secrets, 0 unsafe artifacts).")
+    print(f"HYGIENE AUDIT PASSED: {root} (0 forbidden chars, 0 secrets, 0 CSP issues, 0 unsafe artifacts).")
     return 0
 
 

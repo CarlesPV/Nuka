@@ -14,11 +14,11 @@ Total workspace crates: **15** (`9 core/` + `4 packs/` + `2 bins/`). No separate
 | `nuka-ports` | lib | `nuka-domain` | `#![forbid(unsafe_code)]`, defines all **24 exact traits**. |
 | `nuka-infra-common` | lib | `nuka-domain` *(optional where needed)* | `default = []`, **5 orthogonal features** (table below). No workspace adapters or packs. |
 | `nuka-application` | lib | `nuka-domain`, `nuka-ports` | `#![forbid(unsafe_code)]`, `AgentTurnService`, Router, GPU semaphore, CPU RAM arbiter, Lease reaper, `RwLock` revocation, L3 broker logic, RGPD/ARSOLP. |
-| `nuka-adapters-sqlcipher` | lib | `nuka-domain`, `nuka-ports`, `nuka-infra-common` (`crypto`) | `rusqlite >= 0.44.0`, `bundled-sqlcipher-vendored-openssl`, `fts5`, `sqlite-vec = 0.1.9`, exclusive `ci-system-sqlite` feature. **`0 reqwest`**, **`0 ort`**, **`0 aws-lc-*`**. |
-| `nuka-adapters-ai` | lib | `nuka-domain`, `nuka-ports`, `nuka-infra-common` (`crypto`, `http-client`) | `llama-server` client, `models.lock.json` verifier, `tier:cloud_byo` (F2), UDS IPC clients, mTLS `:8444` client, `whisper.cpp`, `symphonia =0.6.1` + `rubato`. **`0 ort`**. |
+| `nuka-adapters-sqlcipher` | lib | `nuka-domain`, `nuka-ports`, `nuka-infra-common` (`crypto`) | `rusqlite 0.44.0`, `bundled-sqlcipher-vendored-openssl` (`SQLCipher 4.21.0 / SQLite 3.54.1` `blk-89a688`, target `4.22.0 / 3.55.0`), `fts5`, `sqlite-vec 0.1.9` (`xRename = 0`), exclusive `ci-system-sqlite` feature. **`0 reqwest`**, **`0 ort`**, **`0 aws-lc-*`**. |
+| `nuka-adapters-ai` | lib | `nuka-domain`, `nuka-ports`, `nuka-infra-common` (`crypto`, `http-client`) | `llama-server` client (`erase_slot`, `body_model`, `0500 --slot-save-path`), `models.lock.json` verifier (`28` entries / `8` pinned incl. `5` `prompts/*.txt`), `tier:cloud_byo` (F2), UDS IPC clients, mTLS `:8444` client, `whisper.cpp`, `symphonia =0.6.1` + `rubato`. **`0 ort`**. |
 | `nuka-adapters-mcp` | lib | `nuka-domain`, `nuka-ports`, `nuka-infra-common` (`crypto`, `http-client`) | Dual MCP (`ADR-010`) on `rmcp >= 3.15.0`: Class A `stdio_sandboxed` + Class B `streamable_http_broker`. |
 | `nuka-adapters-push` | lib | `nuka-domain`, `nuka-ports`, `nuka-infra-common` (`crypto`, `http-client`) | Self-hosted `UnifiedPush/ntfy` (`wg_internal_pinned`), opaque `wake_id`. `0 fcm_blind`. |
-| `nuka-server` | bin | `core/*` + SKU-selected `packs/*` | Axum + WSS (`<= 192 MiB RSS` idle), CLI `nuka-server admin`. Features: `sku-personal`, `sku-b2b-f40` (excludes `pack-domotics`), `sku-b2c-f4x`, `eval-harness` (dev-only, OFF in release). **`0 ort`**, **`0 aws-lc-*`**. |
+| `nuka-server` | bin | `core/*` + SKU-selected `packs/*` | Axum + WSS (`<= 192 MiB RSS` idle), `utoipa 6.0.0`, CLI `nuka-server admin` (incl. `export openapi`). Features: `sku-personal`, `sku-b2b-f40` (excludes `pack-domotics`), `sku-b2c-f4x`, `eval-harness` (dev-only, OFF in release). **`0 ort`**, **`0 aws-lc-*`**. |
 
 ### `packs/` (4 Crates)
 
@@ -52,7 +52,7 @@ In F0-F3, always check/deny `nuka-infra-common` with `--no-default-features --fe
 
 | # | Trait | Notes |
 | :---: | :--- | :--- |
-| 1 | `LlmProvider` | Chat, reasoning (`enable_thinking`), structured JSON output |
+| 1 | `LlmProvider` | Chat, reasoning (`enable_thinking`), structured JSON output, required `erase_slot` (fail-closed KV/SSM clear) |
 | 2 | `VisionProvider` | Isolated VLM turns (`tools = []`, `RAG = 0`) |
 | 3 | `SttProvider` | Parameterized by `LanguageCode` (ISO 639-1) |
 | 4 | `TtsProvider` | Parameterized by `LanguageCode` (ISO 639-1) |
@@ -85,4 +85,5 @@ In F0-F3, always check/deny `nuka-infra-common` with `--no-default-features --fe
 - `nuka-tts-worker`: `0 reqwest`, `0 bip39`, `0 aws-lc-*`.
 - `nuka-gpu-gateway`: `0 bip39`, `0 ort`, `0 aws-lc-*`.
 - `nuka-infra-common --features c2pa`: `0 reqwest`, `0 openssl`.
+- Stack pins: `rustls 0.23.49`, `tokio 1.54.2`, `jiff 1.1.1`, `utoipa 6.0.0`, `ort =2.0.0-rc.15` (`blk-780323`).
 - All 15 crates: `0 aws-lc-sys`, `0 aws-lc-fips-sys`, `0 aws-lc-rs`.

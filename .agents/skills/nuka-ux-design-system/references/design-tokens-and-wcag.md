@@ -1,6 +1,7 @@
-# Design Tokens and WCAG 2.1 AA/AAA (Nuka v5.4.0)
+# Design Tokens and WCAG 2.2 AA/AAA (Nuka v5.4.0)
 
 Source of truth: `design/DESIGN_SYSTEM.md`, `assets/branding_v3/tokens.json`, and `assets/branding_v3/nuka_tokens.dart`.
+For AAA-ready token targets, EU legal UX (RGPD, AI Act, CRA), and `.arb` rules, see [wcag22-aaa-and-eu-legal-ux.md](./wcag22-aaa-and-eu-legal-ux.md).
 
 ## 1. Visual Identity Decisions
 
@@ -11,10 +12,11 @@ Source of truth: `design/DESIGN_SYSTEM.md`, `assets/branding_v3/tokens.json`, an
   - Mono (technical addresses/details only): `JetBrains Mono` (fallbacks: `Cascadia Code`, `SFMono-Regular`, `Consolas`, `monospace`).
 - **Spacing & Radius:** Spacing `[4, 8, 12, 16, 20, 24, 32, 40]`; Radius `xs=8, sm=12, md=16, lg=20, xl=26, squircle=30, pill=999`.
 - **Iconography:** **25 minimalist vector SVGs** in `assets/branding_v3/ui_icons/` (`1.8px` stroke): `book`, `chat`, `checkCircle`, `chevronDown`, `chevronRight`, `external`, `flag`, `home`, `lock`, `mic`, `monitor`, `moon`, `plus`, `refresh`, `send`, `server`, `shieldAlert`, `shieldCheck`, `sliders`, `smartphone`, `sparkles`, `stop`, `sun`, `wave`, `wifiOff`. Zero emojis, zero `U+2713`, zero `U+2014`/`U+2013`.
-- **Accessibility Target (`WCAG 2.1 AA / EN 301 549`):** Commercial `Should` in F4.0 B2B; mandatory legal requirement (`EAA Dir. 2019/882`) in F4.x B2C.
+- **Accessibility Target (`WCAG 2.2 AA/AAA / EN 301 549`):** Commercial `Should` in F4.0 B2B; mandatory legal requirement (`EAA Dir. 2019/882`) in F4.x B2C.
+- **AAA-Ready Upgrade Targets (across all surfaces incl. `surface2`):** `lightPrimary #075985`, `lightMuted #584D46`, `lightWarmAccent #6D4532`, `lightWarnFg #78350F`, `lightDangerFg #9F1239`, `lightOkFg #065F46`, `lightControlBorder #7D7067`, `darkMuted #ACBABD`, `darkWarmAccent #CE9D82`, `darkControlBorder #6E7B7D` (`>= 3.26:1` control borders across all surfaces incl. `darkSurface2`). Never use `amberAccent` / `emeraldAccent` as light text.
 - **Mockup Security:** All HTML mockups under `design/` enforce strict CSP `script-src 'self'` with externalized local `.js` files (zero inline scripts).
 
-## 2. Exact Verified WCAG 2.1 AA/AAA Contrast Ratios
+## 2. Exact Verified WCAG 2.2 AA/AAA Contrast Ratios
 
 ### Light Theme (Default - `#F3EEE7`)
 
@@ -52,5 +54,6 @@ Source of truth: `design/DESIGN_SYSTEM.md`, `assets/branding_v3/tokens.json`, an
 
 - Semantic accents (`semanticAccents`): `amber` `#F59E0B` <-> `amberAccent`, `rose` `#E11D48` <-> `roseAccent`, `emerald` `#10B981` <-> `emeraldAccent`. Note that `NukaTokens.amber`/`rose`/`emerald` are WCAG AA text foreground aliases for `lightWarnFg`/`lightDangerFg`/`lightOkFg`.
 - Theme tokens: `themes.light.<key>` <-> `light<Key>` and `themes.dark.<key>` <-> `dark<Key>`.
+- Byte-identical Dart parity: `assets/branding_v3/nuka_tokens.dart` and `client_flutter/lib/core/theme/nuka_tokens.dart` must match byte-for-byte when both exist.
 - Mascot FX: `listenArcs` <-> `fxListen{Light,Dark}`, `thinkB1` <-> `fxThink1{Light,Dark}`, `thinkB2` <-> `fxThink2{Light,Dark}`, `thinkCloud` <-> `fxThink3{Light,Dark}`, `sleepZzz` <-> `fxZzz{Light,Dark}`, `petHearts` <-> `fxPet{Light,Dark}`, `shinySparkles` <-> `fxShiny{Light,Dark}`.
 - Never edit one file without updating the other and running `verify_tokens_parity_and_wcag.py`.

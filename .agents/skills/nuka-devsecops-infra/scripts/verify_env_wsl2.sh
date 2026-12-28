@@ -51,10 +51,18 @@ else
   fail "bwrap missing (install bubblewrap)"
 fi
 
-if [ -f /etc/apparmor.d/bwrap ]; then
-  ok "AppArmor profile /etc/apparmor.d/bwrap present"
+if [ -f /etc/apparmor.d/bwrap-userns-restrict ]; then
+  ok "AppArmor profile /etc/apparmor.d/bwrap-userns-restrict present"
+elif [ -f /etc/apparmor.d/bwrap ]; then
+  warn "Legacy /etc/apparmor.d/bwrap found; Ubuntu 26.04 LTS uses /etc/apparmor.d/bwrap-userns-restrict"
 else
-  warn "AppArmor profile /etc/apparmor.d/bwrap missing (required when unprivileged userns restricted)"
+  warn "AppArmor profile /etc/apparmor.d/bwrap-userns-restrict missing (required when unprivileged userns restricted)"
+fi
+
+if [ -d /sys/fs/cgroup/user.slice/user-1000.slice ]; then
+  ok "cgroup v2 delegation slice /sys/fs/cgroup/user.slice/user-1000.slice present"
+else
+  warn "cgroup v2 /sys/fs/cgroup/user.slice/user-1000.slice not found (verify systemd Delegate=yes)"
 fi
 
 if [ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then

@@ -12,12 +12,12 @@
 | 1 | SQLCipher + `sqlite-vec` + `ring` Linkage | `PASS` (upstream CVE note) | `SQLCipher 4.21.0 community`, `SQLite 3.54.1`, `sqlite-vec v0.1.9`, 3-key `vec0 int8[768]` PASS, `0 aws-lc-*` |
 | 2 | VRAM + SSM Canary Bleed + Jinja Audit | `PASS` | `Qwen3.5-4B Q4_K_M` + `mmproj-Q8_0` on RTX 3060 Ti (`llama.cpp 1.2.0-dev+26d4e03` CUDA): `4137 MiB` (`-c 4096`), `4253 MiB` (`-c 8192`, `<= 5.2 GB`); `erase_ok_mode=body_model` with `0500` `--slot-save-path`; `canary_leaked=false`; `enable_thinking` toggle PASS; Jinja audited & pinned |
 | 3 | `docling-slim` Zero-PyTorch & Native-Lib Check | `FALLBACK_ACTIVATED` | Clean fallback base in `workers/doc_ingest_worker_py` (0 CVEs, 0 LGPL, 0 FFmpeg, 0 torch) |
-| 4 | Initial `models.lock.json` | `PASS_SPIKE_PINNED` | 23 artifact entries validated (`3` Day-1 Spike artifacts pinned with real SHA-256 + magic check, `20` later-phase artifacts `pending_download`) |
+| 4 | Initial `models.lock.json` | `PASS_SPIKE_PINNED` | 28 artifact entries validated (`8` pinned incl. `3` Day-1 Spike artifacts + `5` `prompts/*.txt`, `20` pending) |
 | 5 | WSL2 `Ubuntu 26.04.1 LTS` Sandbox & Toolchain | `PASS` | `bwrap 0.11.1`, `unshare -r -n`, `cgroup2fs`, `systemd` PID 1, `ulimit -l = 65536` (verified on both `dev-laptop-8845hs` and `dev-win-rtx3060ti`) |
 
 ## 1. SQLCipher + `sqlite-vec` + `ring` Linkage (`PASS with upstream tracking note`)
 
-- **Rust crate linkage:** `rusqlite 0.44.0` (`bundled-sqlcipher-vendored-openssl`) compiles `sqlcipher-src v421.0.0+sqlcipher-4.21.0-sqlite-3.54.1-libtomcrypt-1.18.2` + `openssl-src v400.1.0+4.1.0`.
+- **Rust crate linkage:** `rusqlite 0.44.0` (`bundled-sqlcipher-vendored-openssl`) compiles `sqlcipher-src v421.0.0+sqlcipher-4.21.0-sqlite-3.54.1-libtomcrypt-1.18.2` + `openssl-src 300.6.1+3.6.3`.
 - **Runtime versions:** `SQLCipher 4.21.0 community`, `SQLite 3.54.1`, `sqlite-vec v0.1.9` stable.
 - **Upstream tracking note:** `sqlcipher-src 422.0.0` / `SQLite 3.55.0` patching `CVE-2026-119374` is published on crates.io pending `libsqlite3-sys` bump. Track for immediate upgrade once released.
 - **PRAGMAs & limits verified:** `auto_vacuum = 2 (INCREMENTAL)`, `temp_store = 2 (MEMORY)`, `sqlite3_soft_heap_limit64 = 100663296` (96 MiB).
@@ -60,8 +60,8 @@
 
 ## 4. Initial `models.lock.json` (`PASS_SPIKE_PINNED`)
 
-- 23 artifact entries validated by `scripts/verify_models_lock.py --allow-pending` and `verify_models_lock_and_venvs.py`.
-- 3 Day-1 Spike artifacts (`qwen3.5-4b-q4km`, `qwen3.5-4b-mmproj-q80`, `jinja-qwen35-audited`) pinned with verified SHA-256 digests and GGUF/UTF-8 magic checks (`runtimes.llama_cpp.version_or_commit = "1.2.0-dev+26d4e03"`).
+- 28 artifact entries validated by `scripts/verify_models_lock.py --allow-pending` and `verify_models_lock_and_venvs.py`.
+- 8 artifacts pinned (`3` Day-1 Spike artifacts: `qwen3.5-4b-q4km`, `qwen3.5-4b-mmproj-q80`, `jinja-qwen35-audited` with verified SHA-256 digests and GGUF/UTF-8 magic checks, plus `5` `prompts/*.txt` templates; `runtimes.llama_cpp.version_or_commit = "1.2.0-dev+26d4e03"`).
 - Remaining 20 later-phase artifacts (`F1B`-`F4.0` and unused fallback presets) remain `pending_download`.
 
 ## 5. WSL2 `Ubuntu 26.04.1 LTS` Sandbox & Toolchain (`PASS`)

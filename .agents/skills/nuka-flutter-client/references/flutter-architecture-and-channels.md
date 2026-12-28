@@ -4,7 +4,7 @@ Source of truth: `docs/03_Documento_de_Arquitectura.md` sections 2.1, 4.1, 6.1, 
 
 ## 1. Module Structure (`client_flutter/lib/features/`)
 
-State management uses **Riverpod 3.x (`flutter_riverpod 3.4.x`, `Notifier`/`AsyncNotifier`, unified `Ref`)** on **Flutter `3.50.3` / Dart `3.14.3`**. Four user-facing tabs map to 6 feature modules:
+State management uses **Riverpod 3.x (`flutter_riverpod ^3.5.0`, `Notifier`/`AsyncNotifier`, unified `Ref`)** on **Flutter `3.50.4` / Dart `3.14.4`**. Four user-facing tabs map to 6 feature modules (responsive shell and a11y contracts in [adaptive-responsive-layouts.md](./adaptive-responsive-layouts.md) and [accessibility-eaa-wcag22.md](./accessibility-eaa-wcag22.md)):
 
 | Tab | Feature Module(s) | Core Responsibilities |
 |---|---|---|
@@ -15,7 +15,7 @@ State management uses **Riverpod 3.x (`flutter_riverpod 3.4.x`, `Notifier`/`Asyn
 
 ## 2. REST OpenAPI 3.1 & WSS Ticket Auth
 
-- **Single source of truth:** DTOs generated from backend OpenAPI 3.1 (`utoipa 5.5`/`schemars 1.2`), verified against Dart in Gate 3. All JSON payloads use integer `"v": 1`.
+- **Single source of truth:** DTOs generated from backend OpenAPI 3.1 (`utoipa 6.0.0`/`schemars 1.2`, exported via `nuka-server admin export openapi` to `contracts/openapi.v1.json`), verified against Dart in Gate 3. All JSON payloads use integer `"v": 1`.
 - **REST conventions:** RFC 9457 Problem Details (`application/problem+json`, `X-Trace-Id`, 0 PII), `Idempotency-Key` on mutators, cursor pagination (`default=50, max=100`), zero cookies, zero CORS.
 - **TLS 1.3 + SPKI Pinning:** Pin both `spki_sha256_primary` and `spki_sha256_backup` (private CA with SAN `IP:`). Reject any TLS handshake whose presented SPKI mismatches before sending tokens.
 - **Access & Refresh Auth:** `PASETO v4.public` (`exp <= 15 min`). `POST /api/v1/auth/refresh` sends opaque refresh token (`30 d` family TTL) + `ES256` PoP signature (`"nuka-refresh-pop-v1\0"`).

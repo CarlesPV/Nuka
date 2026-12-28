@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Check client_flutter/ security posture, flavors, OFL fonts, and Android 16 KB ELF alignment.
+"""Check client_flutter/ security posture, flavors, OFL fonts, l10n hygiene, a11y bans,
+and Android 16 KB ELF alignment.
 
 Handles pre-code repositories cleanly (reports INFO and exits 0 if client_flutter/
 or built .so artifacts are not present yet). Fails non-zero on real violations.
@@ -8,6 +9,7 @@ or built .so artifacts are not present yet). Fails non-zero on real violations.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -24,6 +26,105 @@ REQUIRED_OFL_FONTS = (
     "JetBrainsMono",
 )
 
+BANNED_PUBSPEC_DEPS = (
+    ("flutter_rust_bridge", "forbidden Rust bridge dependency"),
+    ("google_fonts", "forbidden runtime font package"),
+    ("firebase_messaging", "forbidden FCM/fcm_blind dependency"),
+)
+
+FORBIDDEN_CHARS = {
+    "\u2014": "U+2014 (em-dash)",
+    "\u2013": "U+2013 (en-dash)",
+    "\u2713": "U+2713 (check mark)",
+}
+
+EMOJI_RE = re.compile(
+    "["
+    "\U0001F000-\U0001FAFF"
+    "\U00002600-\U000027BF"
+    "\U00002300-\U000023FF"
+    "\U00002B50-\U00002B55"
+    "\U0000FE0F"
+    "\U0000200D"
+    "]"
+)
+
+XML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+TEXT_SCALER_BAN_RE = re.compile(r"\bTextScaler\.noScaling\b")
+
+
+def strip_yaml_comments(text: str) -> str:
+    """Remove YAML # comments outside quoted strings while preserving newlines."""
+    out: list[str] = []
+    for line in text.splitlines():
+        in_quote: str | None = None
+        i = 0
+        res: list[str] = []
+        while i < len(line):
+            ch = line[i]
+            if in_quote is not None:
+                res.append(ch)
+                if ch == "\\" and in_quote == '"' and i + 1 < len(line):
+                    i += 1
+                    res.append(line[i])
+                elif ch == in_quote:
+                    in_quote = None
+            elif ch in ('"', "'"):
+                in_quote = ch
+                res.append(ch)
+            elif ch == "#":
+                break
+            else:
+                res.append(ch)
+            i += 1
+        out.append("".join(res))
+    return "\n".join(out)
+
+
+def strip_dart_comments(text: str) -> str:
+    """Remove Dart // and /* */ comments while preserving strings and newlines."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "/" and i + 1 < n and text[i + 1] == "/":
+            i += 2
+            while i < n and text[i] != "\n":
+                out.append(" ")
+                i += 1
+            continue
+        if ch == "/" and i + 1 < n and text[i + 1] == "*":
+            out.append("  ")
+            i += 2
+            while i < n:
+                if text[i] == "*" and i + 1 < n and text[i + 1] == "/":
+                    out.append("  ")
+                    i += 2
+                    break
+                out.append("\n" if text[i] == "\n" else " ")
+                i += 1
+            continue
+        if ch in ('"', "'"):
+            quote = text[i : i + 3] if text[i : i + 3] == ch * 3 else ch
+            out.append(quote)
+            i += len(quote)
+            while i < n:
+                if text[i] == "\\" and i + 1 < n:
+                    out.append(text[i : i + 2])
+                    i += 2
+                    continue
+                if text.startswith(quote, i):
+                    out.append(quote)
+                    i += len(quote)
+                    break
+                out.append(text[i])
+                i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
 
 def check_pubspec(flutter_dir: Path) -> tuple[list[str], list[str]]:
     errors: list[str] = []
@@ -33,11 +134,13 @@ def check_pubspec(flutter_dir: Path) -> tuple[list[str], list[str]]:
         notes.append("INFO: client_flutter/pubspec.yaml not present yet.")
         return errors, notes
 
-    text = pubspec.read_text(encoding="utf-8", errors="replace")
-    if re.search(r"^\s*flutter_rust_bridge\s*:", text, re.MULTILINE):
-        errors.append("ERROR: forbidden dependency 'flutter_rust_bridge' found in pubspec.yaml.")
-    if re.search(r"^\s*google_fonts\s*:", text, re.MULTILINE):
-        errors.append("ERROR: forbidden runtime font package 'google_fonts' found in pubspec.yaml.")
+    raw = pubspec.read_text(encoding="utf-8", errors="replace")
+    cleaned = strip_yaml_comments(raw)
+    for dep, desc in BANNED_PUBSPEC_DEPS:
+        if re.search(rf"^\s*{re.escape(dep)}\s*:", cleaned, re.MULTILINE):
+            errors.append(f"ERROR: {desc} '{dep}' found in pubspec.yaml.")
+    if re.search(r"\bfcm_blind\b", cleaned, re.IGNORECASE):
+        errors.append("ERROR: forbidden 'fcm_blind' reference found outside comments in pubspec.yaml.")
 
     fonts_dir = flutter_dir / "assets" / "fonts"
     if fonts_dir.is_dir():
@@ -68,16 +171,22 @@ def check_android_manifests(flutter_dir: Path) -> tuple[list[str], list[str]]:
 
     main_manifest = android_src / "main" / "AndroidManifest.xml"
     if main_manifest.is_file():
-        main_text = main_manifest.read_text(encoding="utf-8", errors="replace")
-        if 'android:allowBackup="false"' not in main_text:
-            errors.append(
-                f"ERROR: {main_manifest} must explicitly set android:allowBackup=\"false\"."
+        main_text = XML_COMMENT_RE.sub("", main_manifest.read_text(encoding="utf-8", errors="replace"))
+        for attr, expected_msg in (
+            ('android:allowBackup="false"', 'android:allowBackup="false"'),
+            ('android:usesCleartextTraffic="false"', 'android:usesCleartextTraffic="false"'),
+            ('android:fullBackupContent="false"', 'android:fullBackupContent="false"'),
+        ):
+            if attr not in main_text:
+                errors.append(f"ERROR: {main_manifest} must explicitly set {expected_msg}.")
+        if not errors:
+            notes.append(
+                'OK: main AndroidManifest.xml sets allowBackup="false", '
+                'usesCleartextTraffic="false", and fullBackupContent="false".'
             )
-        else:
-            notes.append("OK: main AndroidManifest.xml sets android:allowBackup=\"false\".")
 
     for manifest in manifests:
-        text = manifest.read_text(encoding="utf-8", errors="replace")
+        text = XML_COMMENT_RE.sub("", manifest.read_text(encoding="utf-8", errors="replace"))
         rel = manifest.relative_to(flutter_dir).as_posix().lower()
         if "play_store" in rel or "playstore" in rel:
             for perm in FORBIDDEN_PLAY_PERMS:
@@ -107,7 +216,8 @@ def check_flag_secure(flutter_dir: Path) -> tuple[list[str], list[str]]:
             continue
         for f in base.rglob("*"):
             if f.is_file() and f.suffix.lower() in exts:
-                content = f.read_text(encoding="utf-8", errors="replace")
+                raw = f.read_text(encoding="utf-8", errors="replace")
+                content = strip_dart_comments(raw)
                 if "FLAG_SECURE" in content:
                     found = True
                     break
@@ -115,9 +225,85 @@ def check_flag_secure(flutter_dir: Path) -> tuple[list[str], list[str]]:
             break
 
     if found:
-        notes.append("OK: FLAG_SECURE usage detected in client_flutter/.")
+        notes.append("OK: FLAG_SECURE usage detected in client_flutter/ (outside comments).")
     else:
         notes.append("WARN: FLAG_SECURE not detected yet (required for Pendientes & sensitive Ajustes).")
+    return errors, notes
+
+
+def check_arb_l10n(flutter_dir: Path) -> tuple[list[str], list[str]]:
+    errors: list[str] = []
+    notes: list[str] = []
+    l10n_dir = flutter_dir / "lib" / "l10n"
+    if not l10n_dir.is_dir():
+        notes.append("INFO: client_flutter/lib/l10n not present yet.")
+        return errors, notes
+
+    arb_files = sorted(l10n_dir.glob("*.arb"))
+    if not arb_files:
+        notes.append("INFO: no .arb files found in client_flutter/lib/l10n/.")
+        return errors, notes
+
+    keys_by_locale: dict[str, set[str]] = {}
+    for arb in arb_files:
+        raw = arb.read_text(encoding="utf-8", errors="replace")
+        rel = arb.relative_to(flutter_dir).as_posix()
+        for ch, label in FORBIDDEN_CHARS.items():
+            if ch in raw:
+                errors.append(f"ERROR: forbidden {label} in {rel}")
+        for m in EMOJI_RE.finditer(raw):
+            ch = m.group(0)
+            if ch not in FORBIDDEN_CHARS:
+                errors.append(f"ERROR: forbidden emoji U+{ord(ch):04X} in {rel}")
+                break
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            errors.append(f"ERROR: invalid JSON in {rel}: {exc}")
+            continue
+        if isinstance(data, dict):
+            msg_keys = {k for k in data.keys() if not k.startswith("@")}
+            locale_name = arb.stem
+            keys_by_locale[locale_name] = msg_keys
+
+    es_key = next((k for k in keys_by_locale if k.endswith("_es") or k == "es"), None)
+    en_key = next((k for k in keys_by_locale if k.endswith("_en") or k == "en"), None)
+    if es_key and en_key:
+        missing_in_en = sorted(keys_by_locale[es_key] - keys_by_locale[en_key])
+        missing_in_es = sorted(keys_by_locale[en_key] - keys_by_locale[es_key])
+        if missing_in_en:
+            errors.append(f"ERROR: .arb keys missing in {en_key}.arb: {missing_in_en}")
+        if missing_in_es:
+            errors.append(f"ERROR: .arb keys missing in {es_key}.arb: {missing_in_es}")
+        if not missing_in_en and not missing_in_es:
+            notes.append(f"OK: ES/EN .arb key parity verified ({len(keys_by_locale[es_key])} key(s)).")
+    else:
+        notes.append(f"INFO: scanned {len(arb_files)} .arb file(s); waiting for symmetric ES/EN pair.")
+
+    return errors, notes
+
+
+def check_text_scaler_ban(flutter_dir: Path) -> tuple[list[str], list[str]]:
+    errors: list[str] = []
+    notes: list[str] = []
+    lib_dir = flutter_dir / "lib"
+    if not lib_dir.is_dir():
+        return errors, notes
+
+    hits = 0
+    count = 0
+    for f in sorted(lib_dir.rglob("*.dart")):
+        if not f.is_file():
+            continue
+        count += 1
+        cleaned = strip_dart_comments(f.read_text(encoding="utf-8", errors="replace"))
+        for m in TEXT_SCALER_BAN_RE.finditer(cleaned):
+            hits += 1
+            lineno = cleaned.count("\n", 0, m.start()) + 1
+            rel = f.relative_to(flutter_dir).as_posix()
+            errors.append(f"ERROR: banned TextScaler.noScaling in {rel}:{lineno} (WCAG 1.4.4/1.4.10).")
+    if hits == 0:
+        notes.append(f"OK: zero TextScaler.noScaling across {count} Dart file(s) in client_flutter/lib/.")
     return errors, notes
 
 
@@ -197,7 +383,13 @@ def main() -> int:
     if not flutter_dir.is_dir():
         notes.append("INFO: client_flutter/ directory not present yet (pre-code state).")
     else:
-        for fn in (check_pubspec, check_android_manifests, check_flag_secure):
+        for fn in (
+            check_pubspec,
+            check_android_manifests,
+            check_flag_secure,
+            check_arb_l10n,
+            check_text_scaler_ban,
+        ):
             e, n = fn(flutter_dir)
             errors.extend(e)
             notes.extend(n)
@@ -215,7 +407,7 @@ def main() -> int:
     if errors:
         print(f"FAIL: {len(errors)} violation(s) detected.", file=sys.stderr)
         return 1
-    print("PASS: Flutter flavor, manifest, font, and ELF check completed.")
+    print("PASS: Flutter flavor, manifest, font, l10n, a11y, and ELF check completed.")
     return 0
 
 

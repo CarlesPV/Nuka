@@ -58,7 +58,7 @@ _RE_PEM_BLOCK = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 _RE_PEM_HEADER = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", re.IGNORECASE)
-_RE_PASETO = re.compile(r"\bv4\.(?:local|secret)\.[A-Za-z0-9_.\-+/=]{32,}")
+_RE_PASETO = re.compile(r"\bv4\.(?:local|secret|public)\.[A-Za-z0-9_.\-+/=]{32,}")
 _RE_GEMINI_KEY = re.compile(r"AIza[0-9A-Za-z_\-]{35}")
 _RE_GEMINI_ENV = re.compile(
     r"\bGEMINI_API_KEY\s*[:=]\s*[\"']?[^\s\"';,]+[\"']?",

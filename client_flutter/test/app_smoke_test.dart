@@ -1,17 +1,17 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nuka_client/app.dart';
 import 'package:nuka_client/core/theme/nuka_theme.dart';
 import 'package:nuka_client/core/theme/nuka_tokens.dart';
 
 void main() {
-  testWidgets('NukaApp defaults to light theme and renders all 4 canonical tabs', (
+  testWidgets('NukaApp defaults to light theme and renders all 4 canonical tabs (ES)', (
     tester,
   ) async {
     await tester.pumpWidget(
       const ProviderScope(
-        child: NukaApp(),
+        child: NukaApp(locale: Locale('es')),
       ),
     );
     await tester.pumpAndSettle();
@@ -23,6 +23,8 @@ void main() {
       materialApp.darkTheme?.scaffoldBackgroundColor,
       equals(NukaTokens.darkBg),
     );
+    expect(materialApp.highContrastTheme, isNotNull);
+    expect(materialApp.highContrastDarkTheme, isNotNull);
 
     expect(find.text('Inicio'), findsOneWidget);
     expect(find.text('Chat'), findsOneWidget);
@@ -45,8 +47,36 @@ void main() {
     expect(find.text('Estado de tu servidor'), findsOneWidget);
   });
 
-  test('NukaTheme builders expose expected light and dark backgrounds', () {
-    expect(NukaTheme.light().scaffoldBackgroundColor, equals(NukaTokens.lightBg));
-    expect(NukaTheme.dark().scaffoldBackgroundColor, equals(NukaTokens.darkBg));
+  testWidgets('NukaApp honors supported English locale without forced Spanish override', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: NukaApp(locale: Locale('en')),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Chat'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+  });
+
+  test('NukaApp locale resolution falls back to Spanish for unsupported locales', () {
+    const supported = [Locale('es'), Locale('en')];
+    expect(NukaApp.resolveSupportedLocale(const Locale('en', 'GB'), supported), equals(const Locale('en')));
+    expect(NukaApp.resolveSupportedLocale(const Locale('es', 'ES'), supported), equals(const Locale('es')));
+    expect(NukaApp.resolveSupportedLocale(const Locale('fr', 'FR'), supported), equals(const Locale('es')));
+    expect(NukaApp.resolveSupportedLocale(null, supported), equals(const Locale('es')));
+  });
+
+  test('NukaTheme builders expose expected light, dark, and WCAG 1.4.11 outline tokens', () {
+    final light = NukaTheme.light();
+    final dark = NukaTheme.dark();
+    expect(light.scaffoldBackgroundColor, equals(NukaTokens.lightBg));
+    expect(dark.scaffoldBackgroundColor, equals(NukaTokens.darkBg));
+    expect(light.colorScheme.outline, equals(NukaTokens.lightControlBorder));
+    expect(dark.colorScheme.outline, equals(NukaTokens.darkControlBorder));
   });
 }

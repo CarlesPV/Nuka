@@ -47,50 +47,161 @@ fn think_directive_regex() -> &'static Regex {
     })
 }
 
-/// Checks if `bytes[start..]` starts with `<think>` or `</think>` (ASCII case-insensitive,
-/// allowing optional ASCII whitespace before `>`). Returns `Some((is_closing, byte_len))`.
-fn match_think_tag(bytes: &[u8], start: usize) -> Option<(bool, usize)> {
-    if bytes.get(start) != Some(&b'<') {
-        return None;
-    }
-    let mut i = start + 1;
-    let is_closing = if bytes.get(i) == Some(&b'/') {
-        i += 1;
-        true
-    } else {
-        false
-    };
-    const TAG: &[u8] = b"think";
-    if bytes.len().saturating_sub(i) < TAG.len() {
-        return None;
-    }
-    if !bytes[i..i + TAG.len()].eq_ignore_ascii_case(TAG) {
-        return None;
-    }
-    i += TAG.len();
-    while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-        i += 1;
-    }
-    if bytes.get(i) == Some(&b'>') {
-        Some((is_closing, i + 1 - start))
-    } else {
-        None
+const MAX_THINK_ATTR_BYTES: usize = 512;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ThinkTagKind {
+    Open,
+    Close,
+    SelfClosing,
+}
+
+fn fold_tag_delim(ch: char) -> char {
+    match ch {
+        '\u{FF1C}' => '<',
+        '\u{FF1E}' => '>',
+        '\u{FF0F}' => '/',
+        '\u{00A0}' => ' ',
+        other => other,
     }
 }
 
-/// Strips 100% of `<think>...</think>` reasoning blocks (case-insensitive, multiline, nested, unclosed).
+fn is_tag_whitespace(ch: char) -> bool {
+    ch.is_ascii_whitespace() || ch == '\u{00A0}'
+}
+
+/// Reads the next non-invisible char at or after `*pos`, advancing `*pos` past it.
+fn next_non_invisible(input: &str, pos: &mut usize) -> Option<char> {
+    while *pos < input.len() {
+        let ch = input[*pos..].chars().next()?;
+        *pos += ch.len_utf8();
+        if !is_forbidden_invisible(ch) {
+            return Some(ch);
+        }
+    }
+    None
+}
+
+/// Checks if `input[start..]` starts with `<think ...>`, `<think/>`, or `</think>`
+/// (ASCII case-insensitive), tolerating forbidden invisible chars, fullwidth brackets/slash
+/// (`\u{FF1C}`, `\u{FF0F}`, `\u{FF1E}`), and NBSP (`\u{00A0}`) strictly inside the tag cursor.
+/// Requires a valid tag boundary (whitespace, `/`, or `>`) immediately after `think`.
+fn match_think_tag(input: &str, start: usize) -> Option<(ThinkTagKind, usize)> {
+    let mut pos = start;
+    let first = input[pos..].chars().next()?;
+    if fold_tag_delim(first) != '<' {
+        return None;
+    }
+    pos += first.len_utf8();
+
+    let after_open = next_non_invisible(input, &mut pos)?;
+    let (is_closing, first_letter) = if fold_tag_delim(after_open) == '/' {
+        (true, next_non_invisible(input, &mut pos)?)
+    } else {
+        (false, after_open)
+    };
+
+    const TAG: &[u8] = b"think";
+    let mut current = first_letter;
+    for (idx, &expected) in TAG.iter().enumerate() {
+        if !current.is_ascii() || current.to_ascii_lowercase() as u8 != expected {
+            return None;
+        }
+        if idx + 1 < TAG.len() {
+            current = next_non_invisible(input, &mut pos)?;
+        }
+    }
+
+    // Require an explicit tag boundary immediately after `think`.
+    let boundary = next_non_invisible(input, &mut pos)?;
+    let boundary_folded = fold_tag_delim(boundary);
+    if boundary_folded == '>' {
+        let kind = if is_closing {
+            ThinkTagKind::Close
+        } else {
+            ThinkTagKind::Open
+        };
+        return Some((kind, pos - start));
+    }
+    if boundary_folded == '/' {
+        if is_closing {
+            return None;
+        }
+        while let Some(ch) = next_non_invisible(input, &mut pos) {
+            let folded = fold_tag_delim(ch);
+            if is_tag_whitespace(folded) {
+                continue;
+            }
+            return (folded == '>').then_some((ThinkTagKind::SelfClosing, pos - start));
+        }
+        return None;
+    }
+    if !is_tag_whitespace(boundary_folded) {
+        return None;
+    }
+
+    if is_closing {
+        while let Some(ch) = next_non_invisible(input, &mut pos) {
+            let folded = fold_tag_delim(ch);
+            if is_tag_whitespace(folded) {
+                continue;
+            }
+            return (folded == '>').then_some((ThinkTagKind::Close, pos - start));
+        }
+        return None;
+    }
+
+    // Opening tag with optional attributes (bounded to avoid O(n^2) scanning on unclosed tags).
+    let attr_start = pos;
+    let mut quote: Option<char> = None;
+    while pos.saturating_sub(attr_start) <= MAX_THINK_ATTR_BYTES {
+        let ch = next_non_invisible(input, &mut pos)?;
+        let folded = fold_tag_delim(ch);
+        if let Some(q) = quote {
+            if ch == q {
+                quote = None;
+            }
+            continue;
+        }
+        match folded {
+            '"' | '\'' => quote = Some(folded),
+            '<' => return None,
+            '>' => return Some((ThinkTagKind::Open, pos - start)),
+            '/' => loop {
+                let saved = pos;
+                let Some(next_ch) = next_non_invisible(input, &mut pos) else {
+                    break;
+                };
+                let next_folded = fold_tag_delim(next_ch);
+                if is_tag_whitespace(next_folded) {
+                    continue;
+                }
+                if next_folded == '>' {
+                    return Some((ThinkTagKind::SelfClosing, pos - start));
+                }
+                pos = saved;
+                break;
+            },
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Strips 100% of `<think>...</think>` reasoning blocks (case-insensitive, multiline, nested,
+/// unclosed, attribute-bearing, self-closing, and invisible/fullwidth/NBSP obfuscated) without
+/// mutating benign characters outside matched tags.
 pub fn strip_thinking_blocks(input: &str) -> String {
-    let bytes = input.as_bytes();
     let mut out = String::with_capacity(input.len());
     let mut i = 0;
     let mut depth: usize = 0;
 
-    while i < bytes.len() {
-        if let Some((is_closing, tag_len)) = match_think_tag(bytes, i) {
-            if is_closing {
-                depth = depth.saturating_sub(1);
-            } else {
-                depth += 1;
+    while i < input.len() {
+        if let Some((kind, tag_len)) = match_think_tag(input, i) {
+            match kind {
+                ThinkTagKind::Open => depth = depth.saturating_add(1),
+                ThinkTagKind::Close => depth = depth.saturating_sub(1),
+                ThinkTagKind::SelfClosing => {}
             }
             i += tag_len;
             continue;
@@ -187,6 +298,38 @@ mod tests {
         assert_eq!(strip_thinking_blocks("a</think>b"), "ab");
         assert_eq!(strip_thinking_blocks("a<think >x</think >b"), "ab");
         assert_eq!(strip_thinking_blocks("a<think_other>b"), "a<think_other>b");
+    }
+
+    #[test]
+    fn strips_obfuscated_attribute_and_self_closing_think_tags_preserving_outside_text() {
+        assert_eq!(
+            strip_thinking_blocks("a<thi\u{200B}nk>secret</thi\u{200B}nk>b"),
+            "ab"
+        );
+        assert_eq!(
+            strip_thinking_blocks("a\u{FF1C}think\u{FF1E}secret\u{FF1C}/think\u{FF1E}b"),
+            "ab"
+        );
+        assert_eq!(
+            strip_thinking_blocks("a\u{FF1C}think\u{FF1E}secret\u{FF1C}\u{FF0F}think\u{FF1E}b"),
+            "ab"
+        );
+        assert_eq!(
+            strip_thinking_blocks("a<think\u{00A0}>secret</think\u{00A0}>b"),
+            "ab"
+        );
+        assert_eq!(
+            strip_thinking_blocks("a<think id=\"1\">secret</think>b"),
+            "ab"
+        );
+        assert_eq!(strip_thinking_blocks("a<think/>b"), "ab");
+        assert_eq!(strip_thinking_blocks("a<think id=\"1\"/>b"), "ab");
+        assert_eq!(
+            strip_thinking_blocks(
+                "caf\u{00E9}\u{00A0}\u{FF1C}ok\u{FF1E} <think>x</think> \u{200B}\u{00F1}"
+            ),
+            "caf\u{00E9}\u{00A0}\u{FF1C}ok\u{FF1E}  \u{200B}\u{00F1}"
+        );
     }
 
     #[test]

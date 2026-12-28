@@ -22,6 +22,8 @@ CODE_PREFIXES = (
     "scripts/",
     "evals/",
     "migrations/",
+    "contracts/",
+    "assets/branding_v3/",
 )
 ROOT_MANIFESTS = {"Cargo.toml", "deny.toml", "justfile"}
 

@@ -2,7 +2,7 @@
 
 Implements the unified `nuka-<domain>-v1\0` standard from `DOC-ARQ-003` Section 5.1-5.2, Section 6.2-6.3 and `DOC-ING-004` Section 6.1. All integers are **big-endian** (`u16_be`, `u32_be`, `u64_be`) and variable strings are **length-prefixed** (`lp(s) = u32_be(len(s_utf8)) || s_utf8`).
 
-Libraries (`nuka-infra-common` features `crypto`, `ota`): RustCrypto (`aes-gcm`, `p256`, `ed25519-dalek 3.0`, `hmac`, `sha2`, `hkdf`, `zeroize`, `subtle`), `ring` (`pbkdf2`, `SystemRandom`), `bip39`, `base64` (direct `PASETO v4.public` on `ed25519-dalek`, 0 `pasetors`/`orion`), `x509-parser`, `serde_json_canonicalizer 0.4.1`.
+Libraries (`nuka-infra-common` features `crypto`, `ota`): RustCrypto (`aes-gcm`, `p256`, `ed25519-dalek 3.0`, `hmac`, `sha2`, `hkdf`, `zeroize`, `subtle` [`ConstantTimeEq` for all OTP/PASETO/HMAC/token comparisons]), `ring` (`pbkdf2`, `SystemRandom`), `bip39`, `base64` (direct `PASETO v4.public` on `ed25519-dalek`, 0 `pasetors`/`orion`), `x509-parser`, `serde_json_canonicalizer 0.4.1`, `open_strict_0600` (`O_NOFOLLOW`) for secret/key files.
 
 ## Root Seed and HKDF-SHA256 Key Hierarchy (`L = 32 B`)
 

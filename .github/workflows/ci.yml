@@ -37,6 +37,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Compute path-scoped job flags
         id: filter
@@ -89,7 +90,7 @@ jobs:
 
           echo "rust=$(match_any '^(core/|packs/|bins/|contracts/|prompts/|config/llama_presets.*\.ini$|Cargo\.(toml|lock)$|justfile$|\.cargo/|deny\.toml$|clippy\.toml$|rust-toolchain\.toml$|\.agents/skills/(nuka-architect-orchestrator/scripts/check_crate_dag|nuka-rust-core/scripts/check_rust_invariants)\.py$|scripts/(check_sql_clock_lint|check_hygiene|check_openapi_diff|test_check_openapi_diff|verify_models_lock)\.py$|scripts/check_server_rss\.sh$|models\.lock\.json$|docs/|design/|assets/)')" >> "$GITHUB_OUTPUT"
           echo "python=$(match_any '^(workers/|tools/|contracts/|prompts/|config/llama_presets.*\.ini$|evals/pyproject\.toml$|evals/uv\.lock$|scripts/(verify_py_licenses|verify_models_lock|check_openapi_diff|test_check_openapi_diff)\.py$|models\.lock\.json$|NOTICE$)')" >> "$GITHUB_OUTPUT"
-          echo "evals_js=$(match_any '^(evals/|scripts/.*\.sh$)')" >> "$GITHUB_OUTPUT"
+          echo "evals_js=$(match_any '^(evals/|prompts/|scripts/.*\.sh$)')" >> "$GITHUB_OUTPUT"
           echo "flutter=$(match_any '^(client_flutter/|contracts/|design/|assets/branding_v3/|\.agents/skills/nuka-flutter-client/scripts/check_flutter_elf16k_and_flavors\.py$|scripts/check_hygiene\.py$)')" >> "$GITHUB_OUTPUT"
 
   secret-scan:
@@ -100,6 +101,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Run gitleaks secret scan
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
@@ -121,6 +123,8 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Check if Cargo workspace is present
         id: cargo_present
@@ -221,6 +225,18 @@ jobs:
                 exit 1
               fi
             done
+            if [ "$crate" = "bins/nuka-tts-worker" ] && printf '%s\n' "$tree_out" | grep -Eq '\b(reqwest|bip39)\b'; then
+              echo "FAIL: reqwest or bip39 leaked into nuka-tts-worker"
+              exit 1
+            fi
+            if [ "$crate" = "bins/nuka-gpu-gateway" ] && printf '%s\n' "$tree_out" | grep -Eq '\b(bip39|ort)\b'; then
+              echo "FAIL: bip39 or ort leaked into nuka-gpu-gateway"
+              exit 1
+            fi
+            if [ "$crate" = "core/nuka-adapters-ai" ] && printf '%s\n' "$tree_out" | grep -Eq '\bort\b'; then
+              echo "FAIL: ort leaked into nuka-adapters-ai"
+              exit 1
+            fi
           done
 
       - name: Run cargo-deny (flags strictly before check) and cargo-audit
@@ -261,8 +277,11 @@ jobs:
           cargo nextest run -p nuka-infra-common --features crypto,http-client
           cargo nextest run -p nuka-adapters-sqlcipher --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec
           cargo nextest run -p nuka-server --no-default-features --features sku-personal
+          mkdir -p evals/reports
           cargo llvm-cov --no-report -p nuka-domain -p nuka-ports -p nuka-application
           cargo llvm-cov report --summary-only
+          cargo llvm-cov report --json --output-path evals/reports/cov_core.json
+          python3 .agents/skills/nuka-qa-testing/scripts/check_coverage_thresholds.py --rust-json evals/reports/cov_core.json --allow-missing-bucket
 
   python-workers-and-licenses:
     name: Python workers, SAST, CVEs, and license audit
@@ -279,6 +298,8 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -348,6 +369,8 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 26 LTS
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -390,12 +413,14 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Flutter SDK
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
-          flutter-version: "3.38.2"
+          flutter-version: "3.50.4"
           cache: true
 
       - name: Analyze and test Flutter client

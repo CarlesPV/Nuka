@@ -3,7 +3,7 @@
 ## `restic` 3-2-1 Backups (Zero Indefinite WORM)
 
 - **Tool:** `restic` (`BSD-2-Clause`). Never use indefinite WORM locks (would violate RGPD Art. 17 erasure).
-- **Atomic Snapshot Bundle:** Under the `RwLock` writer barrier, capture SQLCipher `Online Backup API` snapshot of `nuka_vault.db` + matching `vault_header.json` + all referenced `STREAM` (`NUKB`) blobs. (`nuka_ephemeral.db` is excluded.)
+- **Atomic Snapshot Bundle:** Under the `RwLock` writer barrier, capture SQLCipher `Online Backup API` snapshot of `nuka_vault.db` + matching `vault_header.json` + all referenced `STREAM` (`NUKB`) blobs. (**Both `nuka_ephemeral.db*` AND `nuka_ephemeral.db.key`** are excluded.)
 - **Retention & RPO:**
   - **Personal (F3):** Daily backup, **`14 days`** retention, **`RPO <= 24 h`**, best-effort availability.
   - **B2B SME (F4.0):** Hourly encrypted off-box replication, **`30 days`** retention, **`RPO <= 1 h`**.

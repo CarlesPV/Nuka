@@ -42,7 +42,9 @@ impl RevocationCache {
         let mut guard = self.state.write().unwrap_or_else(|e| e.into_inner());
         guard
             .tenant_epochs
-            .insert(tenant_id.as_str().to_owned(), epoch);
+            .entry(tenant_id.as_str().to_owned())
+            .and_modify(|e| *e = (*e).max(epoch))
+            .or_insert(epoch);
     }
 
     pub fn revoke_device(&self, device_id: &DeviceId) {
@@ -79,11 +81,11 @@ impl RevocationCache {
         if state.revoked_sessions.contains(session_id.as_str()) {
             return Err(DomainError::Forbidden("session revoked".to_owned()));
         }
-        let current_epoch = state
-            .tenant_epochs
-            .get(tenant_id.as_str())
-            .copied()
-            .unwrap_or(0);
+        let Some(&current_epoch) = state.tenant_epochs.get(tenant_id.as_str()) else {
+            return Err(DomainError::Forbidden(
+                "tenant auth_epoch not loaded".to_owned(),
+            ));
+        };
         if token_auth_epoch != current_epoch {
             return Err(DomainError::Forbidden("stale tenant auth_epoch".to_owned()));
         }
@@ -155,14 +157,34 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_cache_starts_at_epoch_zero() {
+    fn default_cache_fails_closed_for_unknown_tenant_and_prevents_epoch_downgrade() {
         let cache = RevocationCache::default();
         let t = TenantId::new("t0").unwrap();
         let u = UserId::new("u0").unwrap();
         let d = DeviceId::new("d0").unwrap();
         let s = SessionId::new("s0").unwrap();
-        assert!(cache.check_access(&t, &u, &d, &s, 0).is_ok());
+        assert!(matches!(
+            cache.check_access(&t, &u, &d, &s, 0),
+            Err(DomainError::Forbidden(ref msg)) if msg == "tenant auth_epoch not loaded"
+        ));
+        assert!(matches!(
+            cache.check_access(&t, &u, &d, &s, 1),
+            Err(DomainError::Forbidden(ref msg)) if msg == "tenant auth_epoch not loaded"
+        ));
+
+        cache.set_tenant_auth_epoch(&t, 3);
+        assert!(cache.check_access(&t, &u, &d, &s, 3).is_ok());
+        assert!(cache.check_access(&t, &u, &d, &s, 2).is_err());
+
+        // Attempted downgrade must be ignored (monotonic epoch).
+        cache.set_tenant_auth_epoch(&t, 1);
+        assert!(cache.check_access(&t, &u, &d, &s, 3).is_ok());
         assert!(cache.check_access(&t, &u, &d, &s, 1).is_err());
+
+        // Upgrade succeeds.
+        cache.set_tenant_auth_epoch(&t, 4);
+        assert!(cache.check_access(&t, &u, &d, &s, 4).is_ok());
+        assert!(cache.check_access(&t, &u, &d, &s, 3).is_err());
     }
 
     #[test]

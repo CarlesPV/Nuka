@@ -1,6 +1,6 @@
 # Module: `nuka-infra-common` (`core/nuka-infra-common`)
 
-- **Status:** `G4-PASS` (`crypto` + `http-client` features, direct `PASETO v4.public` on `ed25519-dalek 3.0`, `SafeHttpClient` 6 profiles incl. `WgInternalPinned` SPKI+mTLS, `RedactingJsonLayer`, `NuktLedger::verify_and_read_records`/`from_verified_bytes`; 44 tests, `83.67%` line coverage)
+- **Status:** `G4-PASS` (`#![deny(unsafe_code)]`, `crypto` + `http-client` features, direct `PASETO v4.public`, `SafeHttpClient` 6 profiles + `.no_proxy()`/timeouts/`read_bounded_bytes`/custom header strip, `RedactingJsonLayer`, `NuktLedger`; 47 tests)
 - **Owner Skill:** `nuka-crypto-storage`
 - **Phase:** `F0` Step 3 (`c2pa`, `ota`, `otel` declared empty in F0-F3; activated in F4.0)
 - **Requirements:** `RNF-07, RNF-08, RNF-09, RNF-13, RLEG-04, RLEG-05, RLEG-06`
@@ -39,4 +39,4 @@ Shared cross-cutting infrastructure behind 5 orthogonal Cargo features (`default
 ## Tests & Gates
 - TDD/proptest suites: `core/nuka-infra-common/tests/step3_crypto_tdd.rs`, `core/nuka-infra-common/tests/step3_http_client_tdd.rs`, `core/nuka-infra-common/tests/wg_mtls_spki_tdd.rs` (10 loopback TLS 1.3 mTLS + SPKI tests; plus `.proptest-regressions`)
 - Deny check: `--no-default-features --features crypto,http-client` (F0-F3)
-- Test count & measured coverage: `44` tests passing, `83.67%` line coverage (`http_client.rs` `80.80%`; target `>= 75%`)
+- Test count & measured coverage: `47` tests passing (target `>= 75%`)

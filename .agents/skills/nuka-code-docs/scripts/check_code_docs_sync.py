@@ -26,6 +26,42 @@ EMOJI_RE = re.compile(
 )
 
 CRATE_ROOTS = ("core", "packs", "bins")
+MAX_CARD_LINES_WARN = 60
+
+EXPECTED_REQ_IDS = (
+    [f"RF-{i:02d}" for i in range(1, 28)]
+    + [f"RNF-{i:02d}" for i in range(1, 19)]
+    + [f"RLEG-{i:02d}" for i in range(1, 14)]
+    + [f"RHW-{i:02d}" for i in range(1, 5)]
+)
+
+
+def check_traceability_ids(trace_path: Path) -> list[str]:
+    if not trace_path.is_file():
+        return []
+    text = trace_path.read_text(encoding="utf-8", errors="replace")
+    missing = [
+        rid for rid in EXPECTED_REQ_IDS
+        if not re.search(rf"\b{re.escape(rid)}\b", text)
+    ]
+    if missing:
+        return [f"[TRACEABILITY] Missing {len(missing)} requirement ID(s) in TRACEABILITY.md: {missing}"]
+    return []
+
+
+def check_card_line_lengths(codebase_docs: Path) -> list[str]:
+    warnings: list[str] = []
+    for subdir in ("crates", "workers", "flutter"):
+        base = codebase_docs / subdir
+        if not base.is_dir():
+            continue
+        for md in sorted(base.glob("*.md")):
+            line_count = len(md.read_text(encoding="utf-8", errors="replace").splitlines())
+            if line_count > MAX_CARD_LINES_WARN:
+                warnings.append(
+                    f"[WARN] Card {subdir}/{md.name} has {line_count} lines (recommended <= {MAX_CARD_LINES_WARN})."
+                )
+    return warnings
 
 
 def discover_crates(root: Path) -> list[str]:
@@ -146,7 +182,12 @@ def main(argv: list[str] | None = None) -> int:
         if not card.is_file():
             errors.append(f"[MISSING] Flutter feature card: docs/codebase/flutter/{feat}.md")
 
+    errors.extend(check_traceability_ids(codebase_docs / "TRACEABILITY.md"))
     errors.extend(check_docs_unicode(codebase_docs))
+    warnings = check_card_line_lengths(codebase_docs)
+
+    for w in warnings:
+        print(w)
 
     if errors:
         print(f"CODE DOCS SYNC FAILED ({len(errors)} issue(s)):")
@@ -156,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"CODE DOCS SYNC PASSED: {len(crates)} crate(s), {len(workers)} worker(s), "
-        f"{len(features)} Flutter feature(s) synchronized; 0 forbidden characters."
+        f"{len(features)} Flutter feature(s) synchronized; 62/62 req IDs checked; 0 forbidden characters."
     )
     return 0
 

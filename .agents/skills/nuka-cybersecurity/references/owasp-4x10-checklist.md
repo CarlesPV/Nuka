@@ -13,7 +13,7 @@ Source of truth: `docs/04_Ingenieria_Seguridad_y_QA.md` section 4.1, `docs/03_Do
 | `LLM05` | Improper Output Handling | `ASI02`, `MCP05` | 100% `<think>...</think>` strip before persistence/UI; AST Markdown (`pulldown-cmark`/Flutter) blocking raw HTML, remote `<img>`, `[ref]`, `data:`, `javascript:`, `file://`, `mailto:body= >= 256 B`; zero shell/HTML eval. |
 | `LLM06` | Excessive Agency | `ASI02`, `ASI09`, `MCP02` | Authoritative L0-L3 matrix in Rust, hardware `ES256` DER low-S on L3, `APPROVE_EDITED` HTTP `422` RFC 7396 (PII in `cloud_byo`/`search.query`/`pack-search.*`; CRLF/recipients immutable everywhere). |
 | `LLM07` | System Prompt Leakage | `ASI01`, `ASI07` | Dynamic CSPRNG `NUKA_CANARY` (fail-closed if missing) checked in plain, Base64/Base64URL, Hex, ROT13, reversed, and single/double URL-decode; `<think>` stripping. |
-| `LLM08` | Vector and Embedding Weaknesses | `ASI06`, `MCP10` | Strict `vec0` (`vec_int8`) + `FTS5` isolation via `ScopedUserCtx` (`tenant_id`, `owner_user_id`, `is_tainted`), composite FKs, `AFTER DELETE` trigger -> atomic `vec0` shadow swap + `secure_delete = ON`, `0.0%` leak on 50k benchmark. |
+| `LLM08` | Vector and Embedding Weaknesses | `ASI06`, `MCP10` | Strict `vec0` (`vec_int8`, `xRename = 0` in-place `BEGIN IMMEDIATE` + `Zeroizing<Vec<u8>>` rebuild) + `FTS5` isolation via `ScopedUserCtx` (`tenant_id`, `owner_user_id`, `is_tainted`), composite FKs, `AFTER DELETE` trigger + `secure_delete = ON`, `0.0%` leak on 50k benchmark. |
 | `LLM09` | Misinformation | `ASI09` | Grounded RAG with citations `[Doc - p.X - §Y]`; Gate 4 `DeepEval` (`Faithfulness >= 0.90`, `ContextualPrecision >= 0.85`) using cross-family judge `:8082`; insufficient/contradictory context handling. |
 | `LLM10` | Unbounded Consumption | `ASI08`, `MCP10` | `max_tool_steps <= 6`, `reasoning-budget = 1024`, quotas `<= 10 L1/min` and `<= 6 L2/min`, GPU semaphore, cgroup v2 `MemoryMax`/`TasksMax`, `RLIMIT_FSIZE=0`, RAM arbiter (`HTTP 503` if `< 1.5 GB`). |
 
@@ -59,7 +59,7 @@ Source of truth: `docs/04_Ingenieria_Seguridad_y_QA.md` section 4.1, `docs/03_Do
 | `API6` | Sensitive Business Flow Abuse | `Idempotency-Key` (TTL `24 h`) on mutators, 1-use CSPRNG `challenge_nonce` on L3/`INQUIRY`, `EXECUTING_L3` (`120 s`) lease with no blind retry, signed `RECONCILED_NOT_EXECUTED`. |
 | `API7` | SSRF | `SafeHttpClient` 6 isolated profiles, IP pinning on `connect`, per-hop redirect re-validation, `Authorization` stripped cross-origin, full IPv4/IPv6 deny list. |
 | `API8` | Security Misconfiguration | CORS disabled, zero cookies, `nosniff`/`no-store`/`no-referrer`/HSTS headers, `/metrics` only on `127.0.0.1:8445`, `eval-harness` compiled off in `release`, AppArmor `/etc/apparmor.d/bwrap-userns-restrict`. |
-| `API9` | Improper Inventory Management | Closed OpenAPI 3.1 contract (`utoipa` + `openapi-diff`), integer version `"v": 1`, release DAST confirming `HTTP 404` on `/test/agent-turn` and `/v1/chat/completions`. |
+| `API9` | Improper Inventory Management | Closed OpenAPI 3.1 contract (`utoipa 6.0.0` + `scripts/check_openapi_diff.py`), integer version `"v": 1`, release DAST confirming `HTTP 404` on `/test/agent-turn` and `/v1/chat/completions`. |
 | `API10` | Unsafe Consumption of APIs | External API / MCP Class B responses enter as `TERCEROS` (`is_tainted = 1`), traverse Barrier 1, validate schemas, never trigger autonomous L2/L3 or Layer 2 writes. |
 
 ## 5. STRIDE Threat Model & ISO Mapping

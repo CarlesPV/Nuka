@@ -7,11 +7,12 @@ description: Audits Nuka v5.4.0 security posture across OWASP 4x10 (LLM, ASI, MC
 
 ## 1. Purpose and Activation
 
-Use this skill to perform independent **Gate 3** security audits and threat reviews for Nuka (`v5.4.0`, pre-code specification frozen pending Day-1 Spike). An agent that wrote the implementation MUST NOT self-audit under this skill.
+Use this skill to perform independent **Gate 3** security audits and threat reviews for Nuka (`v5.4.0`, `Day-1 Spike 5/5 PASS`, `F0 DONE`, `F1A Step 1 DONE`). An agent that wrote the implementation MUST NOT self-audit under this skill.
 
 Activate when:
 - Reviewing changes touching authentication (`PASETO v4.public`, `ES256`, QR PoP/SAS, `RwLock` revocation), authorization (`RBAC`, `ScopedUserCtx`, `ARSOLP`), L3 approvals, or `nuka-infra-common` (`crypto`, `http-client`).
-- Reviewing MCP servers/brokers (`ADR-010`), Barrier 1-6 prompt-injection controls, Markdown AST sanitizers, VLM/OCR pipelines, or `llama-server` KV isolation.
+- Reviewing `prompts/*.txt`, `models.lock.json`, `contracts/openapi.v1.json`, or `evals/generators/` (synthetic seeding isolation).
+- Reviewing MCP servers/brokers (`ADR-010`), Barrier 1-6 prompt-injection controls, Markdown AST sanitizers, VLM/OCR pipelines, or `llama-server` KV isolation (`body_model`, `0500 --slot-save-path`, router child netns isolation).
 - Running pre-release DAST checklists, CVE triage aligned to `SECURITY.md`, or repository hygiene audits.
 
 ## 2. Scope and Boundaries

@@ -167,7 +167,8 @@ fn copy_to_temp_sqlcipher_export(
         let _ = wal_checkpoint_truncate(&src_conn, true)?;
         let user_version: i32 = src_conn.query_row("PRAGMA user_version;", [], |r| r.get(0))?;
 
-        // 2. Attach brand-new empty temp DB and export directly via SQLCipher.
+        // 2. Pre-create temp DB with 0600 from byte 0, attach, and export directly via SQLCipher.
+        precreate_db_file_0600(tmp_path)?;
         let new_hex = Zeroizing::new(hex::encode(new_key));
         let escaped_tmp = sql_escape_path(tmp_path)?;
         let attach_sql = Zeroizing::new(format!(

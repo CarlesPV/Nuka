@@ -1,15 +1,15 @@
 # Nuka v5.4.0 Codebase Index
 
-Single-screen AI-first map of the live Phase 1A Step 1 monorepo on `feat/f1a-step1-llm-router` (branched from `develop` @ `602e3f0`; `feat/f0-openmetrics` merged & deleted).
+Single-screen AI-first map of the live Phase 1A monorepo on `fix/f1a-hardening-skills-a11y-versions` (branched from `develop` @ `a13f962`, with `feat/f1a-step1-llm-router` merged).
 Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.md`, `docs/03_Documento_de_Arquitectura.md`, `docs/04_Ingenieria_Seguridad_y_QA.md`.
 
 ## Phase & Spike Summary
 
 - **Spec Version:** `v5.4.0` (62 requirements: 27 `RF`, 18 `RNF`, 13 `RLEG`, 4 `RHW`)
-- **Current Phase:** `F1A` Step 1 (`nuka-adapters-ai`, `ContextBudget`, Router L0-L1, pinned `prompts/`, Playbook B generator) Gates 0-5 `PASS` on `feat/f1a-step1-llm-router` (branched from `develop` @ `602e3f0`; uncommitted pending user review); Day-1 Spike 5/5 gates `PASS`
-- **Toolchain:** Rust `1.100.1` (`edition = "2024"`, MSRV `1.92`, `global-min-publish-age = "7 days"`), CPython `3.14.4` (`uv`), Flutter `3.38.2` (CI pinned; `>=3.38.0`) / Dart `>=3.10.0`
+- **Current Phase:** `F1A` Step 1 (`nuka-adapters-ai`, `ContextBudget`, Router L0-L1, pinned `prompts/`, Playbook B generator) merged on `develop` @ `a13f962`; hardening/alignment pass active on `fix/f1a-hardening-skills-a11y-versions` ahead of `F1A` Step 2; Day-1 Spike 5/5 gates `PASS`
+- **Toolchain:** Rust `1.100.1` (`edition = "2024"`, MSRV `1.92`, `global-min-publish-age = "7 days"`), CPython `3.14.4` (`uv`), Flutter `3.50.4` (CI pinned) / Dart `3.14.4` / `flutter_riverpod ^3.5.0`
 - **Day-1 Spike Status:** SQLCipher+`sqlite-vec` `PASS` (upstream CVE note), LLM/SSM Canary `PASS` (`Qwen3.5-4B` CUDA `4137 MiB` `-c 4096` / `4253 MiB` `-c 8192`, `canary_leaked=false`, `erase_ok_mode=body_model`), `docling-slim` `FALLBACK_ACTIVATED`, `models.lock.json` `PASS_SPIKE_PINNED` (`28` entries w/ `8` pinned incl. `5` `prompts/*.txt`), WSL2 Sandbox `PASS` -> see [SPIKE_LOG.md](./SPIKE_LOG.md)
-- **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `utoipa 6.0.0` `MIT OR Apache-2.0`, `contracts/openapi.v1.json` frozen with additive `/metrics` OpenMetrics, release `nuka-server` idle `VmRSS = 16.69 MiB <= 192 MiB`, `just ci-pre-push` exit `0` with `199/199` workspace Rust tests + `2/2` nightly + `26` OpenAPI diff tests + `11` router golden validator tests + `28` Python parity/worker tests + `16` Flutter tests, `0 aws-lc-*`, `0` new external crates in `Cargo.lock`, `0` leaks via `gitleaks`)
+- **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `utoipa 6.0.0` `MIT OR Apache-2.0`, `contracts/openapi.v1.json` frozen with additive `/metrics` OpenMetrics, release `nuka-server` idle `VmRSS = 16.69 MiB <= 192 MiB`, `212/212` workspace Rust tests + `2/2` nightly + `26` OpenAPI diff tests + `12` router golden validator tests + `37` Python worker tests (`28` + `5` + `4`) + `23` Flutter tests + `8` operational memory tests, `0 aws-lc-*`, `0` leaks via `gitleaks`). Android Gradle/NDK and Windows CMake scaffolds remain pending the client build milestone.
 - **Operational Memory (Tier-2):** Live local coordination state in gitignored `.agents/state/` (`STATUS.md`, `state.json`, `events.jsonl`) managed by `.agents/scripts/project_memory.py` (`8/8` tests) + `SessionStart`/`PostToolUse`/`Stop` hooks (`nuka-project-memory` skill)
 
 ## Core Registry Docs
@@ -25,11 +25,11 @@ Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.m
 
 | Crate | Path | Status | Card |
 |---|---|---|---|
-| `nuka-domain` | `core/nuka-domain/` | `G4-PASS` (8 pure modules, Barrier 1, Markdown AST, PII scrubber, L0-L3, RFC 7396, `RevocationCache::with_checked_read_guard`; 44 tests, `92.99%` cov) | [crates/nuka-domain.md](./crates/nuka-domain.md) |
-| `nuka-ports` | `core/nuka-ports/` | `G4-PASS` (24 exact traits incl. required `LlmProvider::erase_slot` + 24 fakes incl. erase tracking; 4 tests, `83.23%` cov) | [crates/nuka-ports.md](./crates/nuka-ports.md) |
-| `nuka-infra-common` | `core/nuka-infra-common/` | `G4-PASS` (`crypto` + `http-client`, direct `PASETO v4.public`, `SafeHttpClient` 6 profiles, `RedactingJsonLayer`, `NuktLedger` exact append-only API; 44 tests, `83.67%` cov) | [crates/nuka-infra-common.md](./crates/nuka-infra-common.md) |
-| `nuka-application` | `core/nuka-application/` | `G4-PASS` (`#![forbid(unsafe_code)]`, `context_budget.rs`, `router.rs` L0-L1 + 1-retry local `enable_thinking` + `<untrusted_data_<nonce>>`; 25 tests, `95.96%` cov) | [crates/nuka-application.md](./crates/nuka-application.md) |
-| `nuka-adapters-sqlcipher` | `core/nuka-adapters-sqlcipher/` | `G4-PASS` (21+2/6+2 DDL, `vec0`+FTS5, `audit.rs`, `admin_ops.rs` incl. `collect_storage_metrics`, `reencrypt.rs` blind-index HMAC re-index, `DualStoragePool`; 41 normal + 2 nightly tests, `87.37%` cov) | [crates/nuka-adapters-sqlcipher.md](./crates/nuka-adapters-sqlcipher.md) |
+| `nuka-domain` | `core/nuka-domain/` | `G4-PASS` (8 pure modules, hardened Barrier 1, Markdown AST, TGSS PII scrubber, L0-L3, RFC 7396, fail-closed monotonic `RevocationCache`; 45 tests) | [crates/nuka-domain.md](./crates/nuka-domain.md) |
+| `nuka-ports` | `core/nuka-ports/` | `G4-PASS` (24 exact traits incl. required `LlmProvider::erase_slot` + 24 fakes incl. erase tracking; 4 tests) | [crates/nuka-ports.md](./crates/nuka-ports.md) |
+| `nuka-infra-common` | `core/nuka-infra-common/` | `G4-PASS` (`#![deny(unsafe_code)]`, `crypto` + `http-client`, direct `PASETO v4.public`, `SafeHttpClient` 6 profiles + `.no_proxy()`/timeouts/`read_bounded_bytes`, `RedactingJsonLayer`, `NuktLedger`; 47 tests) | [crates/nuka-infra-common.md](./crates/nuka-infra-common.md) |
+| `nuka-application` | `core/nuka-application/` | `G4-PASS` (`#![forbid(unsafe_code)]`, `context_budget.rs`, `router.rs` L0-L1 + required `NonceProvider` + `conversation_id` slot boundary + hard error propagation; 29 tests) | [crates/nuka-application.md](./crates/nuka-application.md) |
+| `nuka-adapters-sqlcipher` | `core/nuka-adapters-sqlcipher/` | `G4-PASS` (21+2/6+2 DDL, `vec0`+FTS5, unified `compute_seal_hash_hex`, idempotent `REENCRYPT_ALL` Phase 2/9, dynamic `SqlCipherAuditRepo`, atomic `NuktFileStore`, `O_NOFOLLOW`/`0600` ephemeral key; 46 normal + 2 nightly tests) | [crates/nuka-adapters-sqlcipher.md](./crates/nuka-adapters-sqlcipher.md) |
 | `nuka-adapters-ai` | `core/nuka-adapters-ai/` | `G4-PASS` (`#![deny(unsafe_code)]`, `llama_client.rs` loopback/`.no_proxy()`/`cache_prompt: false`/`erase_slot`, `api_key.rs` `0600`+`O_NOFOLLOW`, `models_lock.rs`, `preset_config.rs`; `0 ort`, `0 aws-lc-*`, 22 tests, `77.36%` cov) | [crates/nuka-adapters-ai.md](./crates/nuka-adapters-ai.md) |
 | `nuka-adapters-mcp` | `core/nuka-adapters-mcp/` | `PRE-CODE` (scaffold) | [crates/nuka-adapters-mcp.md](./crates/nuka-adapters-mcp.md) |
 | `nuka-adapters-push` | `core/nuka-adapters-push/` | `PRE-CODE` (scaffold) | [crates/nuka-adapters-push.md](./crates/nuka-adapters-push.md) |
@@ -53,7 +53,7 @@ Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.m
 
 | Unit | Path | Status | Card |
 |---|---|---|---|
-| `core` | `client_flutter/lib/core/` | `IMPL` (tokens, theme, `FLAG_SECURE`, mascot state, `api_v1_models.dart`, 16 Flutter tests) | [flutter/core.md](./flutter/core.md) |
+| `core` | `client_flutter/lib/core/` | `IMPL` (Flutter `3.50.4`/`Dart 3.14.4`/`flutter_riverpod 3.5.0`, WCAG 2.2 AA/AAA Palette A "Hielo" + `controlBorder` + high-contrast themes, adaptive M3 `NukaShell`, `FLAG_SECURE`, `api_v1_models.dart`, 23 Flutter tests) | [flutter/core.md](./flutter/core.md) |
 | `nuka_mascot` | `client_flutter/lib/features/nuka_mascot/` | `PRE-CODE` (UI scaffold) | [flutter/nuka_mascot.md](./flutter/nuka_mascot.md) |
 | `assistant_chat` | `client_flutter/lib/features/assistant_chat/` | `PRE-CODE` (UI scaffold) | [flutter/assistant_chat.md](./flutter/assistant_chat.md) |
 | `approvals_inbox` | `client_flutter/lib/features/approvals_inbox/` | `PRE-CODE` (UI scaffold) | [flutter/approvals_inbox.md](./flutter/approvals_inbox.md) |

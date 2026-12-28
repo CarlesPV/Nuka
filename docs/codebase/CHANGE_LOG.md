@@ -2,6 +2,21 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-28 - Pre-F1A-Step-2 Hardening, CI Parity, Valkey 9.2.2 & Version Alignment (`fix/f1a-hardening-skills-a11y-versions`)
+
+- **Requirements:** `RNF-04`, `RNF-08`, `RNF-13`, `RNF-15`, `RNF-16`, `RLEG-05`
+- **Summary:**
+  - Branched `fix/f1a-hardening-skills-a11y-versions` from `develop` @ `a13f962` (`feat/f1a-step1-llm-router` merged).
+  - `core/nuka-domain/`, `core/nuka-application/`, `core/nuka-infra-common/`, `core/nuka-adapters-sqlcipher/`: fixed `APPROVE_EDITED` benign `http://`/`https://` URI rejection, hardened `strip_thinking_blocks` lookahead (invisibles/fullwidth/NBSP/attributes), fixed TGSS `is_valid_spanish_ss` mod-97 rule, made `RevocationCache` fail-closed + monotonic, added `SlotBoundaryKey.conversation_id` + required `NonceProvider` + fail-fast LLM error propagation + dense-JSON/code token weighting + `rag_chunk_max_tokens` guard, added `SafeHttpClient` `.no_proxy()`/timeouts/`read_bounded_bytes`/custom header stripping, made `REENCRYPT_ALL` Phase 2 & 9 crash-resume idempotent, unified length-prefixed `compute_seal_hash_hex`, made `SqlCipherAuditRepo` derive per-epoch HMAC keys, hardened `NuktFileStore` non-mutating atomic persistence, added `O_NOFOLLOW`/`0600` ephemeral key read + `0600` precreate before `ATTACH` + `busy_timeout` before WAL + `#![deny(unsafe_code)]` on `nuka-infra-common`/`nuka-adapters-mcp`/`nuka-adapters-push` (`212/212` Rust workspace tests PASS).
+  - `client_flutter/`, `assets/branding_v3/`, `design/`: upgraded to `Flutter 3.50.4` / `Dart 3.14.4` / `flutter_riverpod 3.5.0` (`material_ui`/`cupertino_ui`), applied WCAG 2.2 AA/AAA Palette A "Hielo" + `controlBorder >= 3:1` + high-contrast themes + focus rings, built adaptive Material 3 `NukaShell` (`NavigationBar`/`NavigationRail`/`NavigationDrawer`, `Ctrl+1..4`, OS locale + reduced motion), fixed 200% `TextScaler` reflow on `assistant_chat`, and added `a11y_and_adaptive_test.dart` (`23/23` Flutter tests PASS, 0 analyzer issues).
+  - `.agents/skills/` (all 13 Nuka skills excl. `docx-generator`), `AGENTS.md`, `.agents/hooks/`, `.agents/scripts/`, `scripts/`: added 3 progressive-disclosure references (`accessibility-eaa-wcag22.md`, `adaptive-responsive-layouts.md`, `wcag22-aaa-and-eu-legal-ux.md`), aligned canonical versions & Day-1 Spike truth, fixed script bugs (`verify_models_lock_and_venvs.py` Windows crash, `symphonia-common`, `v4.public.`, `/etc/apparmor.d/bwrap-userns-restrict`), consolidated hygiene & SQL-clock scripts (`11/11` scripts PASS).
+  - `docker-compose.yml`: upgraded `valkey` to digest-pinned `valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c`.
+  - `.github/workflows/ci.yml`: pinned `flutter-version: "3.50.4"`, added `persist-credentials: false` to all 6 `actions/checkout` steps, added `prompts/` to the `evals_js` change filter, synced `cargo tree` banned-dep checks with `justfile` (`reqwest`/`bip39` in `nuka-tts-worker`, `bip39`/`ort` in `nuka-gpu-gateway`, `ort` in `nuka-adapters-ai`), and wired `cargo llvm-cov report --json` into `check_coverage_thresholds.py --rust-json evals/reports/cov_core.json --allow-missing-bucket`.
+  - `evals/generators/`: tightened `validate_router_golden.py` to enforce `requires_tools == (route == "MCP_AGENT")` and added negative unit tests in `test_router_golden_validator.py`.
+  - `docs/03_Documento_de_Arquitectura.md` & `docs/04_Ingenieria_Seguridad_y_QA.md`: surgical version alignment (`utoipa 6.0.0`, `rustls 0.23.49`, `tokio 1.54.2`, `Flutter 3.50.4`, `Dart 3.14.4`, `flutter_riverpod 3.5.x`).
+  - Gate 5 doc sync across `docs/codebase/{INDEX,SPIKE_LOG,INVARIANTS,CHANGE_LOG}.md`, `docs/codebase/crates/nuka-adapters-ai.md`, `README.md`, and `SECURITY.md` (resolved `openssl-src 300.6.1+3.6.3`, `models.lock.json` `28`/`8`/`20`, `INV-22` `16.69 MiB`, `LlamaRouterClient` async adapter note, `37` Python worker tests, active `F1A` status).
+- **Breaking Changes:** None.
+
 ## 2026-12-27 - Phase 1A Step 1: `nuka-adapters-ai`, `ContextBudget`, Router L0-L1, Pinned `prompts/` & Playbook B Generator (`feat/f1a-step1-llm-router`)
 
 - **Requirements:** `RF-01`, `RF-02` (`G4-PASS`), `RF-05`, `RNF-04`, `RNF-08` (`G4-PASS`), `RNF-15` (`G4-PASS`), `RNF-16` (`G4-PASS`)

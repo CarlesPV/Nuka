@@ -83,7 +83,7 @@ MoSCoW legend: `M` = Must (blocking in target phase), `S` = Should, `W` = Won't 
 | `RLEG-10` | CRA (`Reg. 2024/2847` + `2025/2392` + Class I contingency), 10-yr tech file, TUF `2-of-3`, SBOM per SKU, `SECURITY.md`, PLD (`2024/2853`) | M (W: B2C F4.x) | F0 / F4.0 / F4.x |
 | `RLEG-11` | DPIA/EIPD (Art. 9 & Art. 6.1.f), RAT, DPO review, ePrivacy/LSSI-CE, 100% BYO-OAuth | M | F2 |
 | `RLEG-12` | Workplace digital rights, algorithmic transparency (`ET 64.4.d`), LOPDGDD Arts. 87-89, DPA Art. 28, Arts. 33.5/34 | M | F4.0 (B2B) |
-| `RLEG-13` | Store policies (Google Play / Microsoft Store, `Win32 Authenticode` Flutter Win11 only), 16 KB ELF `Silero VAD`, WCAG 2.1 AA / EAA (`Dir. 2019/882`) | M (S: WCAG F4.0; W: EAA B2C F4.x) | F1C-core / F4.0 / F4.x |
+| `RLEG-13` | Store policies (Google Play / Microsoft Store, `Win32 Authenticode` Flutter Win11 only), 16 KB ELF `Silero VAD`, WCAG 2.2 AA/AAA / EN 301 549 / EAA (`Dir. 2019/882`) | M (S: WCAG F4.0; W: EAA B2C F4.x) | F1C-core / F4.0 / F4.x |
 
 ## Hardware, OS, Language & Push Requirements (RHW-01..RHW-04)
 

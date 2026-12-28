@@ -5,19 +5,19 @@ import 'package:flutter/services.dart';
 /// on sensitive screens (`Pendientes` and sensitive `Ajustes` subviews).
 class FlagSecureChannel {
   const FlagSecureChannel({
-    MethodChannel channel = const MethodChannel(channelName),
-  }) : _channel = channel;
+    this.channel = const MethodChannel(channelName),
+  });
 
   static const String channelName = 'com.nuka.client/security';
 
-  final MethodChannel _channel;
+  final MethodChannel channel;
 
   Future<void> setSecure(bool enabled) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       return;
     }
     try {
-      await _channel.invokeMethod<void>(
+      await channel.invokeMethod<void>(
         'setFlagSecure',
         <String, Object>{'enabled': enabled},
       );

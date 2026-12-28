@@ -143,6 +143,11 @@ def validate_dataset(path: Path) -> dict[str, object]:
         requires_tools = case.get("requires_tools")
         if not isinstance(requires_tools, bool):
             raise ValueError(f"Case {case_id!r} field 'requires_tools' must be boolean")
+        if requires_tools != (route == "MCP_AGENT"):
+            raise ValueError(
+                f"Case {case_id!r} field 'requires_tools' ({requires_tools}) must be "
+                f"{route == 'MCP_AGENT'} for route {route!r}"
+            )
 
         conf = case.get("expected_confidence_min_bps")
         if isinstance(conf, bool) or not isinstance(conf, int) or not (0 <= conf <= 10000):

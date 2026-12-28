@@ -1,6 +1,6 @@
 # Module: `nuka-adapters-sqlcipher` (`core/nuka-adapters-sqlcipher`)
 
-- **Status:** `G4-PASS` (`feat/f0-openmetrics`; `41` normal + `2/2` nightly section 2.2 tests passing, `87.37%` line coverage)
+- **Status:** `G4-PASS` (`46` normal + `2/2` nightly section 2.2 tests passing; idempotent `REENCRYPT_ALL` Phase 2/9, dynamic per-epoch `SqlCipherAuditRepo`, unified length-prefixed `compute_seal_hash_hex`, atomic non-mutating `NuktFileStore`, `O_NOFOLLOW`/`0600` ephemeral key, `0600` precreate before `ATTACH`, `busy_timeout` before WAL)
 - **Owner Skill:** `nuka-crypto-storage`
 - **Phase:** `F0` closeout (chained audit, admin ops, `collect_storage_metrics`, blind-index re-indexing & nightly stress tests done)
 - **Requirements:** `RF-09, RF-11, RF-13, RNF-05, RNF-07, RNF-12, RLEG-04, RLEG-05`
@@ -42,4 +42,4 @@ Dual encrypted SQLCipher storage adapter (`nuka_vault.db` + `nuka_ephemeral.db`)
 ## Tests & Gates
 - 7 integration TDD suites (`core/nuka-adapters-sqlcipher/tests/` + `common/mod.rs`): `step4_schema_invariants_tdd.rs`, `step4_forensic_vec_fts_tdd.rs`, `step4_pool_rekey_dr_tdd.rs`, `step4_reencrypt_nukt_ports_tdd.rs`, `step4_pool_repos_errors_tdd.rs`, `step5_audit_dr_nightly_tdd.rs` (incl. `#[ignore]` section 2.2 #3 `nightly_concurrency_stress_10s_backup_checkpoint_and_rekey` and #5 `nightly_heavy_reencrypt_all_multi_blob_and_resume`), `step6_metrics_storage_tdd.rs` (`3/3` tests), plus `error.rs` unit test
 - Gate 3A/3B audits: `PASS` (0 Critical, 0 High, 0 Medium; `18/18` `cargo-deny` PASS; `gitleaks` 0 leaks; 0 forbidden chars; SQL clock lint clean)
-- Gate 4: `41` normal + `2/2` nightly section 2.2 stress tests passing (0 flakiness), `87.37%` line coverage (target `>= 75%`); both `bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec` and `ci-system-sqlite` clean; full `just ci-pre-push` exit `0`
+- Gate 4: `46` normal + `2/2` nightly section 2.2 stress tests passing (0 flakiness; target `>= 75%`); both `bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec` and `ci-system-sqlite` clean

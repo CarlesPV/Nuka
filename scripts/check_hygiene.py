@@ -37,7 +37,7 @@ EMOJI_RANGES = (
     (0x2700, 0x27BF),
 )
 
-TEXT_EXTS = {".md", ".txt", ".html", ".htm", ".css", ".js", ".json", ".svg", ".yaml", ".yml", ".toml", ".ini"}
+TEXT_EXTS = {".md", ".txt", ".html", ".htm", ".css", ".js", ".json", ".svg", ".yaml", ".yml", ".toml", ".ini", ".arb"}
 ROOT_LEGAL_FILES = (
     "LICENSE",
     "NOTICE",
@@ -134,7 +134,7 @@ def main() -> int:
     scanned_text = 0
     scanned_html = 0
 
-    for dname in ("docs", "design", "assets"):
+    for dname in ("docs", "design", "assets", "client_flutter/lib/l10n"):
         target_dir = root / dname
         if not target_dir.is_dir():
             continue

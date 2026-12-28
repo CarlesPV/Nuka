@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Verify 1:1 token parity (tokens.json <-> nuka_tokens.dart), WCAG contrast,
+"""Verify 1:1 token parity (tokens.json <-> nuka_tokens.dart), byte-identical Flutter
+token copy, WCAG 2.2 contrast across all surfaces (incl. surface2 and controlBorder),
 nuka_mascot_state_machine.json schema, SVG icon count, design/ HTML CSP, and
-zero forbidden Unicode (U+2014, U+2013, U+2713).
+zero forbidden Unicode (U+2014, U+2013, U+2713, emojis) incl. client_flutter/lib/l10n/*.arb.
 """
 
 from __future__ import annotations
@@ -50,6 +51,17 @@ FORBIDDEN_CHARS = {
     "\u2713": "U+2713 (check mark)",
 }
 
+EMOJI_RE = re.compile(
+    "["
+    "\U0001F000-\U0001FAFF"
+    "\U00002600-\U000027BF"
+    "\U00002300-\U000023FF"
+    "\U00002B50-\U00002B55"
+    "\U0000FE0F"
+    "\U0000200D"
+    "]"
+)
+
 DART_HEX_RE = re.compile(
     r"static\s+const\s+Color\s+(\w+)\s*=\s*Color\(0x([0-9A-Fa-f]{8})\);"
 )
@@ -91,12 +103,36 @@ def normalize_json_color(val: str) -> str | None:
     return None
 
 
+def _parse_rgb_tuple(color_str: str) -> tuple[int, int, int, float]:
+    s = color_str.strip()
+    if s.startswith("#"):
+        h = s.lstrip("#")
+        return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), 1.0
+    m = CSS_RGBA_RE.match(s)
+    if m:
+        return int(m.group(1)), int(m.group(2)), int(m.group(3)), float(m.group(4))
+    raise ValueError(f"Unsupported color format: {color_str!r}")
+
+
+def composite_over(fg_str: str, bg_hex: str) -> str:
+    """Alpha-composite an rgba/hex color over an opaque hex background."""
+    fr, fg, fb, fa = _parse_rgb_tuple(fg_str)
+    if fa >= 1.0:
+        return f"#{fr:02X}{fg:02X}{fb:02X}"
+    br, bg, bb, _ = _parse_rgb_tuple(bg_hex)
+    r = round(fr * fa + br * (1.0 - fa))
+    g = round(fg * fa + bg * (1.0 - fa))
+    b = round(fb * fa + bb * (1.0 - fa))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
 def rel_luminance(hex_rgb: str) -> float:
     h = hex_rgb.lstrip("#")
     r, g, b = (int(h[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
 
     def lin(c: float) -> float:
-        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+        # IEC 61966-2-1 / WCAG 2.x exact threshold 0.04045
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
     return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 
@@ -136,6 +172,22 @@ def check_tokens_parity_and_wcag(repo_root: Path) -> tuple[list[str], list[str]]
 
     tokens = json.loads(tokens_path.read_text(encoding="utf-8"))
     dart_colors, dart_aliases = parse_dart_colors(dart_path)
+
+    # Assert byte-identical parity with client_flutter/lib/core/theme/nuka_tokens.dart if present
+    flutter_dart_path = repo_root / "client_flutter" / "lib" / "core" / "theme" / "nuka_tokens.dart"
+    if flutter_dart_path.is_file():
+        src_bytes = dart_path.read_bytes()
+        dst_bytes = flutter_dart_path.read_bytes()
+        if src_bytes != dst_bytes:
+            errors.append(
+                "ERROR: assets/branding_v3/nuka_tokens.dart and "
+                "client_flutter/lib/core/theme/nuka_tokens.dart are NOT byte-identical."
+            )
+        else:
+            notes.append(
+                "OK: byte-identical parity between assets/branding_v3/nuka_tokens.dart "
+                "and client_flutter/lib/core/theme/nuka_tokens.dart."
+            )
 
     expected_pairs: dict[str, str] = {}
     for k, v in tokens.get("semanticAccents", {}).items():
@@ -203,26 +255,64 @@ def check_tokens_parity_and_wcag(repo_root: Path) -> tuple[list[str], list[str]]
         f"(hex + rgba) and {len(dart_aliases)} alias(es)."
     )
 
-    # Verify WCAG contrast on core text and mascot FX
+    # Verify WCAG 2.2 AA contrast across ALL surfaces incl. surface2, semantic pairs, userBubble, and controlBorder
+    text_checks_count = 0
+    for theme_name in ("light", "dark"):
+        t = tokens["themes"][theme_name]
+        surfaces = ("bg", "cardSolid", "surface", "surface2")
+        for surf in surfaces:
+            surf_hex = t[surf]
+            for fg_key in ("fg", "fgSecondary", "muted", "primary", "warmAccent"):
+                ratio = contrast_ratio(t[fg_key], surf_hex)
+                text_checks_count += 1
+                if ratio < 4.5:
+                    errors.append(
+                        f"ERROR: WCAG AA text fail {theme_name} {fg_key} ({t[fg_key]}) / "
+                        f"{surf} ({surf_hex}): {ratio:.2f}:1 < 4.50:1"
+                    )
+
+        # Button primary foreground on primary
+        r_btn = contrast_ratio(t["primaryFg"], t["primary"])
+        text_checks_count += 1
+        if r_btn < 4.5:
+            errors.append(
+                f"ERROR: WCAG AA text fail {theme_name} primaryFg/primary: {r_btn:.2f}:1 < 4.50:1"
+            )
+
+        # User bubble pair
+        r_bub = contrast_ratio(t["userBubbleFg"], t["userBubbleBg"])
+        text_checks_count += 1
+        if r_bub < 4.5:
+            errors.append(
+                f"ERROR: WCAG AA text fail {theme_name} userBubbleFg/userBubbleBg: {r_bub:.2f}:1 < 4.50:1"
+            )
+
+        # Semantic warn/danger/ok fg on composited semantic bg (over base bg)
+        for sem in ("warn", "danger", "ok"):
+            sem_fg = t[f"{sem}Fg"]
+            sem_bg = composite_over(t[f"{sem}Bg"], t["bg"])
+            r_sem = contrast_ratio(sem_fg, sem_bg)
+            text_checks_count += 1
+            if r_sem < 4.5:
+                errors.append(
+                    f"ERROR: WCAG AA text fail {theme_name} {sem}Fg ({sem_fg}) / "
+                    f"{sem}Bg ({sem_bg}): {r_sem:.2f}:1 < 4.50:1"
+                )
+
+        # Non-text UI control border (>= 3.0:1 across all surfaces incl. surface2)
+        if "controlBorder" in t:
+            cb_hex = t["controlBorder"]
+            for surf in surfaces:
+                r_cb = contrast_ratio(cb_hex, t[surf])
+                text_checks_count += 1
+                if r_cb < 3.0:
+                    errors.append(
+                        f"ERROR: WCAG non-text fail {theme_name} controlBorder ({cb_hex}) / "
+                        f"{surf} ({t[surf]}): {r_cb:.2f}:1 < 3.00:1"
+                    )
+
     light = tokens["themes"]["light"]
     dark = tokens["themes"]["dark"]
-    text_checks = [
-        ("light fg/bg", light["fg"], light["bg"], 4.5),
-        ("light fgSecondary/bg", light["fgSecondary"], light["bg"], 4.5),
-        ("light muted/bg", light["muted"], light["bg"], 4.5),
-        ("light primary/cardSolid", light["primary"], light["cardSolid"], 4.5),
-        ("light primaryFg/primary", light["primaryFg"], light["primary"], 4.5),
-        ("dark fg/bg", dark["fg"], dark["bg"], 4.5),
-        ("dark fgSecondary/bg", dark["fgSecondary"], dark["bg"], 4.5),
-        ("dark muted/bg", dark["muted"], dark["bg"], 4.5),
-        ("dark primary/bg", dark["primary"], dark["bg"], 4.5),
-        ("dark primaryFg/primary", dark["primaryFg"], dark["primary"], 4.5),
-    ]
-    for label, fg, bg, min_ratio in text_checks:
-        ratio = contrast_ratio(fg, bg)
-        if ratio < min_ratio:
-            errors.append(f"ERROR: WCAG text fail {label}: {ratio:.2f}:1 < {min_ratio}:1")
-
     for fx_k, fx_hex in light["mascotFx"].items():
         for bg in ("#F3EEE7", "#F5F0E9", "#E5DDD2"):
             ratio = contrast_ratio(fx_hex, bg)
@@ -235,7 +325,9 @@ def check_tokens_parity_and_wcag(repo_root: Path) -> tuple[list[str], list[str]]
             if ratio < 3.0:
                 errors.append(f"ERROR: WCAG FX fail dark.{fx_k} on {bg}: {ratio:.2f}:1 < 3.0:1")
 
-    notes.append("OK: verified WCAG 2.1 AA text (>=4.5:1) and mascot FX (>=3.0:1) contrast.")
+    notes.append(
+        f"OK: evaluated {text_checks_count} WCAG 2.2 text/border contrast checks (incl. surface2) and mascot FX (>=3.0:1)."
+    )
     return errors, notes
 
 
@@ -320,8 +412,12 @@ def check_design_csp_and_unicode(repo_root: Path) -> tuple[list[str], list[str]]
                 )
     notes.append(f"OK: checked CSP script-src 'self' on {len(html_files)} HTML file(s) in design/ & assets/branding_v3/.")
 
-    scan_dirs = [design_dir, repo_root / "assets" / "branding_v3"]
-    text_exts = {".md", ".html", ".css", ".js", ".json", ".dart", ".svg"}
+    scan_dirs = [
+        design_dir,
+        repo_root / "assets" / "branding_v3",
+        repo_root / "client_flutter" / "lib" / "l10n",
+    ]
+    text_exts = {".md", ".html", ".css", ".js", ".json", ".dart", ".svg", ".arb"}
     unicode_hits = 0
     for sdir in scan_dirs:
         if not sdir.is_dir():
@@ -335,8 +431,16 @@ def check_design_csp_and_unicode(repo_root: Path) -> tuple[list[str], list[str]]
                         errors.append(
                             f"ERROR: forbidden {label} found in {fpath.relative_to(repo_root)}"
                         )
+                for m_em in EMOJI_RE.finditer(content):
+                    ch = m_em.group(0)
+                    if ch not in FORBIDDEN_CHARS:
+                        unicode_hits += 1
+                        errors.append(
+                            f"ERROR: forbidden emoji U+{ord(ch):04X} found in {fpath.relative_to(repo_root)}"
+                        )
+                        break
     if unicode_hits == 0:
-        notes.append("OK: zero forbidden Unicode (U+2014, U+2013, U+2713) in design/ & assets/branding_v3/.")
+        notes.append("OK: zero forbidden Unicode (U+2014, U+2013, U+2713, emojis) in design/, assets/branding_v3/, and l10n/*.arb.")
     return errors, notes
 
 
@@ -366,7 +470,7 @@ def main() -> int:
     if all_errors:
         print(f"FAIL: {len(all_errors)} violation(s) detected.", file=sys.stderr)
         return 1
-    print("PASS: design tokens parity, WCAG contrast, mascot SM, SVG icons, and CSP checks passed.")
+    print("PASS: design tokens parity, WCAG 2.2 contrast, mascot SM, SVG icons, and CSP checks passed.")
     return 0
 
 

@@ -18,29 +18,31 @@
 | **Mascota en Inicio** | Respirando libremente sobre el fondo claro (`showBackground: false`) |
 | **Easter Egg (`"Hola, Shiny"` / `"Hola Shiny"`)** | **Overlay centrado con fondo difuminado** (`4,5 s`, disparo local en texto y vía evento servidor WSS `trigger_shiny` en voz PTT; cierre al tocar fuera o `Escape` sin disparar `petting` ni tapar `offline`/`error`) |
 | **Lenguaje** | **100 % cotidiano** + enlace discreto *"Ver detalles técnicos"* (sin ocultar avisos de seguridad obligatorios) |
-| **Accesibilidad (`WCAG 2.1 AA / EN 301 549`)** | Diferenciador comercial/contractual (`Should`) en F4.0 B2B y requisito legal obligatorio (`EAA Dir. 2019/882`) en F4.x B2C |
+| **Accesibilidad (`WCAG 2.2 AA/AAA / EN 301 549`)** | Cumplimiento estricto `WCAG 2.2 AA` + objetivo `AAA` en Paleta A "Hielo" (`controlBorder >= 3:1`, foco visible `>= 2px`, TalkBack/NVDA/Narrator, escalado `200%`, `reducedMotion`, diseno adaptativo movil/tablet/Win11), requisito `EAA Dir. 2019/882` |
 
 ---
 
-## 2. Contraste WCAG 2.1 AA Verificado Matemáticamente
+## 2. Contraste WCAG 2.2 AA/AAA Verificado Matematicamente
 
 ### Modo Claro (Por defecto - `#F3EEE7`)
 - **Texto principal / Fondo (`#231C18` / `#F3EEE7`):** **14,55 : 1** (AAA)
-- **Texto secundario / Fondo (`#4C4039` / `#F3EEE7`):** **8,67 : 1** (AAA)
-- **Atenuado / Fondo (`#70645C` / `#F3EEE7`):** **4,96 : 1** (AA) · sobre tarjeta `#FCFAF7`: **5,50 : 1** (AA)
-- **Acento / Tarjeta (`#0369A1` / `#FCFAF7`):** **5,70 : 1** (AA) · sobre `#F3EEE7`: **5,14 : 1** (AA) · con texto blanco `#FFFFFF`: **5,93 : 1** (AA) · hover `#075985` con blanco: **7,56 : 1** (AAA)
+- **Texto secundario / Fondo (`#4C4039` / `#F3EEE7`):** **8,67 : 1** (AAA) · sobre `surface2` `#E3DAD0`: **7,24 : 1** (AAA)
+- **Atenuado / Fondo (`#584D46` / `#F3EEE7`):** **7,09 : 1** (AAA) · sobre tarjeta `#FCFAF7`: **7,86 : 1** (AAA) · sobre `surface2` `#E3DAD0`: **5,93 : 1** (AA)
+- **Acento / Tarjeta (`#075985` / `#FCFAF7`):** **7,26 : 1** (AAA) · sobre `#F3EEE7`: **6,55 : 1** (AA) · sobre `surface2` `#E3DAD0`: **5,48 : 1** (AA) · con texto blanco `#FFFFFF`: **7,56 : 1** (AAA) · hover `#0C4A6E` con blanco: **9,46 : 1** (AAA)
 - **Burbuja usuario (`#132C3B` / `#DFF0FA`):** **12,39 : 1** (AAA)
-- **Acento cálido (`#845741` / `#F3EEE7`):** **5,32 : 1** (AA) · sobre `#FCFAF7`: **5,89 : 1** (AA)
-- **Semánticos (Aviso / Peligro / OK):** `#92400E` sobre `#FEF6E4`: **6,59 : 1** (AA) · `#BE123C` sobre `#FFF1F2`: **5,72 : 1** (AA) · `#047857` sobre `#ECFDF5`: **5,21 : 1** (AA)
+- **Acento calido (`#6D4532` / `#F3EEE7`):** **7,14 : 1** (AAA) · sobre `#FCFAF7`: **7,91 : 1** (AAA) · sobre `surface2`: **5,97 : 1** (AA)
+- **Semanticos (Aviso / Peligro / OK):** `#78350F` sobre `#FEF6E4`: **8,43 : 1** (AAA) · `#9F1239` sobre `#FFF1F2`: **7,30 : 1** (AAA) · `#065F46` sobre `#ECFDF5`: **7,29 : 1** (AAA)
+- **Borde de control interactivo (`controlBorder` `#7D7067`, WCAG 2.2 SC 1.4.11 >= 3:1):** sobre `#F3EEE7`: **4,15 : 1** · sobre `#FCFAF7`: **4,60 : 1** · sobre `surface2` `#E3DAD0`: **3,47 : 1** (PASS en todas las superficies)
 
 ### Modo Oscuro (Secundario - `#0F1415`)
 - **Texto principal / Fondo (`#F5F2ED` / `#0F1415`):** **16,62 : 1** (AAA)
 - **Texto secundario / Fondo (`#D4CEC6` / `#0F1415`):** **11,88 : 1** (AAA)
-- **Atenuado / Fondo (`#98A6A9` / `#0F1415`):** **7,39 : 1** (AAA) · sobre `#1B2325`: **6,37 : 1** (AA)
+- **Atenuado / Fondo (`#ACBABD` / `#0F1415`):** **9,29 : 1** (AAA) · sobre `#1B2325`: **8,00 : 1** (AAA) · sobre `surface2` `#222C2F`: **7,15 : 1** (AAA)
 - **Acento / Fondo (`#38BDF8` / `#0F1415`):** **8,67 : 1** (AAA) · con texto `#081216`: **8,84 : 1** (AAA) · hover `#5CCBFF` con `#081216`: **10,32 : 1** (AAA)
 - **Burbuja usuario (`#EAF6FD` / `#153546`):** **11,72 : 1** (AAA)
-- **Acento cálido (`#A9785E` / `#0F1415`):** **4,89 : 1** (AA)
-- **Semánticos sobre canvas `#0F1415`:** `#FCD34D` sobre `warnBg`: **10,63 : 1** (AAA) · `#FDA4AF` sobre `dangerBg`: **9,07 : 1** (AAA) · `#6EE7B7` sobre `okBg`: **10,25 : 1** (AAA)
+- **Acento calido (`#CE9D82` / `#0F1415`):** **7,75 : 1** (AAA) · sobre `#171E20`: **7,06 : 1** (AAA) · sobre `#1B2325`: **6,68 : 1** (AA) · sobre `surface2`: **5,97 : 1** (AA)
+- **Semanticos sobre canvas `#0F1415`:** `#FCD34D` sobre `warnBg`: **10,63 : 1** (AAA) · `#FDA4AF` sobre `dangerBg`: **9,07 : 1** (AAA) · `#6EE7B7` sobre `okBg`: **10,25 : 1** (AAA)
+- **Borde de control interactivo (`controlBorder` `#6E7B7D`, WCAG 2.2 SC 1.4.11 >= 3:1):** sobre `#0F1415`: **4,24 : 1** · sobre `#171E20`: **3,86 : 1** · sobre `surface2` `#222C2F`: **3,26 : 1** (PASS en todas las superficies)
 
 ### Efectos SVG de la Mascota Nuka (`WCAG >= 3:1` verificado en claro, base squircle `#E5DDD2` y oscuro)
 | Efecto | Modo Claro (`#F3EEE7` / `#F5F0E9` / `#E5DDD2`) | Ratios Claro | Modo Oscuro (`#0F1415` / `#1E2729` / `#111618`) | Ratios Oscuro |

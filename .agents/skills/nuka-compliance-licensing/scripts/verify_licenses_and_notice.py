@@ -35,16 +35,23 @@ MPL_RUST_CRATES = (
     "symphonia-format-ogg",
     "symphonia-format-riff",
     "symphonia-metadata",
-    "symphonia-utils-xiph",
+    "symphonia-common",
 )
 
 MPL_PY_PACKAGES = ("certifi", "tqdm", "pathspec")
+
+ALLOWED_DENY_EXCEPTIONS: dict[str, set[str]] = {
+    **{f"{c}@0.6.1": {"MPL-2.0"} for c in MPL_RUST_CRATES},
+    "sqlcipher-src@421.0.0": {"blessing", "WTFPL"},
+    "sqlcipher-src@422.0.0": {"blessing", "WTFPL"},
+}
 
 BANNED_RUST_CRATES = ("aws-lc-sys", "aws-lc-fips-sys", "aws-lc-rs")
 BANNED_PY_MODULES = (
     "torchcodec", "chardet", "soundfile", "torch", "torchvision", "torchaudio",
     "kokoro-onnx", "espeakng-loader", "easyocr", "python-bidi", "pymupdf",
     "espeak-ng", "phonemizer", "openwakeword", "av",
+    "opencv-python", "opencv-python-headless", "scipy",
 )
 BANNED_SPDX_TOKENS = (
     "AGPL", "GPL", "LGPL", "CC-BY", "SSPL", "BUSL",
@@ -253,6 +260,27 @@ def check_deny_toml(root: Path) -> tuple[bool, list[str]]:
                     )
                     ok = False
 
+    # Validate [licenses].exceptions against exact approved nominal allowlist
+    exceptions = data.get("licenses", {}).get("exceptions", []) if isinstance(data.get("licenses"), dict) else []
+    if isinstance(exceptions, list):
+        for exc in exceptions:
+            if not isinstance(exc, dict):
+                continue
+            crate_spec = str(exc.get("crate") or exc.get("name") or "").strip()
+            exc_allow = set(str(a).strip() for a in (exc.get("allow") or []) if isinstance(a, str))
+            expected_allow = ALLOWED_DENY_EXCEPTIONS.get(crate_spec)
+            if expected_allow is None:
+                msgs.append(
+                    f"[DENY] FAIL: Unauthorized [licenses].exceptions entry for crate '{crate_spec}'"
+                )
+                ok = False
+            elif not exc_allow.issubset(expected_allow):
+                msgs.append(
+                    f"[DENY] FAIL: [licenses].exceptions for '{crate_spec}' allows {sorted(exc_allow)}, "
+                    f"expected subset of {sorted(expected_allow)}"
+                )
+                ok = False
+
     if ok:
         msgs.append("[DENY] PASS: deny.toml conforms to Nuka v5.4.0 policy.")
     return ok, msgs
@@ -354,6 +382,9 @@ def check_pyproject_files(root: Path) -> tuple[bool, list[str]]:
             if m and normalize_pkg(m.group(1)) in banned_norm:
                 msgs.append(f"[PYTHON] FAIL: Banned runtime module '{m.group(1)}' in {rel}")
                 ok = False
+            if re.match(r"^\s*pillow\s*==\s*13\.0\.0\b", spec, re.IGNORECASE):
+                msgs.append(f"[PYTHON] FAIL: Vulnerable pillow==13.0.0 (CVE-2026-137940) pinned in {rel}")
+                ok = False
 
     for lk in uvlocks:
         rel = lk.relative_to(root).as_posix()
@@ -367,8 +398,12 @@ def check_pyproject_files(root: Path) -> tuple[bool, list[str]]:
         if isinstance(packages, list):
             for pkg in packages:
                 if isinstance(pkg, dict) and isinstance(pkg.get("name"), str):
-                    if normalize_pkg(pkg["name"]) in banned_norm:
+                    pkg_name = normalize_pkg(pkg["name"])
+                    if pkg_name in banned_norm:
                         msgs.append(f"[PYTHON] FAIL: Banned runtime package '{pkg['name']}' in {rel}")
+                        ok = False
+                    if pkg_name == "pillow" and str(pkg.get("version", "")).strip() == "13.0.0":
+                        msgs.append(f"[PYTHON] FAIL: Vulnerable pillow==13.0.0 (CVE-2026-137940) in {rel}")
                         ok = False
 
     if ok:

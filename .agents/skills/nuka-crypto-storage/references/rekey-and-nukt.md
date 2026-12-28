@@ -10,7 +10,7 @@
 6. Atomically `rename` `nuka_vault.db`, then `rename` `vault_header.json`, then `fsync` the parent directory.
 7. Overwrite/delete the previous copy and reopen the connection pool.
 8. **Startup Crash Probe:** If opening `nuka_vault.db` with `vault_header.sqlcipher_key_epoch` returns `SQLITE_NOTADB`, automatically probe `epoch + 1`. If `epoch + 1` opens and passes `PRAGMA integrity_check`, atomically repair `vault_header.json` before serving traffic.
-9. **Ephemeral 24 h `rekey`:** Same copy-to-temp pattern with a fresh CSPRNG 256-bit key; on crash mid-rekey, startup destroys and recreates `nuka_ephemeral.db` clean.
+9. **Ephemeral 24 h `rekey`:** Same copy-to-temp pattern with a fresh CSPRNG 256-bit key stored via `open_strict_0600` in `nuka_ephemeral.db.key` (both `nuka_ephemeral.db*` and `nuka_ephemeral.db.key` excluded from backups); on crash mid-rekey, startup destroys and recreates `nuka_ephemeral.db` clean.
 
 ## `REENCRYPT_ALL` Workflow (Runbook 2 - BIP-39 Exposure)
 

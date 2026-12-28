@@ -58,7 +58,7 @@ Note: `--phase`, `--gate`, `--ttl`, and `--conversation-id` are optional on `cla
 
 1. **Read before editing:** Check the `SessionStart` briefing (or `.agents/state/STATUS.md`) before modifying any crate, worker, or Flutter module.
 2. **Claim before non-trivial edits:** Run `claim` for the target scope (`core/<crate>`, `workers/<name>`, `client_flutter/lib/features/<name>`, etc.) before starting edits.
-3. **Stop on overlap alerts:** If an overlap warning appears with another active chat, pause and coordinate with the user before editing conflicting files or switching git branches.
+3. **Stop on overlap alerts:** If an overlap warning appears with another active chat, pause and coordinate with the user before editing conflicting files or switching git branches. To resolve an overlap cleanly: finish or revert the smaller slice on its own `feat/*` branch, merge into `develop` via PR (never push directly to `main`), release the claim, and let the peer session rebase/re-claim.
 4. **Release and hand off cleanly:** Run `release` and log a concise `handoff` when finishing, pausing, or escalating work.
 
 ## 5. Security & Hygiene Rules

@@ -38,7 +38,8 @@ Owns implementation of the 15-crate hexagonal Rust backend (100% Linux LTS: `Ubu
 - [ ] `edition = "2024"`, MSRV `1.92`, `rustc 1.100.1`, `[registry] global-min-publish-age = "7 days"`.
 - [ ] `#![forbid(unsafe_code)]` on `nuka-domain`, `nuka-ports`, `nuka-application` (pure core).
 - [ ] Zero `Utc::now()`, `Local::now()`, `SystemTime::now()`, or `Instant::now()` outside `SystemClock`.
-- [ ] Zero `aws-lc-*`; `tokio-rustls` uses explicit `ring`; `0 ort` in `nuka-server`, `nuka-adapters-ai`, `nuka-gpu-gateway`.
+- [ ] Zero `aws-lc-*`, `pasetors`, `orion`, or `chrono`; `rustls 0.23.49` + `ring`, `tokio 1.54.2`, `jiff 1.1.1`, `utoipa 6.0.0`; `0 ort` in `nuka-server`, `nuka-adapters-ai`, `nuka-gpu-gateway`.
+- [ ] `#![deny(unsafe_code)]` on adapters/server/bins (`#[allow(unsafe_code)]` only in `ffi.rs`), `open_strict_0600` for secret files, no `std::sync` lock across `.await`, `.no_proxy()` on loopback clients.
 - [ ] `<think>...</think>` stripped before persistence or UI; secrets/PII wrapped in `Redacted<T>`.
 - [ ] `cargo clippy -p` and `cargo check -p` executed separately per crate and SKU (`sku-personal`, `sku-b2b-f40`).
 - [ ] No auto-retry of L3 actions; `UNKNOWN_EXTERNAL_OUTCOME` requires signed `ES256` reconciliation.
