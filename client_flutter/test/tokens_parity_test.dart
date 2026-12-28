@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nuka_client/core/theme/nuka_tokens.dart';
 
 const Map<String, String> _mascotFxKeyMap = {
@@ -59,7 +59,7 @@ Color _parseHexColor(String hex) {
 
 double _relativeLuminance(Color color) {
   double linearize(double channel) {
-    return channel <= 0.03928
+    return channel <= 0.04045
         ? channel / 12.92
         : math.pow((channel + 0.055) / 1.055, 2.4).toDouble();
   }
@@ -175,19 +175,47 @@ void main() {
     expect(dartAliases, equals(_expectedAliases));
   });
 
-  test('WCAG 2.1 AA contrast >= 4.5:1 for primary text pairs', () {
+  test('WCAG 2.2 AA/AAA contrast >= 4.5:1 across all surfaces and >= 3.0:1 controlBorder (SC 1.4.11)', () {
+    const lightSurfaces = <(String, Color)>[
+      ('bg', NukaTokens.lightBg),
+      ('bgElevated', NukaTokens.lightBgElevated),
+      ('surface', NukaTokens.lightSurface),
+      ('surface2', NukaTokens.lightSurface2),
+      ('cardSolid', NukaTokens.lightCardSolid),
+    ];
+    const darkSurfaces = <(String, Color)>[
+      ('bg', NukaTokens.darkBg),
+      ('bgElevated', NukaTokens.darkBgElevated),
+      ('surface', NukaTokens.darkSurface),
+      ('surface2', NukaTokens.darkSurface2),
+      ('cardSolid', NukaTokens.darkCardSolid),
+    ];
+
     final checks = <(String, Color, Color)>[
-      ('light fg/bg', NukaTokens.lightFg, NukaTokens.lightBg),
-      ('light fgSecondary/bg', NukaTokens.lightFgSecondary, NukaTokens.lightBg),
-      ('light muted/bg', NukaTokens.lightMuted, NukaTokens.lightBg),
-      ('light primary/cardSolid', NukaTokens.lightPrimary, NukaTokens.lightCardSolid),
+      for (final (name, bg) in lightSurfaces) ...[
+        ('light fg/$name', NukaTokens.lightFg, bg),
+        ('light fgSecondary/$name', NukaTokens.lightFgSecondary, bg),
+        ('light muted/$name', NukaTokens.lightMuted, bg),
+        ('light primary/$name', NukaTokens.lightPrimary, bg),
+        ('light warmAccent/$name', NukaTokens.lightWarmAccent, bg),
+      ],
       ('light primaryFg/primary', NukaTokens.lightPrimaryFg, NukaTokens.lightPrimary),
+      ('light primaryFg/primaryHover', NukaTokens.lightPrimaryFg, NukaTokens.lightPrimaryHover),
+      ('light primary/userBubbleBg', NukaTokens.lightPrimary, NukaTokens.lightUserBubbleBg),
       ('light userBubbleFg/Bg', NukaTokens.lightUserBubbleFg, NukaTokens.lightUserBubbleBg),
-      ('dark fg/bg', NukaTokens.darkFg, NukaTokens.darkBg),
-      ('dark fgSecondary/bg', NukaTokens.darkFgSecondary, NukaTokens.darkBg),
-      ('dark muted/bg', NukaTokens.darkMuted, NukaTokens.darkBg),
-      ('dark primary/bg', NukaTokens.darkPrimary, NukaTokens.darkBg),
+      ('light warnFg/warnBg', NukaTokens.lightWarnFg, NukaTokens.lightWarnBg),
+      ('light dangerFg/dangerBg', NukaTokens.lightDangerFg, NukaTokens.lightDangerBg),
+      ('light okFg/okBg', NukaTokens.lightOkFg, NukaTokens.lightOkBg),
+      for (final (name, bg) in darkSurfaces) ...[
+        ('dark fg/$name', NukaTokens.darkFg, bg),
+        ('dark fgSecondary/$name', NukaTokens.darkFgSecondary, bg),
+        ('dark muted/$name', NukaTokens.darkMuted, bg),
+        ('dark primary/$name', NukaTokens.darkPrimary, bg),
+        ('dark warmAccent/$name', NukaTokens.darkWarmAccent, bg),
+      ],
       ('dark primaryFg/primary', NukaTokens.darkPrimaryFg, NukaTokens.darkPrimary),
+      ('dark primaryFg/primaryHover', NukaTokens.darkPrimaryFg, NukaTokens.darkPrimaryHover),
+      ('dark primary/userBubbleBg', NukaTokens.darkPrimary, NukaTokens.darkUserBubbleBg),
       ('dark userBubbleFg/Bg', NukaTokens.darkUserBubbleFg, NukaTokens.darkUserBubbleBg),
     ];
 
@@ -197,6 +225,23 @@ void main() {
         ratio,
         greaterThanOrEqualTo(4.5),
         reason: '$label contrast ${ratio.toStringAsFixed(2)}:1 < 4.5:1',
+      );
+    }
+
+    for (final (name, bg) in lightSurfaces) {
+      final ratio = _contrastRatio(NukaTokens.lightControlBorder, bg);
+      expect(
+        ratio,
+        greaterThanOrEqualTo(3.0),
+        reason: 'light controlBorder/$name contrast ${ratio.toStringAsFixed(2)}:1 < 3.0:1',
+      );
+    }
+    for (final (name, bg) in darkSurfaces) {
+      final ratio = _contrastRatio(NukaTokens.darkControlBorder, bg);
+      expect(
+        ratio,
+        greaterThanOrEqualTo(3.0),
+        reason: 'dark controlBorder/$name contrast ${ratio.toStringAsFixed(2)}:1 < 3.0:1',
       );
     }
   });

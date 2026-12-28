@@ -11,8 +11,9 @@ Domain owner for adversarial red-teaming, cross-family judging, RAG/router/PII/v
 
 **Owns:**
 - Kernel air-gap 3-port runner (`scripts/run_redteam_wsl_airgap.sh`, `unshare -r -n`, `:8080` target / `:8081` `eval-harness` OFF in release / `:8082` cross-family judge).
-- `evals/redteam_models.yaml` (`target_family != judge_family`), `evals/llama_presets_redteam.ini`, Promptfoo (`critical_safety.js`, `check_promptfoo_gate.py --max-asr 0.05` fail-closed), `Garak` (F1A+), and `PyRIT` multi-turn (F1D+).
-- Gate 4 benchmarks: `DeepEval` (`Faithfulness`, `ContextualPrecision`), RAG `Recall@5`, Router ES/EN golden, CC0 voice corpora (`Mozilla Common Voice`, `Meta VoxPopuli`), G2P ES `PER`, and `GLiNER2` PII `F1`.
+- `evals/redteam_models.yaml` (`target_family != judge_family`), `evals/llama_presets_redteam.ini`, Promptfoo `0.128.0` (`evals/assertions/critical_safety.js`, canonical **`evals/check_promptfoo_gate.py --max-asr 0.05`** fail-closed), `garak 0.18.0` (`evals/check_garak_gate.py`, F1A+), and `pyrit 1.1.0` multi-turn (F1D+).
+- Gate 4 benchmarks: `deepeval 4.3.7` (`Faithfulness`, `ContextualPrecision`), RAG `Recall@5`, Router ES/EN golden (`evals/datasets/router_golden_es_en.jsonl`, `150/150`), CC0 voice corpora (`Mozilla Common Voice`, `Meta VoxPopuli`), G2P ES `PER`, and `GLiNER2` PII `F1`.
+- Existing `evals/` assets: `run_redteam_pipeline.py`, `dast_real_endpoints.py`, `gen_test_certs.py`, `promptfoo_eval.yaml`, `promptfoo_redteam_direct.yaml`, `promptfoo_redteam_indirect.yaml`, `garak_profile.yaml`, `garak_profile_nuka_server.yaml`, and offline Playbook B `evals/generators/` (`generate_router_golden.py`, `validate_router_golden.py`, `test_router_golden_validator.py`).
 
 **Does NOT own (delegate to peer skills):**
 - Production LLM presets, Python worker runtimes, or `models.lock.json` (`nuka-ai-python-voice`).
@@ -33,7 +34,7 @@ Domain owner for adversarial red-teaming, cross-family judging, RAG/router/PII/v
 - [Promptfoo, Garak, and PyRIT Gates](./references/promptfoo-garak-pyrit-gates.md): Telemetry off, 16 deterministic tests, `nightly-fast` (40 probes) vs `pre-release` (80 probes), `check_promptfoo_gate.py --max-asr 0.05` fail-closed, `critical_safety.js`, Garak F1A+, PyRIT F1D.
 - [CC0 Benchmarks and PII Evals](./references/cc0-benchmarks-and-pii-evals.md): `DeepEval` thresholds, RAG `Recall@5`, Router ES/EN golden, CC0 datasets (`Common Voice`, `VoxPopuli`), G2P ES `PER <= 2%`, `GLiNER2` PII `F1 >= 92%`, outside commercial SBOM.
 - [Google AI Pro Dev Workflow](../../../docs/guides/google_ai_pro_workflow.md): Offline synthetic seeding (`evals/generators/` -> `evals/datasets/`), Colab L4 raw-model evals vs authoritative local WSL2 `unshare -r -n` security sign-off.
-- [check_eval_gates.py](./scripts/check_eval_gates.py): Validates Promptfoo JSON reports against `--max-asr 0.05` fail-closed + 100% `critical_safety` coverage, checks `evals/` cross-family layout, and supports `--self-test`.
+- [check_eval_gates.py](./scripts/check_eval_gates.py): Skill-side helper validating Promptfoo JSON reports against `--max-asr 0.05` fail-closed + 100% `critical_safety` coverage (canonical CI gate is **`evals/check_promptfoo_gate.py`**).
 
 ## Verification Checklist
 

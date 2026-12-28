@@ -13,7 +13,7 @@ Implemented in `core/nuka-infra-common` (`feature = "http-client"`). Every outbo
 | `lan_ha` | `pack-domotics` only | Private LAN Home Assistant (`:8123`) / local Wyoming. Blocks `100.64.0.0/10`. |
 | `loopback_searxng` | `pack-search` only | Strictly `127.0.0.1:8888` (external BYO SearXNG container). |
 | `loopback_qdrant` | `pack-corporate` (F4.0) only | Strictly loopback `:6333` / `:6334` (optional Qdrant + LUKS). |
-| `wg_internal_pinned` | `nuka-adapters-push` / GPU gateway client | WireGuard mesh (`100.64.0.0/10`) for self-hosted `ntfy` and `:8444` mTLS gateway. |
+| `wg_internal_pinned` | `nuka-adapters-push` / GPU gateway client | WireGuard mesh (`100.64.0.0/10`) for self-hosted `ntfy` and `:8444` mTLS+SPKI gateway. |
 | `corporate_intranet_allowlist` | `pack-corporate` (F4.0 opt-in) | Explicitly allow-listed private Nextcloud/Jira hosts. Blocks `100.64.0.0/10`. |
 | `public_strict` | All other outbound calls | Public internet only. Blocks all private, reserved, transition, and `100.64.0.0/10` ranges. |
 
@@ -22,7 +22,7 @@ Implemented in `core/nuka-infra-common` (`feature = "http-client"`). Every outbo
 1. **IP Pinning Pre-Connect:** Resolve DNS once, validate resolved IP against the active profile, pin that exact IP in `connect`, and preserve the original hostname for TLS SNI and SAN verification.
 2. **Redirect IP Re-Validation:** Re-resolve and re-validate the target IP against the profile on **every** redirect hop. Reject any hop that violates the profile.
 3. **Cross-Origin Credential Stripping:** Strip `Authorization` and any cookie headers on cross-origin `3xx` redirects.
-4. **Protocol & TLS:** TLS 1.3 with `ring` provider (`0 aws-lc-*`); zero plain HTTP except loopback profiles where explicitly scoped.
+4. **Protocol, Downgrade & IP Obfuscation:** TLS 1.3 with `ring` provider (`0 aws-lc-*`); strictly block **`https -> http` redirect downgrades**; reject non-canonical/obfuscated IP notations (decimal, octal, hex, short IPv4, IPv4-mapped IPv6); enforce zero plain HTTP except loopback profiles where explicitly scoped.
 
 ### Complete Blocked CIDR List (Outside Authorized Profile)
 
@@ -79,7 +79,9 @@ Implemented in `core/nuka-infra-common` (`feature = "http-client"`). Every outbo
 
 ## 3. Secret, Log, and Repository Hygiene
 
-- **Runtime Memory/Disk:** `mlock` (`LimitMEMLOCK=64M`), `RLIMIT_CORE=0` on Linux LTS, encrypted swap (LUKS2 on Hub; `/dev/urandom` via `crypttab` on GPU Worker), zero plaintext temp files in `/tmp`, `subtle` constant-time token compare, `--api-key-file` mode `0600` (NTFS `icacls` on optional `8845HS` Vulkan dev), zero secrets in `argv` or `env`.
+- **Runtime Memory/Disk:** `mlock` (`LimitMEMLOCK=64M`), `RLIMIT_CORE=0` on Linux LTS, encrypted swap (LUKS2 on Hub; `/dev/urandom` via `crypttab` on GPU Worker), zero plaintext temp files in `/tmp`, **`subtle::ConstantTimeEq`** constant-time compare for OTP/PASETO/HMAC/tokens, **`open_strict_0600`** (`O_NOFOLLOW`) `--api-key-file` (NTFS `icacls` on optional `8845HS` Vulkan dev), zero secrets in `argv` or `env`.
+- **`llama-server` Router Isolation (`:8080`):** Enforce `erase_ok_mode=body_model` with `0500 --slot-save-path`; isolate `llama-server` inside a dedicated netns/loopback because its spawned child model instance listens on an ephemeral localhost port without inheriting `--api-key-file`.
+- **MCP JSON-RPC Caps:** Cap `stdout <= 2 MiB`, enforce strict frame/message size limits and schema validation via `utoipa 6.0.0`/`schemars 1.2` (`additionalProperties: false`).
 - **Log Redaction:** `tracing` uses **`RedactingJsonLayer`** + **`Redacted<T>`** stripping PASETO/Bearer tokens, PEM/hex keys (`>= 32` chars), BIP-39 mnemonics, DNI/NIE/CIF, IBAN, emails, and phones. Verify with `proptest`.
 - **Public Repo Prohibitions (`SECURITY.md` + `gitleaks`):**
   - Zero private keys, BIP-39 seeds, PASETO/Bearer tokens, `vault_header.json`, `tombstones_ledger.enc`, or `*.db`.

@@ -5,6 +5,7 @@ use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 use std::str::FromStr;
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use ipnet::{IpNet, Ipv4Net, Ipv6Net};
 use reqwest::header::{HeaderName, HeaderValue};
@@ -162,6 +163,8 @@ pub struct SafeHttpConfig {
     pub ha_port: u16,
     pub corporate_allowlist: Vec<IpNet>,
     pub max_redirects: usize,
+    pub connect_timeout: Duration,
+    pub timeout: Duration,
     pub wg_tls: Option<WgInternalTlsConfig>,
 }
 
@@ -172,8 +175,16 @@ impl SafeHttpConfig {
             ha_port: 8123,
             corporate_allowlist: Vec::new(),
             max_redirects: 5,
+            connect_timeout: Duration::from_secs(10),
+            timeout: Duration::from_secs(30),
             wg_tls: None,
         }
+    }
+
+    pub fn with_timeouts(mut self, connect_timeout: Duration, timeout: Duration) -> Self {
+        self.connect_timeout = connect_timeout;
+        self.timeout = timeout;
+        self
     }
 
     pub fn with_wg_tls(mut self, wg_tls: WgInternalTlsConfig) -> Self {
@@ -208,6 +219,9 @@ pub enum SafeHttpError {
 
     #[error("http transport error: {0}")]
     Transport(String),
+
+    #[error("response body exceeds maximum size ({max_bytes} bytes)")]
+    ResponseTooLarge { max_bytes: usize },
 }
 
 const BLOCKED_IPV4_CIDRS: &[&str] = &[
@@ -452,7 +466,7 @@ fn is_same_origin(a: &Url, b: &Url) -> bool {
 
 /// Re-validates a redirect hop target IP/port, blocks `https -> http` downgrades,
 /// enforces `max_redirects <= 5`, and strips `Authorization`, `Proxy-Authorization`,
-/// and `Cookie` on cross-origin hops.
+/// `Cookie`, `X-API-Key`, `X-Auth-Token`, and `X-Nuka-*` on cross-origin hops.
 pub fn validate_redirect_hop(
     from_url: &str,
     to_url: &str,
@@ -475,14 +489,55 @@ pub fn validate_redirect_hop(
     validate_url_and_resolved_ip(to_url, resolved_target_ip, cfg)?;
 
     if !is_same_origin(&from, &to) {
-        headers.retain(|(k, _)| {
-            !k.eq_ignore_ascii_case("Authorization")
-                && !k.eq_ignore_ascii_case("Proxy-Authorization")
-                && !k.eq_ignore_ascii_case("Cookie")
-        });
+        headers.retain(|(k, _)| !is_sensitive_cross_origin_header(k));
     }
 
     Ok(())
+}
+
+fn is_sensitive_cross_origin_header(name: &str) -> bool {
+    name.eq_ignore_ascii_case("authorization")
+        || name.eq_ignore_ascii_case("proxy-authorization")
+        || name.eq_ignore_ascii_case("cookie")
+        || name.eq_ignore_ascii_case("x-api-key")
+        || name.eq_ignore_ascii_case("x-auth-token")
+        || name
+            .get(..7)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("x-nuka-"))
+}
+
+/// Reads a response body up to `max_bytes`, checking `Content-Length` upfront and streaming
+/// chunks so unbounded or chunked responses cannot exhaust memory.
+pub async fn read_bounded_bytes(
+    mut resp: Response,
+    max_bytes: usize,
+) -> Result<Vec<u8>, SafeHttpError> {
+    if let Some(len) = resp.content_length()
+        && len > max_bytes as u64
+    {
+        return Err(SafeHttpError::ResponseTooLarge { max_bytes });
+    }
+    let initial_cap = resp
+        .content_length()
+        .map(|l| {
+            usize::try_from(l)
+                .unwrap_or(max_bytes)
+                .min(max_bytes)
+                .min(64 * 1024)
+        })
+        .unwrap_or(0);
+    let mut out = Vec::with_capacity(initial_cap);
+    while let Some(chunk) = resp
+        .chunk()
+        .await
+        .map_err(|e| SafeHttpError::Transport(e.to_string()))?
+    {
+        if chunk.len() > max_bytes.saturating_sub(out.len()) {
+            return Err(SafeHttpError::ResponseTooLarge { max_bytes });
+        }
+        out.extend_from_slice(&chunk);
+    }
+    Ok(out)
 }
 
 /// Returns hardened default response/request security headers.
@@ -764,6 +819,9 @@ impl SafeHttpClient {
         for hop in 0..=max_hops {
             let (ref host, ref addrs) = resolved;
             let client = Client::builder()
+                .no_proxy()
+                .connect_timeout(self.config.connect_timeout)
+                .timeout(self.config.timeout)
                 .use_preconfigured_tls(self.tls_config.as_ref().clone())
                 .redirect(redirect::Policy::none())
                 .resolve_to_addrs(host, addrs)

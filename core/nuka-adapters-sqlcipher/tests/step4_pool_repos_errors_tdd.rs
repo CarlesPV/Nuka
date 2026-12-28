@@ -279,7 +279,7 @@ async fn repositories_helpers_message_fallbacks_seals_spillover_and_art17() {
     let pool = Arc::new(DualStoragePool::open_or_init(cfg, &seed, clock.clone()).unwrap());
 
     // Audit repo fails cleanly when no GENESIS seal exists yet (rollback path).
-    let audit_repo = SqlCipherAuditRepo::new(Arc::clone(&pool), mat.audit_hmac_key, clock.clone());
+    let audit_repo = SqlCipherAuditRepo::from_seed(Arc::clone(&pool), seed, clock.clone());
     assert!(
         audit_repo
             .append_event(&ctx, r#"{"event":"no_seal"}"#)
@@ -752,4 +752,69 @@ async fn repositories_helpers_message_fallbacks_seals_spillover_and_art17() {
         Err(StorageError::InvalidArgument(_))
     ));
     let _ = insert_vault_rag_chunk;
+}
+
+#[cfg(unix)]
+#[test]
+fn ephemeral_key_rejects_symlink_and_bad_permissions() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let dir = TestTempDir::new("ephem_key_sec");
+    let clock = fake_clock();
+    let now = ts_at(clock.as_ref());
+    let later = ts_plus(&clock, 3_600_000);
+    let seed = test_seed_a();
+    let tenant = "tnt_eph_sec";
+    let cfg = pool_cfg(&dir, tenant);
+    let key_path = dir.join("nuka_ephemeral.db.key");
+
+    // 1. Create clean pool and seed one ephemeral row.
+    let pool = DualStoragePool::open_or_init(cfg.clone(), &seed, clock.clone()).unwrap();
+    pool.with_ephemeral(|conn| {
+        conn.execute(
+            "INSERT INTO ephem_conversations(id, tenant_id, user_id, origin_type, expires_at, created_at, updated_at)
+             VALUES ('conv_eph_keep', ?1, 'usr_1', 'NATIVE_TERCEROS', ?2, ?3, ?3)",
+            params![tenant, later, now],
+        )
+        .map_err(Into::into)
+    })
+    .unwrap();
+    drop(pool);
+
+    // 2. Loosen key file permissions to 0644 -> must reject key, recreate clean ephemeral DB & 0600 key.
+    std::fs::set_permissions(&key_path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let pool_bad_mode = DualStoragePool::open_or_init(cfg.clone(), &seed, clock.clone()).unwrap();
+    let count_after_mode: i64 = pool_bad_mode
+        .with_ephemeral(|conn| {
+            conn.query_row("SELECT COUNT(*) FROM ephem_conversations", [], |r| r.get(0))
+                .map_err(Into::into)
+        })
+        .unwrap();
+    assert_eq!(
+        count_after_mode, 0,
+        "0644 key must trigger clean recreation"
+    );
+    assert_eq!(
+        std::fs::metadata(&key_path).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    drop(pool_bad_mode);
+
+    // 3. Replace key file with symlink to a real 0600 32-byte key file -> must NOT follow symlink!
+    let target_key = dir.join("outside_real.key");
+    std::fs::rename(&key_path, &target_key).unwrap();
+    std::fs::set_permissions(&target_key, std::fs::Permissions::from_mode(0o600)).unwrap();
+    symlink(&target_key, &key_path).unwrap();
+
+    // Seed row is irrelevant; reopening must unlink the symlink, write a fresh regular 0600 key,
+    // and leave target_key untouched.
+    let target_before = std::fs::read(&target_key).unwrap();
+    let _pool_symlink = DualStoragePool::open_or_init(cfg, &seed, clock).unwrap();
+    let lmeta = std::fs::symlink_metadata(&key_path).unwrap();
+    assert!(!lmeta.file_type().is_symlink(), "symlink must be replaced");
+    assert_eq!(lmeta.permissions().mode() & 0o777, 0o600);
+    let new_key_bytes = std::fs::read(&key_path).unwrap();
+    assert_eq!(new_key_bytes.len(), 32);
+    assert_ne!(new_key_bytes, target_before);
+    assert_eq!(std::fs::read(&target_key).unwrap(), target_before);
 }

@@ -8,8 +8,9 @@ Source of truth: `docs/03_Documento_de_Arquitectura.md` sections 3.1-3.2 and 4.3
 
 Launch flags:
 - `--models-preset <ini_path> --models-max 1 --api-key-file <acl_path>`
-- Ephemeral CSPRNG key written to a protected file (`0600` on Linux/WSL2; `icacls <path> /inheritance:r /grant:r "%USERNAME%:(R)"` on Windows 11 Vulkan), never `--api-key` in `argv`/`env`.
-- Common INI directives: `cache-ram = 0`, `slots = true`, `jinja = true` (with audited `--chat-template-file` or verified GGUF Jinja SHA-256), `reasoning-format = deepseek`, `reasoning-budget = 1024`, `parallel = 1` (dev) / `-np 4` (B2B), `ctx-size = 4096` (floor; `-c 8192` KV `q4_0`/`q8_0` prioritized in Day-1 Spike if `<= 5.2 GB` VRAM), `flash-attn = on`, `cache-type-k = q8_0`, `cache-type-v = q8_0`.
+- Ephemeral CSPRNG key written to a protected file (`open_strict_0600` on Linux/WSL2; `icacls <path> /inheritance:r /grant:r "%USERNAME%:(R)"` on Windows 11 Vulkan), never `--api-key` in `argv`/`env`.
+- Router Mode erase requirement (Day-1 Spike verified on `llama.cpp 1.2.0-dev+26d4e03`): pass a `0500` read-only empty directory via `--slot-save-path`, send JSON body `{"model": "qwen3.5-4b"}` (`erase_ok_mode=body_model`), and isolate `llama-server` in a dedicated netns/loopback because its child model instance binds an ephemeral localhost port without inheriting `--api-key-file`.
+- Common INI directives: `cache-ram = 0`, `slots = true`, `jinja = true` (with audited `--chat-template-file` or verified GGUF Jinja SHA-256), `reasoning-format = deepseek`, `reasoning-budget = 1024`, `parallel = 1` (dev) / `-np 4` (B2B), `ctx-size = 8192` (verified `4253 MiB` `<= 5.2 GB` on RTX 3060 Ti; `-c 4096` floor `4137 MiB`), `flash-attn = on`, `cache-type-k = q8_0`, `cache-type-v = q8_0`.
 
 ## 2. Four Separate INI Preset Files
 
@@ -22,12 +23,13 @@ Do not merge incompatible profiles into one INI file.
 | `config/llama_presets_b2b.ini` | `[b2b-gpu-16g]`, `[b2b-gpu-24g-throughput]`, `[b2b-gpu-24g-moe]` | F4.0 B2B multi-slot on `prod-worker-gpu` (3-8 concurrent users). `b2b-gpu-16g`: `Qwen3.5-4B Q4_K_M` (or `Gemma 4 E4B`), `-np 4`, `ctx-size = 16384` (4096/slot), `~7.5-9.5 GB` VRAM. `b2b-gpu-24g-throughput`: `Qwen3.5-9B Q4_K_M`, `-np 4`, `16384` total, `~10-12 GB` VRAM. `b2b-gpu-24g-moe`: `Gemma 4 26B-A4B Q4`, `-np 2`, `16384` total (8192/slot), `~18-20 GB` VRAM. Mandatory `POST /slots/{i}?action=erase` fail-closed and `cache_prompt = false` inter-user. |
 | `evals/llama_presets_redteam.ini` | `[gemma4-e4b-judge-cpu]`, `[qwen3.5-4b-judge-cpu]` | CI Puerta 5 (Workflow Gate 4) cross-family judges on `:8082` (`-ngl 0`, `ctx-size = 4096`, `cache-ram = 0`), enforcing `target_family != judge_family`. |
 
-## 3. Day-1 Spike Blocking Gate (Phase 0)
+## 3. Day-1 Spike Gate Results (`PASS` - `llama.cpp 1.2.0-dev+26d4e03` CUDA)
 
-1. Verify exact Router Mode HTTP contract for `POST /slots/{i}?action=erase` (`?model=<id>` vs JSON body vs backend port) and native per-request `reasoning-budget` parameter.
-2. **SSM / *Gated DeltaNet* Canary Leak Probe:** Confirm `Qwen3.5-4B` recurrent state (`llama_memory_recurrent` / `gated_delta_net.cu`) is completely zeroed after `action=erase`. **Automatic fallback:** if bleed persists, switch default preset to **`Gemma 4 E4B IQ4_XS`** (`~4.76 GB`, ~8B total with PLE layers offloaded to CPU via regex `-ot`, pure attention, `<= 5.2 GB` VRAM).
-3. Prioritize `-c 8192` (`Q4_K_M` + KV `q4_0`/`q8_0`) only if `<= 5.2 GB` VRAM with Flutter + browser open; otherwise stay on `-c 4096`.
-4. Confirm `Gemma 4 26B-A4B` non-expert and shared/PLE tensors fit in `<= 5.5-6.2 GB` VRAM on RTX 3060 Ti.
+1. Exact Router Mode erase contract: `erase_ok_mode = body_model` (`POST /slots/0?action=erase` with `{"model": "qwen3.5-4b"}` -> HTTP `200`; `?model=...` and empty body return `400`). Requires `0500 --slot-save-path` read-only empty dir on `tmpfs` (blocks `action=save` with HTTP `500`, 0 bytes written).
+2. **SSM / *Gated DeltaNet* Canary Leak Probe:** `canary_leaked = false` (`cached_tokens = 0`, `cache_n = 0`). Fallback `[gemma4-e4b-alt]` (`Gemma 4 E4B IQ4_XS`) is **not required**.
+3. **VRAM verified (`<= 5.2 GB`):** `4137 MiB` at `-c 4096` (`image-max-tokens = 768`) and **`4253 MiB` at `-c 8192` (`image-max-tokens = 1024`)**.
+4. **`models.lock.json` pinned:** `28` entries / `8` pinned (3 Spike model/template artifacts + `5` `prompts/*.txt`).
+5. Confirm `Gemma 4 26B-A4B` non-expert and shared/PLE tensors fit in `<= 5.5-6.2 GB` VRAM on RTX 3060 Ti before MoE usage.
 
 ## 4. Cascade Router, `<think>` Strip, and `ContextBudget`
 

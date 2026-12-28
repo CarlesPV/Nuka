@@ -11,7 +11,7 @@ description: >-
 
 # Nuka Architect Orchestrator (`nuka-architect-orchestrator`)
 
-Owns architectural integrity, requirement traceability, crate DAG rules, and Gate 0 / final cross-gate sign-off across Nuka v5.4.0 (pre-code specification frozen pending Spike Day 1).
+Owns architectural integrity, requirement traceability, crate DAG rules, and Gate 0 / final cross-gate sign-off across Nuka v5.4.0 (`Day-1 Spike 5/5 PASS`, `F0 DONE`, `F1A Step 1 DONE`).
 
 ## Scope and Boundaries
 
@@ -25,7 +25,7 @@ Owns architectural integrity, requirement traceability, crate DAG rules, and Gat
 3. **Run Structural DAG Check:** Execute [check_crate_dag.py](./scripts/check_crate_dag.py) to validate crate count (`<= 15`), acyclicity, and banned transitive edges (`ort`, `reqwest`, `bip39`, `aws-lc-*`).
 4. **Emit Gate 0 Contract:** Specify affected traits, API/WSS/DDL contracts, acceptance criteria, non-goals, and explicit `nuka-qa-testing` Gate 1 TDD inputs before handing off to implementation specialists.
 5. **Respect 6-Gate Separation:** Confirm independent sign-offs from Gate 1 (TDD Red), Gate 2 (Specialist), Gate 3 (Security & Compliance), Gate 4 (QA & Red-Team), and Gate 5 (`nuka-code-docs`). Never self-approve Gate 2 work.
-6. **Respect Pre-Code & Freeze Invariants:** Do not allow F1A feature work before Spike Day-1 blocking gates pass (SQLCipher+`ring` linkage, SSM canary bleed, `docling-slim` `0 torch`, `models.lock.json` hashes).
+6. **ADR Amendment Protocol & Spike Gates:** Day-1 Spike (`5/5 PASS`) cleared entry into F1A. Any future deviation from `ADR-001`..`ADR-010` requires a documented amendment proposal (rationale, security/license impact, affected req IDs, Gate 3 review) before merging. Track active upstream blockers (`blk-89a688` SQLCipher `4.21.0->4.22.0`, `blk-780323` `ort rc.15->GA`) in `.agents/state/`.
 
 ## Reference Guides and Scripts
 
@@ -39,6 +39,7 @@ Owns architectural integrity, requirement traceability, crate DAG rules, and Gat
 - [ ] Every requirement ID referenced exists in Nuka v5.4.0 (62 total, zero orphans).
 - [ ] Workspace stays at exact 15 crates (`9 core/` + `4 packs/` + `2 bins/`) with zero circular edges.
 - [ ] `nuka-domain` has zero I/O; `nuka-ports` depends only on `nuka-domain`; `packs/` have zero mutual dependencies.
-- [ ] `pack-domotics` is excluded from `sku-b2b-f40`; `c2pa`, `ota`, `otel` are gated off until F4.0.
+- [ ] `pack-domotics` is excluded from `sku-b2b-f40`; `c2pa`, `ota`, `otel` are gated off until F4.0 (`c2pa` has 0 `reqwest`/`openssl`).
+- [ ] `prompts/*.txt` pinned in `models.lock.json` (`28` entries / `8` pinned) and `contracts/openapi.v1.json` generated via `nuka-server admin export openapi`.
 - [ ] `0 ort` outside `nuka-tts-worker`; `0 reqwest` in `nuka-tts-worker`/`nuka-adapters-sqlcipher`/`c2pa`; `0 bip39` in `nuka-gpu-gateway`; `0 aws-lc-*` across all 15 crates.
 - [ ] Independent agents hold Gate 1, Gate 3, Gate 4, and Gate 5 approvals.

@@ -196,7 +196,11 @@ pub fn is_valid_spanish_ss(candidate: &str) -> bool {
     let Ok(control) = s[10..12].parse::<u64>() else {
         return false;
     };
-    let base = province * 100_000_000 + number;
+    let base = if number < 10_000_000 {
+        province * 10_000_000 + number
+    } else {
+        province * 100_000_000 + number
+    };
     base % 97 == control
 }
 

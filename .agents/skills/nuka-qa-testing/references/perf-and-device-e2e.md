@@ -48,9 +48,11 @@ Run on demand and before closing any milestone/phase.
 - [ ] Revocation kills WSS session in `< 500 ms` and purges encrypted offline cache.
 - [ ] `FLAG_SECURE` enabled on sensitive screens, `allowBackup="false"`, biometric/PIN lock, OWASP MASVS checklist green.
 - [ ] `readelf -l` confirms `LOAD Align = 0x4000` (16 KB ELF) across all packaged `.so` files (NDK r28+).
+- [ ] EAA / EN 301 549 / WCAG 2.2 checks pass: TalkBack `Semantics` traversal, `>= 48x48 dp` targets, `200%` `textScaler` zero overflow, `meetsGuideline` (`androidTapTargetGuideline`, `labeledTapTargetGuideline`, `textContrastGuideline`).
 
 ### Windows Desktop Client (**Windows 11 `24H2+`** Native Flutter Only)
 - [ ] Connects to Linux LTS `nuka-server` over WireGuard / TLS 1.3 with SPKI pinning.
 - [ ] Hardware CNG / TPM 2.0 `ES256` key generation and DER low-S conversion verified against Rust golden vectors.
-- [ ] `NukaMascotPainter` renders at 60/120 Hz across all 9 states + 2 overlays (`reducedMotion` static poses verified; WCAG 2.1 AA contrast in light `#F3EEE7` & dark `#0F1415`).
+- [ ] `NukaMascotPainter` renders at 60/120 Hz across all 9 states + 2 overlays (`reducedMotion` static poses verified; WCAG 2.2 AA/AAA contrast across all surfaces incl. `surface2` & `controlBorder`).
+- [ ] NVDA / Narrator keyboard & screen-reader pass: `Ctrl+1..4`, `Escape`, logical tab order, visible `>= 2px` / `>= 3:1` focus ring, adaptive `NavigationBar`/`NavigationRail`/`NavigationDrawer`, `200%` `textScaler` reflow.
 - [ ] `Win32 Authenticode` signing verified for F4.0 release installers (MSIX optional).

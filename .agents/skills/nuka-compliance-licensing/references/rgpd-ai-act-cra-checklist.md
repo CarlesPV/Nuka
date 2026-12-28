@@ -13,7 +13,8 @@ Source of truth: `docs/02_Documento_de_Requisitos.md` section 5 (`RLEG-01`..`RLE
   - Default `consent_mode = 'EXPLICIT_OPT_IN'`; Art. 7.3 withdrawal via `POST /api/v1/meetings/consent/withdraw` (full delete `< 60 s` by default; optional B2B anonymization only with independent Art. 6.1.b/f basis).
 - **ARSOLP & Art. 17 vs Backups (`RLEG-06`):**
   - Legal response SLA **`<= 1 month`** (Art. 12.3; max `+2 months` extension with notice). Art. 22 guaranteed (zero solely automated decisions with legal effect; L3 requires human `ES256`).
-  - `POST /api/v1/rgpd/subjects/{erase,restrict,access,rectify,export,object}` take identifiers strictly in **TLS JSON body** (zero HMAC/PII in URL or logs).
+  - Covers **Arts. 15/16/17/18/20/21** (access, rectification, erasure, restriction, portability, objection) via `POST /api/v1/rgpd/subjects/{erase,restrict,access,rectify,export,object}` with identifiers strictly in **TLS JSON body** (zero HMAC/PII in URL or logs).
+  - Plain ES/EN UX explanation of crypto-shredding/`NUKT` tombstones with zero dark patterns; Art. 20 machine-readable export.
   - Linked erasure `< 60 s` across 7 `subject_links` tables (`meeting_consent_records` legally blocked 3 y).
   - **`DPO = AUDITOR` role:** In F4.0 B2B, `ADMIN` executes blind `erase`/`restrict` only; `access`/`export`/`rectify`/`object` require data subject or dual `AUDITOR`+`OWNER` approval.
   - **No indefinite WORM backups:** `restic` rotates **`14 d` personal / `30 d` B2B**; every restore MUST replay `tombstones_ledger.enc` (`NUKT`) before opening `:8443`.
@@ -44,7 +45,8 @@ Source of truth: `docs/02_Documento_de_Requisitos.md` section 5 (`RLEG-01`..`RLE
   - `50(2)` (F4.0 Day 1): Machine-readable marking on **text** (`JSON-LD`/C2PA manifest) and **audio** (`c2pa` `rust_native_crypto` with C2PA Trust List CA `~USD 289-600/yr` + TSA RFC 3161 in GA; dev self-signed PKI) + imperceptible **`Meta AudioSeal`** (`MIT`, `< 1 s`, `>= 99%`).
   - `50(4)`: Legal scope applies to published deepfakes/AI text on matters of public interest (not internal private minutes, though optional internal tag is retained).
 - **Annex III `4.a` & `4.b` Exclusions:** Deferred by `2026/1744` to **2 Dec 2027** (Annex III) and **2 Aug 2028** (Annex I). Contractually and technically excluded (no CV screening, no worker scoring/monitoring, no Art. 6.3 reliance; audit logged + DPA/EULA clause).
-- **Guidance:** Align technical dossier with **AESIA v2.0** (17 Jul 2026 soft law) and ISO/IEC 27001 / 42001.
+- **Guidance & Prompt Pinning:** Align technical dossier with **AESIA v2.0** (17 Jul 2026 soft law) and ISO/IEC 27001 / 42001. Pin all production `prompts/*.txt` templates in `models.lock.json` (`5` pinned as of F1A Step 1).
+- **Dev Playbook B Isolation:** Synthetic generation (`evals/generators/`, env-only `GEMINI_API_KEY`) is strictly dev-only, excluded from commercial SBOM/production/`tier:cloud_byo`, and prohibited on real PII, secrets, or `All Rights Reserved` assets.
 
 ## 3. CRA (`Reg. (UE) 2024/2847` + `Reg. Ejec. (UE) 2025/2392`)
 
@@ -54,12 +56,13 @@ Source of truth: `docs/02_Documento_de_Requisitos.md` section 5 (`RLEG-01`..`RLE
   - **Technical dossier retention:** **`>= 10 years`** (Art. 13.13, or support period if longer).
   - **ENISA/CSIRT statutory reporting (since 11 Sep 2026, invariant across Tiers):** **`< 24 h`** early warning, **`< 72 h`** technical notification, **`< 14 d`** final report.
   - **OTA Security Updates:** Signed Ed25519 for **`>= 5 years`** (`nuka-infra-common` feature `ota`), TUF root quorum **`2-of-3` YubiKeys** offline, `crl_signer_ed25519` subkey (air-gap policy `<= 180 d` signed by `OWNER`).
-  - **Pre-GA Gate:** Independent external crypto audit + pentest (`~8,000-18,000 EUR`) before CE marking (**11 Dec 2027**).
+  - **Pre-GA Gate:** Independent external crypto audit + pentest (`~8,000-18,000 EUR`) before CE marking (**11 Dec 2027**). Close active upstream blockers **`blk-89a688`** (`SQLCipher 4.21.0/3.54.1 -> 4.22.0/3.55.0`), **`blk-780323`** (`ort =2.0.0-rc.15 -> 2.0.0 GA`), and F2 **`sherpa-onnx` `'espeak'` symbol audit** before commercial release.
+  - **Repository & Release Hygiene:** Commits use GitHub `noreply` email; generated `.docx` deliverables in `docs_oficiales/` are never committed to Git (GitHub Release assets only).
 - **F4.x B2C (`pack-domotics`):** Separate SKU under **CRA Class I**.
 
 ## 4. PLD (`Dir. (UE) 2024/2853`), EAA, and Store Rules
 
 - **PLD (`2024/2853`):** Spain BOE transposition pending as of 21 Dec 2026 (interim regime `RDL 1/2007`). F4.0 requires professional indemnity + cyber insurance (`~800-2,500 EUR/yr`), 10 y version/QA/pentest evidence, and security updates. Non-professional data corruption liability is primarily critical for F4.x B2C.
-- **EAA (`Dir. 2019/882` / `WCAG 2.1 AA` / `EN 301 549`):** Commercial `Should` in F4.0 B2B; legal `Must` in F4.x B2C (document **Art. 4.5 microenterprise exemption** analysis where applicable).
+- **EAA (`Dir. 2019/882` / `EN 301 549` / `WCAG 2.2 AA/AAA`):** Commercial `Should` in F4.0 B2B; legal `Must` in F4.x B2C (document **Art. 4.5 microenterprise exemption** analysis where applicable). See `nuka-flutter-client/references/accessibility-eaa-wcag22.md` and `nuka-ux-design-system/references/wcag22-aaa-and-eu-legal-ux.md`.
 - **Google Play (`play_store` flavor, `RLEG-13`):** NO `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (reserved for `direct_mdm`; disclose Doze push delays), in-app AI abuse report (`POST /api/v1/reports/ai-abuse`), honest *Data Safety*, no public `ntfy.sh`, **Android NDK r28+ 16 KB ELF** (`readelf -l`, `Align = 0x4000`) on all `.so` libs.
 - **Windows 11 `24H2+` / Microsoft Store:** `Win32 Authenticode` (and optional MSIX) applies **strictly to the Flutter desktop client**; `nuka-server` and `prod-worker-gpu` are 100% `Ubuntu Server 26.04 LTS`.

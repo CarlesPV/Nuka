@@ -90,13 +90,13 @@ pub fn apply_after_connect_pragmas(
     let sync_mode = role.synchronous_mode();
     let cache_kib = role.cache_kib();
     let mut batch = format!(
-        "PRAGMA journal_mode = WAL;\
+        "PRAGMA busy_timeout = 5000;\
+         PRAGMA journal_mode = WAL;\
          PRAGMA temp_store = MEMORY;\
          PRAGMA synchronous = {sync_mode};\
          PRAGMA foreign_keys = ON;\
          PRAGMA recursive_triggers = ON;\
          PRAGMA secure_delete = ON;\
-         PRAGMA busy_timeout = 5000;\
          PRAGMA cache_size = {cache_kib};"
     );
     if role.is_read_only() {

@@ -4,11 +4,12 @@
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::str::FromStr;
+use std::time::Duration;
 
 use ipnet::IpNet;
 use nuka_infra_common::http_client::{
-    SafeHttpConfig, SafeHttpProfile, default_security_headers, validate_ip_for_profile,
-    validate_redirect_hop, validate_url_and_resolved_ip,
+    SafeHttpConfig, SafeHttpError, SafeHttpProfile, default_security_headers, read_bounded_bytes,
+    validate_ip_for_profile, validate_redirect_hop, validate_url_and_resolved_ip,
 };
 use proptest::prelude::*;
 
@@ -221,4 +222,145 @@ proptest! {
         let ip = IpAddr::V4(Ipv4Addr::new(10, b, c, d));
         prop_assert!(validate_ip_for_profile(ip, 443, &cfg).is_err());
     }
+}
+
+#[test]
+fn config_timeout_defaults_and_builder() {
+    let cfg = SafeHttpConfig::for_profile(SafeHttpProfile::PublicStrict);
+    assert_eq!(cfg.connect_timeout, Duration::from_secs(10));
+    assert_eq!(cfg.timeout, Duration::from_secs(30));
+
+    let custom = cfg.with_timeouts(Duration::from_secs(3), Duration::from_secs(12));
+    assert_eq!(custom.connect_timeout, Duration::from_secs(3));
+    assert_eq!(custom.timeout, Duration::from_secs(12));
+}
+
+#[test]
+fn cross_origin_redirect_strips_custom_auth_and_nuka_headers() {
+    let cfg = SafeHttpConfig::for_profile(SafeHttpProfile::PublicStrict);
+    let ip = IpAddr::from_str("93.184.216.34").unwrap();
+    let mut headers = vec![
+        ("Authorization".to_owned(), "Bearer test".to_owned()),
+        ("Proxy-Authorization".to_owned(), "Basic test".to_owned()),
+        ("Cookie".to_owned(), "sid=abc".to_owned()),
+        ("X-API-Key".to_owned(), "k_secret".to_owned()),
+        ("x-auth-token".to_owned(), "t_secret".to_owned()),
+        ("X-Nuka-Device-Sig".to_owned(), "sig_secret".to_owned()),
+        ("x-nuka-tenant".to_owned(), "tnt_1".to_owned()),
+        ("Accept".to_owned(), "application/json".to_owned()),
+    ];
+
+    // Same-origin preserves all headers.
+    validate_redirect_hop(
+        "https://a.example/1",
+        "https://a.example/2",
+        ip,
+        1,
+        &cfg,
+        &mut headers,
+    )
+    .unwrap();
+    assert_eq!(headers.len(), 8);
+
+    // Cross-origin strips all sensitive headers including X-API-Key, X-Auth-Token, and X-Nuka-*.
+    validate_redirect_hop(
+        "https://a.example/2",
+        "https://b.example/3",
+        ip,
+        2,
+        &cfg,
+        &mut headers,
+    )
+    .unwrap();
+    assert_eq!(headers.len(), 1);
+    assert!(headers[0].0.eq_ignore_ascii_case("Accept"));
+}
+
+#[test]
+fn read_bounded_bytes_enforces_content_length_and_streaming_caps() {
+    use tokio::io::AsyncWriteExt;
+
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_io()
+        .enable_time()
+        .build()
+        .unwrap();
+
+    rt.block_on(async {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            for _ in 0..4 {
+                let (mut sock, _) = listener.accept().await.unwrap();
+                let mut buf = [0u8; 1024];
+                let n = tokio::io::AsyncReadExt::read(&mut sock, &mut buf)
+                    .await
+                    .unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let raw_resp = if req.contains("GET /small ") {
+                    "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello"
+                        .to_owned()
+                } else if req.contains("GET /large-cl ") {
+                    "HTTP/1.1 200 OK\r\nContent-Length: 20\r\nConnection: close\r\n\r\n01234567890123456789"
+                        .to_owned()
+                } else if req.contains("GET /chunked-ok ") {
+                    "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n"
+                        .to_owned()
+                } else {
+                    "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n6\r\nabcdef\r\n6\r\nghi123\r\n0\r\n\r\n"
+                        .to_owned()
+                };
+                sock.write_all(raw_resp.as_bytes()).await.unwrap();
+            }
+        });
+
+        #[allow(deprecated)]
+        let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+        let tls_cfg = rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(rustls::RootCertStore::empty())
+            .with_no_client_auth();
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .use_preconfigured_tls(tls_cfg)
+            .build()
+            .unwrap();
+
+        let r_small = client
+            .get(format!("http://{addr}/small"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(read_bounded_bytes(r_small, 5).await.unwrap(), b"hello");
+
+        let r_large_cl = client
+            .get(format!("http://{addr}/large-cl"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            read_bounded_bytes(r_large_cl, 10).await,
+            Err(SafeHttpError::ResponseTooLarge { max_bytes: 10 })
+        );
+
+        let r_chunk_ok = client
+            .get(format!("http://{addr}/chunked-ok"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(read_bounded_bytes(r_chunk_ok, 5).await.unwrap(), b"abcde");
+
+        let r_chunk_over = client
+            .get(format!("http://{addr}/chunked-over"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(
+            read_bounded_bytes(r_chunk_over, 10).await,
+            Err(SafeHttpError::ResponseTooLarge { max_bytes: 10 })
+        );
+
+        server.await.unwrap();
+    });
 }

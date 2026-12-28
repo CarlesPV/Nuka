@@ -7,7 +7,7 @@ description: Audits Nuka v5.4.0 intellectual property, PolyForm Noncommercial 1.
 
 ## 1. Purpose and Activation
 
-Use this skill to perform independent **Gate 3** licensing and regulatory compliance audits for Nuka (`v5.4.0`, pre-code specification frozen pending Day-1 Spike). An implementation agent MUST NOT approve its own compliance audit.
+Use this skill to perform independent **Gate 3** licensing and regulatory compliance audits for Nuka (`v5.4.0`, `Day-1 Spike 5/5 PASS`, `F0 DONE`, `F1A Step 1 DONE`). An implementation agent MUST NOT approve its own compliance audit.
 
 Activate when:
 - Adding or updating any Rust crate, Python package (`uv.lock`), Dart package (`pubspec.lock`), JS eval tool, ML model, or binary asset.

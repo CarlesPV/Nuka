@@ -144,6 +144,12 @@ pub(crate) fn precreate_db_file_0600(path: &Path) -> Result<(), StorageError> {
     {
         std::fs::create_dir_all(parent)?;
     }
+    if path.is_dir() {
+        return Err(StorageError::Io(std::io::Error::new(
+            std::io::ErrorKind::IsADirectory,
+            "database path is a directory",
+        )));
+    }
     if path.exists() {
         return ensure_file_0600(path);
     }

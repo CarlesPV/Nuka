@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/security/flag_secure_channel.dart';
 import '../../l10n/app_localizations.dart';
 
-/// Sensitive human-approval inbox module (mapped to tab 1: Pendientes).
+/// Sensitive human-approval inbox module (mapped to tab 2: Pendientes).
 /// Enables Android `FLAG_SECURE` while active.
 class ApprovalsInboxPage extends StatefulWidget {
   const ApprovalsInboxPage({

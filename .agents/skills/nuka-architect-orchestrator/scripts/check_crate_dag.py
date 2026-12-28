@@ -219,12 +219,79 @@ def validate_metadata(meta: dict, manifest: pathlib.Path | None = None) -> List[
             closure = _feature_closure(pkg_features, list(default_feats))
             if "eval-harness" in closure:
                 errors.append("nuka-server must not enable 'eval-harness' in default features.")
+            b2b_closure = _feature_closure(pkg_features, ["sku-b2b-f40"])
+            if "pack-domotics" in b2b_closure or any(
+                "pack-domotics" in str(sub)
+                for feat in b2b_closure
+                for sub in pkg_features.get(feat, [])
+            ):
+                errors.append("nuka-server feature 'sku-b2b-f40' must exclude 'pack-domotics'.")
+            if manifest is not None and "sku-b2b-f40" in pkg_features:
+                proc_b2b = subprocess.run(
+                    [
+                        "cargo",
+                        "tree",
+                        "--manifest-path",
+                        str(manifest),
+                        "-p",
+                        "nuka-server",
+                        "--no-default-features",
+                        "--features",
+                        "sku-b2b-f40",
+                        "-e",
+                        "normal,build",
+                        "--prefix",
+                        "none",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if proc_b2b.returncode == 0:
+                    b2b_pkgs = {ln.strip().split()[0] for ln in proc_b2b.stdout.splitlines() if ln.strip()}
+                    if "pack-domotics" in b2b_pkgs:
+                        errors.append("nuka-server --features sku-b2b-f40 transitively includes pack-domotics.")
         if name == "nuka-infra-common":
             default_feats = pkg_features.get("default") or []
             if default_feats:
                 errors.append(
                     f"nuka-infra-common must have default = [], found: {sorted(default_feats)}"
                 )
+            c2pa_closure = _feature_closure(pkg_features, ["c2pa"]) if "c2pa" in pkg_features else set()
+            for feat in c2pa_closure:
+                for sub in pkg_features.get(feat, []):
+                    if isinstance(sub, str) and ("reqwest" in sub or "openssl" in sub):
+                        errors.append(
+                            f"nuka-infra-common feature 'c2pa' must not enable reqwest/openssl (found {sub!r})."
+                        )
+            if manifest is not None and "c2pa" in pkg_features:
+                proc_c2pa = subprocess.run(
+                    [
+                        "cargo",
+                        "tree",
+                        "--manifest-path",
+                        str(manifest),
+                        "-p",
+                        "nuka-infra-common",
+                        "--no-default-features",
+                        "--features",
+                        "c2pa",
+                        "-e",
+                        "normal,build",
+                        "--prefix",
+                        "none",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if proc_c2pa.returncode == 0:
+                    c2pa_pkgs = {ln.strip().split()[0] for ln in proc_c2pa.stdout.splitlines() if ln.strip()}
+                    forbidden_c2pa = sorted(c2pa_pkgs & {"reqwest", "openssl", "openssl-sys"})
+                    if forbidden_c2pa:
+                        errors.append(
+                            f"nuka-infra-common --features c2pa transitively includes forbidden crates: {forbidden_c2pa}"
+                        )
 
     return errors
 

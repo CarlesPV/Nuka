@@ -24,7 +24,7 @@ Owns cryptographic correctness and dual-DB SQLCipher durability across `core/nuk
 2. **Preserve Dual-DB Isolation:** Apply [dual-db-ddl-invariants.md](./references/dual-db-ddl-invariants.md) for `nuka_vault.db` (`21+2`) and `nuka_ephemeral.db` (`6+2`), zero cross-DB FKs, composite FKs (`owner_user_id`, `is_tainted`), triggers, PRAGMA order, `70.3 MiB` cache, and `sqlite3_soft_heap_limit64(96 MiB)`.
 3. **Implement Crash-Safe Rotation and Recovery:** Follow [rekey-and-nukt.md](./references/rekey-and-nukt.md) for copy-to-temp `rekey` with `{epoch, epoch+1}` probe, `REENCRYPT_ALL` disk budget, big-endian `NUKT` tombstones, `audit_epoch_seals PK(tenant_id, epoch_id)` sentinel `0`, and `dr-ack <= restored_epoch_id + 16`.
 4. **Lint SQL Determinism:** Run [lint_sql_no_clock.py](./scripts/lint_sql_no_clock.py) on `.sql` and Rust storage files to block non-deterministic SQL clock functions.
-5. **Test Against Real SQLCipher:** Validate changes with `bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec` (`SQLCipher >= 4.21.0 (4.21.0 bundled / 4.22.0 estable)`, `SQLite >= 3.55.0`, `sqlite-vec 0.1.9`). Never treat `ci-system-sqlite` as crypto verification.
+5. **Test Against Real SQLCipher:** Validate changes with `bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec` (`rusqlite 0.44.0`, bundled `SQLCipher 4.21.0 / SQLite 3.54.1` tracked by `blk-89a688`, target `4.22.0 / 3.55.0`; `sqlite-vec 0.1.9` `xRename = 0`; `sqlcipher-src` scoped SPDX `"blessing", "WTFPL"` in `deny.toml`). Never treat `ci-system-sqlite` as crypto verification.
 6. **Hand Off to Gates 3-5:** Never audit your own crypto or DDL. Route to `nuka-cybersecurity`, `nuka-qa-testing` (fuzzers, `proptest`), and `nuka-code-docs`.
 
 ## Reference Guides and Scripts
@@ -41,4 +41,4 @@ Owns cryptographic correctness and dual-DB SQLCipher durability across `core/nuk
 - [ ] Zero `float` types accepted in RFC 8785 JCS; `ES256` enforces ASN.1 DER *low-S* (including `REJECT`, `INQUIRY`, `reconcile`).
 - [ ] Zero cross-DB foreign keys between `nuka_vault.db` and `nuka_ephemeral.db`; `ScopedUserCtx` required on every vault query.
 - [ ] Zero SQL clock functions in DDL/queries; all timestamps injected from `trait Clock` (RFC 3339 UTC).
-- [ ] Zero `aws-lc-*` and zero `reqwest` inside `nuka-adapters-sqlcipher`.
+- [ ] `open_strict_0600` (`O_NOFOLLOW`) used for secret/key files; `subtle::ConstantTimeEq` used for OTP/PASETO/HMAC comparisons; `nuka_ephemeral.db*` and `nuka_ephemeral.db.key` excluded from backups.

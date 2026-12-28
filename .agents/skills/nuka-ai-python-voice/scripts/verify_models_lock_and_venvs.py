@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import pickletools
 import re
 import sys
@@ -63,6 +64,9 @@ BANNED_PY_DEPS = {
     "pymupdf",
     "openwakeword",
     "av",
+    "opencv-python",
+    "opencv-python-headless",
+    "scipy",
 }
 
 BANNED_EXTS = {
@@ -318,11 +322,13 @@ def check_workers(repo_root: Path) -> tuple[list[str], list[str]]:
             notes.append(f"OK: scanned workers/{worker}/uv.lock")
         else:
             notes.append(f"WARN: workers/{worker}/uv.lock missing (run uv lock before CI).")
-        for candidate in wdir.rglob("*"):
-            if ".venv" in candidate.parts or "__pycache__" in candidate.parts:
-                continue
-            if candidate.is_file() and candidate.suffix.lower() in BANNED_EXTS:
-                errors.append(f"ERROR: banned unsafe artifact in worker dir: {candidate}")
+        for dirpath, dirnames, filenames in os.walk(wdir, followlinks=False):
+            dirnames[:] = [d for d in sorted(dirnames) if d not in (".venv", "__pycache__")]
+            base = Path(dirpath)
+            for fname in sorted(filenames):
+                candidate = base / fname
+                if candidate.suffix.lower() in BANNED_EXTS:
+                    errors.append(f"ERROR: banned unsafe artifact in worker dir: {candidate}")
 
     if not found_any:
         notes.append("INFO: no expected worker directories found inside workers/ yet.")

@@ -118,23 +118,54 @@ fn open_reader(
     Ok(conn)
 }
 
+fn read_ephemeral_key_strict(key_path: &Path) -> Option<Zeroizing<[u8; 32]>> {
+    use std::io::Read;
+
+    #[cfg(unix)]
+    let mut file = {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let f = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC)
+            .open(key_path)
+            .ok()?;
+        let meta = f.metadata().ok()?;
+        if !meta.file_type().is_file() || (meta.permissions().mode() & 0o077) != 0 {
+            return None;
+        }
+        if meta.len() != 32 {
+            return None;
+        }
+        f
+    };
+
+    #[cfg(not(unix))]
+    let mut file = {
+        let meta = std::fs::symlink_metadata(key_path).ok()?;
+        if meta.file_type().is_symlink() || !meta.file_type().is_file() || meta.len() != 32 {
+            return None;
+        }
+        std::fs::File::open(key_path).ok()?
+    };
+
+    let mut key = Zeroizing::new([0u8; 32]);
+    file.read_exact(key.as_mut()).ok()?;
+    Some(key)
+}
+
 fn load_or_create_ephemeral(
     ephem_path: &Path,
 ) -> Result<(Connection, Zeroizing<[u8; 32]>), StorageError> {
     let key_path = ephemeral_key_path(ephem_path);
     if ephem_path.exists()
-        && key_path.exists()
-        && let Ok(raw) = std::fs::read(&key_path)
-        && raw.len() == 32
+        && let Some(key) = read_ephemeral_key_strict(&key_path)
+        && let Ok((conn, false)) = open_or_recreate_ephemeral(ephem_path, &key)
     {
-        let mut key = Zeroizing::new([0u8; 32]);
-        key.copy_from_slice(&raw);
-        if let Ok((conn, false)) = open_or_recreate_ephemeral(ephem_path, &key) {
-            return Ok((conn, key));
-        }
+        return Ok((conn, key));
     }
 
-    // Missing, corrupted, or mid-rekey crash mismatch: destroy and recreate clean with new CSPRNG key.
+    // Missing, symlink, bad mode, corrupted, or mid-rekey crash mismatch:
+    // destroy and recreate clean with a fresh CSPRNG key (0600).
     remove_wal_shm_sidecars(ephem_path);
     let _ = std::fs::remove_file(ephem_path);
     let _ = std::fs::remove_file(&key_path);
@@ -374,11 +405,13 @@ impl DualStoragePool {
     }
 
     fn send_cmd_sync(&self, cmd: WriterCommand) -> Result<(), StorageError> {
+        const MAX_RETRIES: usize = 20_000;
         let tx = self
             .writer_tx_high
             .as_ref()
             .ok_or_else(|| StorageError::Pool("writer actor closed".to_owned()))?;
         let mut cmd_opt = Some(cmd);
+        let mut attempts = 0usize;
         loop {
             let next = cmd_opt
                 .take()
@@ -386,8 +419,15 @@ impl DualStoragePool {
             match tx.try_send(next) {
                 Ok(()) => return Ok(()),
                 Err(mpsc::error::TrySendError::Full(returned)) => {
+                    attempts += 1;
+                    if attempts >= MAX_RETRIES {
+                        return Err(StorageError::Pool(
+                            "high-priority writer queue remained full after bounded backoff"
+                                .to_owned(),
+                        ));
+                    }
                     cmd_opt = Some(returned);
-                    thread::yield_now();
+                    thread::sleep(std::time::Duration::from_micros(50));
                 }
                 Err(mpsc::error::TrySendError::Closed(_)) => {
                     return Err(StorageError::Pool("writer actor closed".to_owned()));
@@ -686,7 +726,7 @@ impl DualStoragePool {
         self.write_high_priority_sync(|conn| shrink_connection_memory(conn))
     }
 
-    /// Drains readers and executes forensic atomic `vec0` swap on `nuka_vault.db`.
+    /// Drains readers and executes in-place atomic `vec0` rebuild on `nuka_vault.db`.
     pub fn purge_vault_vec0(&self) -> Result<CheckpointStats, StorageError> {
         let guard = self
             .barrier
@@ -725,7 +765,7 @@ impl DualStoragePool {
         res
     }
 
-    /// Executes forensic atomic `vec0` swap on `nuka_ephemeral.db`.
+    /// Executes in-place atomic `vec0` rebuild on `nuka_ephemeral.db`.
     pub fn purge_ephem_vec0(&self) -> Result<CheckpointStats, StorageError> {
         let guard = self
             .barrier

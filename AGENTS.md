@@ -4,7 +4,7 @@ description: Global workspace rules for Nuka (v5.4.0) - architecture invariants,
 
 # Nuka Workspace Rules (`AGENTS.md`)
 
-**Project:** Nuka (v5.4.0, pre-code specification frozen pending Day-1 Spike).
+**Project:** Nuka (v5.4.0, `F1A Step 1 DONE`, Day-1 Spike `5/5 PASS`, `F0 DONE`).
 **Copyright & IP:** `Copyright 2026 Carles Peiró (@CarlesPV)` - `PolyForm Noncommercial 1.0.0` (F0-F3 pre-commercial, 0 monetization, closed to external PRs); brand/mascot assets (`assets/branding_v3/`, `design/`) are **All Rights Reserved**.
 **Source of Truth:** `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.md`, `docs/03_Documento_de_Arquitectura.md`, `docs/04_Ingenieria_Seguridad_y_QA.md`, `design/DESIGN_SYSTEM.md`, `NOTICE`, `SECURITY.md`.
 **Dev & QA Workflow Guide:** `docs/guides/google_ai_pro_workflow.md` (optional dev-only Google AI Pro hybrid workflow: Drive `Nuka_Dev_Synthetic/`, guided Colab ONNX/raw-evals, env-only `GEMINI_API_KEY` in `evals/generators/`, Deep Research Web-only; strictly forbidden in production/`tier:cloud_byo` or on real PII, secrets, or `All Rights Reserved` assets).
@@ -18,7 +18,7 @@ description: Global workspace rules for Nuka (v5.4.0) - architecture invariants,
    - **Banned:** `AGPL`, `GPL`, static `LGPL`, `CC-BY-NC`, `CC-BY-SA`, `CC-BY` (e.g., `parakeet`), `aws-lc-sys`, `aws-lc-fips-sys`, `aws-lc-rs`, `PyTorch`, `torchcodec`, `soundfile`/`libsndfile`, `PyMuPDF`, `EasyOCR`, `chardet`, `openWakeWord`, `espeak-ng`, `libswresample`/`libav*`/`libx264`/`libx265`.
    - **Allowed `MPL-2.0 §3.2` exact allowlist only:** Rust `13 symphonia-*` crates pinned `=0.6.1` (`default-features = false`); Python `certifi`, `tqdm`, `pathspec`.
    - **External BYO (excluded from commercial SBOM):** `SearXNG` (`AGPL-3.0`) + `Valkey` (`BSD-3-Clause`), and dev-only `evals/` / `tools/`.
-3. **Repository & UI Hygiene:** Zero `U+2014` (em-dash), zero `U+2013` (en-dash), zero `U+2713` (check mark), and zero emojis in `docs/`, `design/`, `assets/`, UI strings, and root legal files. Use standard `-` and minimal SVG icons (`assets/branding_v3/ui_icons/`).
+3. **Repository & UI Hygiene:** Zero `U+2014` (em-dash), zero `U+2013` (en-dash), zero `U+2713` (check mark), and zero emojis in `docs/`, `design/`, `assets/`, UI strings (`client_flutter/lib/l10n/`), and root legal files. Use standard `-` and minimal SVG icons (`assets/branding_v3/ui_icons/`). Target `WCAG 2.2 AA/AAA`, `EAA (Dir. 2019/882)` / `EN 301 549`, TalkBack/NVDA semantics, and adaptive Material 3 layouts across handheld and desktop.
 4. **Rust & Deterministic Engineering:**
    - Backend is **100% Linux LTS** (`Ubuntu Server 26.04 LTS` / WSL2). Windows 11 `24H2+` is strictly the native Flutter desktop client (plus optional dev Vulkan `llama-server` on `dev-laptop-8845hs`).
    - `#![forbid(unsafe_code)]` across pure core crates. `edition = "2024"`, `rustc 1.100.1`, MSRV `1.92`, `[registry] global-min-publish-age = "7 days"`.
@@ -63,8 +63,8 @@ Activate skills on demand (progressive disclosure) and route subagents to optimi
 | `nuka-code-docs` | Living AI-readable Markdown registry (`docs/codebase/`), traceability, drift detection | F0-F4.0 | `Gemini Helium (Medium)` |
 | `nuka-project-memory` | Live operational memory (`.agents/state/`), scope claims, blockers, handoffs, parallel chats | F0-F4.0 | `Gemini Helium (Medium)` |
 | `nuka-ai-python-voice` | `llama-server`, RAG, 3 Python workers (`uv`), `whisper.cpp`, `nuka-tts-worker` (`ort`), Audio | Spike-F4.0 | `Gemini Helium (High)` |
-| `nuka-flutter-client` | `client_flutter/` (Android 11+/12+, Win11 24H2+), SPKI pin, KeyStore/CNG, `Silero VAD` FFI | F0 (scaffold)-F4.0 | `Gemini Helium (High/Medium)` |
-| `nuka-ux-design-system` | `DESIGN_SYSTEM.md`, `tokens.json`/`nuka_tokens.dart` parity, WCAG 2.1 AA, Mascot, Copy | F1A-F4.0 | `Gemini Helium (Medium)` |
+| `nuka-flutter-client` | `client_flutter/` (`Flutter 3.50.4`/`Dart 3.14.4`/`flutter_riverpod ^3.5.0`, Android 11+/12+, Win11 `24H2+`), SPKI pin, KeyStore/CNG, `Silero VAD` FFI, EAA/`WCAG 2.2`, adaptive layouts | F0 (scaffold)-F4.0 | `Gemini Helium (High/Medium)` |
+| `nuka-ux-design-system` | `DESIGN_SYSTEM.md`, `tokens.json`/`nuka_tokens.dart` parity, `WCAG 2.2 AA/AAA`, `EAA`/`EN 301 549`, EU legal UX, Mascot, Copy | F1A-F4.0 | `Gemini Helium (Medium)` |
 | `nuka-ai-redteam-evals` | `evals/` air-gap `unshare` 3-port harness, Promptfoo, Garak, PyRIT, DeepEval, CC0 evals | F0 (scaffold)-F4.0 | `Gemini Helium (High)` |
 | `docx-generator` | Formal Microsoft Word (`.docx`) deliverables in `docs_oficiales/` | All | `Gemini Helium (Medium)` |
 

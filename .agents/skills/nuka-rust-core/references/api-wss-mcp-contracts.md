@@ -8,7 +8,7 @@
 | `TCP :8444` | `bins/nuka-gpu-gateway` (F3+) | WireGuard (`prod-worker-gpu`) | TLS 1.3 mTLS + SPKI pin + rotatable CSPRNG Bearer, `zero-vault-key-at-rest`, 4 endpoints: `/internal/v1/health` (`<= 1.0 s`), `/internal/v1/llm/*` (`<= 120 s`), `/internal/v1/docs/extract` (`<= 600 s`), `/internal/v1/stt/transcribe` (`<= 900 s`). |
 | `TCP :8445` | `nuka-server` probes & metrics | `127.0.0.1` only | `GET /healthz`, `GET /readyz` (exempt from `503`), `GET /metrics` (OpenMetrics, 0 PII). |
 | `TCP :8446` | Pre-boot unlock (B2B opt.) | WireGuard (`REMOTE_ES256`) | Ephemeral TLS 1.3; 32 B CSPRNG nonce (`TTL <= 60 s`, 1 use) + `OWNER` `ES256` (`nuka-boot-unlock-v1\0`); closes immediately after unlock. |
-| `TCP :8080` | `llama-server` target GPU | `127.0.0.1` | `--api-key-file` (`0600` Linux / `icacls` Win Vulkan), `--models-preset`, `--models-max 1`, `cache-ram = 0`. |
+| `TCP :8080` | `llama-server` target GPU | `127.0.0.1` | `--api-key-file` (`open_strict_0600` Linux / `icacls` Win Vulkan), `--models-preset`, `--models-max 1`, `cache-ram = 0`, `erase_ok_mode=body_model` (`0500 --slot-save-path`). Isolate in dedicated netns because router child spawns on an ephemeral localhost port without inheriting `--api-key-file`. |
 | `TCP :8081` | `nuka-server` `eval-harness` | `127.0.0.1` (OFF in release) | `X-Nuka-Test-Token` / `Bearer` + `Host == 127.0.0.1:8081` (`/test/agent-turn`, `/v1/chat/completions`). Must return `404` in release DAST. |
 | `TCP :8082` | `llama-server` red-team judge | `127.0.0.1` (CI Puerta 5 / Workflow Gate 4 only) | `--api-key-file`, `evals/llama_presets_redteam.ini`, `-ngl 0`, cross-family. |
 | `UDS` | Workers (`nuka-tts.sock`, `nuka-rag-ner.sock`, `nuka-doc-ingest.sock`) | Unix socket (`0600`) | CSPRNG IPC token via `stdin`/pipe/`0600` file (0 `env`), Linux sandbox no-net. |
@@ -19,7 +19,7 @@
 
 ## OpenAPI 3.1 and HTTP Conventions
 
-- **Single Source of Truth:** Generated from Rust via `utoipa`/`schemars` and checked in Gate 3 with `openapi-diff` against Pydantic and Dart DTOs.
+- **Single Source of Truth:** Generated from Rust via `utoipa 6.0.0`/`schemars 1.2` (`nuka-server admin export openapi` -> `contracts/openapi.v1.json`, `37` core endpoints / `49` full contract). Checked in Gate 3/pre-push with `scripts/check_openapi_diff.py` (`openapi-diff`) against Pydantic and Dart DTOs.
 - **Errors:** RFC 9457 Problem Details (`application/problem+json`) with `X-Trace-Id` and zero PII (`400`/`401`/`403`/`404`/`409`/`412`/`422`/`423`/`429`/`503`).
 - **Versioning & Pagination:** Integer `"v": 1` on all JSON payloads. Cursor pagination `?cursor=<opaque>&limit=<=100` (default `50`, max `100`).
 - **Idempotency:** Mutating endpoints accept `Idempotency-Key` (UUID v4 / ULID, TTL `24 h`).
@@ -56,10 +56,8 @@ Resides in `core/nuka-infra-common` (`feature = "http-client"`). Pins resolved I
 | `lan_ha` | `pack-domotics` | Local Home Assistant `:8123` LAN only |
 | `loopback_searxng` | `pack-search` | `127.0.0.1:8888` BYO `SearXNG` only |
 | `loopback_qdrant` | `pack-corporate` (F4.0) | `:6333`/`:6334` `Qdrant + LUKS` only |
-| `wg_internal_pinned` | `nuka-adapters-push`, `nuka-adapters-ai` | `100.64.0.0/10` WireGuard pinned (`ntfy`, `:8444`) only |
+| `wg_internal_pinned` | `nuka-adapters-push`, `nuka-adapters-ai` | `100.64.0.0/10` WireGuard pinned (`ntfy`, `:8444` mTLS+SPKI) only |
 | `corporate_intranet_allowlist` | `pack-corporate` (F4.0 opt-in) | Explicit admin allowlist for Nextcloud/Jira private hosts |
 | `public_strict` | Remaining outbound brokers | Public IPs only (blocks all private/reserved/transition CIDRs) |
 
-**Blocked CIDRs outside authorized profile:**
-- **IPv4:** `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10` *(exclusive to `wg_internal_pinned`; blocked in `public_strict`, `lan_ha`, and `corporate_intranet_allowlist`)*, `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12`, `192.0.0.0/24`, `192.0.2.0/24`, `192.168.0.0/16`, `198.18.0.0/15`, `198.51.100.0/24`, `203.0.113.0/24`, `224.0.0.0/4`, `240.0.0.0/4`, `255.255.255.255/32`.
-- **IPv6:** `::/128`, `::1/128`, `::/96`, `::ffff:0:0/96`, `::ffff:0:0:0/96`, `64:ff9b::/96`, `64:ff9b:1::/48`, `100::/64`, `2001::/32`, `2001:10::/28`, `2001:20::/28`, `2001:db8::/32`, `2002::/16`, `5f00::/16`, `fc00::/7`, `fe80::/10`, `ff00::/8`.
+For the complete canonical IPv4/IPv6 blocked CIDR list, see [l3-and-ssrf-audit.md](../../nuka-cybersecurity/references/l3-and-ssrf-audit.md) (single source of truth).

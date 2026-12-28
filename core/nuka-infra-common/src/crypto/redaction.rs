@@ -52,6 +52,7 @@ pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 /// Best-effort `mlock` for sensitive key slices (graceful error under bounded `RLIMIT_MEMLOCK`).
+#[allow(unsafe_code)]
 pub fn mlock_slice(bytes: &[u8]) -> Result<(), CryptoError> {
     if bytes.is_empty() {
         return Ok(());
@@ -76,6 +77,7 @@ pub fn mlock_slice(bytes: &[u8]) -> Result<(), CryptoError> {
 }
 
 /// Releases `mlock` on sensitive key slices.
+#[allow(unsafe_code)]
 pub fn munlock_slice(bytes: &[u8]) -> Result<(), CryptoError> {
     if bytes.is_empty() {
         return Ok(());
@@ -100,6 +102,7 @@ pub fn munlock_slice(bytes: &[u8]) -> Result<(), CryptoError> {
 }
 
 /// Disables core dumps for the current process (`RLIMIT_CORE = 0`).
+#[allow(unsafe_code)]
 pub fn disable_core_dumps() -> Result<(), CryptoError> {
     #[cfg(unix)]
     {

@@ -479,7 +479,6 @@ async fn all_five_nuka_ports_repositories_operate_end_to_end() {
     let tenant = "tnt_ports";
     let seed = test_seed_a();
     let mat = derive_tenant_material(&seed, tenant, 1, 1, 1);
-    let audit_hmac_key = mat.audit_hmac_key;
 
     let cfg = DualStorageConfig {
         vault_path: dir.join("nuka_vault.db"),
@@ -585,7 +584,7 @@ async fn all_five_nuka_ports_repositories_operate_end_to_end() {
     assert_eq!(hits, vec!["chk_p1".to_owned()]);
 
     // 4. AuditLogRepository
-    let audit_repo = SqlCipherAuditRepo::new(Arc::clone(&pool), audit_hmac_key, clock);
+    let audit_repo = SqlCipherAuditRepo::from_seed(Arc::clone(&pool), seed, clock);
     let seq1 = audit_repo
         .append_event(&ctx, r#"{"event":"first"}"#)
         .unwrap();
@@ -801,4 +800,393 @@ fn sec04_sec06_sec07_regression_guards() {
         s2.replay_tombstones_on_vault(&vault, tenant, &now, &later),
         Err(StorageError::Integrity(_))
     ));
+}
+
+#[test]
+fn reencrypt_all_phase2_crash_resume_skips_already_rekeyed_vault() {
+    let dir = TestTempDir::new("reencrypt_p2_resume");
+    let vault_path = dir.join("nuka_vault.db");
+    let hdr_path = dir.join("vault_header.json");
+    let ephem_path = dir.join("nuka_ephemeral.db");
+    let blobs_dir = dir.join("blobs");
+    let nukt_ledger_path = dir.join("tombstones_ledger.enc");
+    let nukt_manifest_path = dir.join("tombstones_manifest.json");
+    let checkpoint_path = dir.join("reencrypt_checkpoint.json");
+    std::fs::create_dir_all(&blobs_dir).unwrap();
+
+    let clock = fake_clock();
+    let now = ts_at(clock.as_ref());
+    let tenant = "tnt_p2";
+    let old_seed = test_seed_a();
+    let new_seed = test_seed_b();
+    let old_mat = derive_tenant_material(&old_seed, tenant, 1, 1, 1);
+    let new_vault_kek = derive_sqlcipher_vault_kek(&new_seed, tenant).unwrap();
+
+    let conn = common::open_fresh_vault_file(&vault_path, &old_mat.sqlcipher_dek).unwrap();
+    seed_tenant_and_owner(
+        &conn,
+        tenant,
+        "usr_1",
+        "hmac_p2",
+        &now,
+        &old_mat.app_aead_kek,
+        &det_key(0x66),
+        1,
+    );
+    drop(conn);
+    drop(common::open_fresh_ephemeral_file(&ephem_path, &det_key(0xC1)).unwrap());
+
+    let hdr = seal_vault_header_file(
+        &old_mat.vault_kek,
+        &det_nonce(1),
+        tenant,
+        VaultHeaderEpochs {
+            sqlcipher_key_epoch: 1,
+            auth_epoch: 1,
+            audit_key_epoch: 1,
+            blind_key_version: 1,
+        },
+        &old_mat.sqlcipher_dek,
+        now,
+    )
+    .unwrap();
+    write_vault_header_atomic(&hdr_path, &hdr).unwrap();
+
+    let plenty_disk = FakeDiskSpace(4 * 1024 * 1024 * 1024);
+    let req = ReencryptRequest {
+        vault_path: &vault_path,
+        header_path: &hdr_path,
+        ephemeral_path: &ephem_path,
+        blobs_dir: &blobs_dir,
+        nukt_ledger_path: &nukt_ledger_path,
+        nukt_manifest_path: &nukt_manifest_path,
+        checkpoint_path: &checkpoint_path,
+        tenant_id: tenant,
+        old_seed_512: &old_seed,
+        new_seed_512: &new_seed,
+        min_nukt_record_count: 0,
+        clock: clock.as_ref(),
+        disk_space: &plenty_disk,
+        fault: ReencryptFaultInjection::StopAfterPhase(ReencryptPhase::PreFlightCheck),
+    };
+    assert!(run_reencrypt_all(&req).is_err());
+    let cp_raw = std::fs::read_to_string(&checkpoint_path).unwrap();
+    assert!(cp_raw.contains("PreFlightCheck"));
+
+    // Simulate crash after Phase 2 rotated vault DB + header, BEFORE checkpoint was updated.
+    let target_epochs = VaultHeaderEpochs {
+        sqlcipher_key_epoch: 2,
+        auth_epoch: 2,
+        audit_key_epoch: 2,
+        blind_key_version: 2,
+    };
+    let tmp_vault = dir.join("tmp_rekey.db");
+    let old_conn = rusqlite::Connection::open(&vault_path).unwrap();
+    nuka_adapters_sqlcipher::pragmas::apply_after_connect_pragmas(
+        &old_conn,
+        &old_mat.sqlcipher_dek,
+        nuka_adapters_sqlcipher::pragmas::ConnectionRole::VaultWriter,
+        false,
+    )
+    .unwrap();
+    let new_dek = derive_sqlcipher_dek(&new_vault_kek, tenant, 2).unwrap();
+    let new_hex = hex::encode(new_dek);
+    old_conn
+        .execute_batch(&format!(
+            "ATTACH DATABASE '{}' AS t KEY \"x'{new_hex}'\";\
+             PRAGMA t.cipher_page_size = 16384;\
+             PRAGMA t.auto_vacuum = INCREMENTAL;",
+            tmp_vault.display()
+        ))
+        .unwrap();
+    let _: () = old_conn
+        .query_row("SELECT sqlcipher_export('t');", [], |_| Ok(()))
+        .unwrap();
+    old_conn.execute_batch("DETACH DATABASE t;").unwrap();
+    drop(old_conn);
+    std::fs::rename(&tmp_vault, &vault_path).unwrap();
+    let new_hdr = seal_vault_header_file(
+        &new_vault_kek,
+        &det_nonce(2),
+        tenant,
+        target_epochs,
+        &new_dek,
+        ts_at(clock.as_ref()),
+    )
+    .unwrap();
+    write_vault_header_atomic(&hdr_path, &new_hdr).unwrap();
+
+    // Resume MUST detect already-rekeyed header+DB, skip Phase 2 rekey, and succeed.
+    let resume_req = ReencryptRequest {
+        fault: ReencryptFaultInjection::None,
+        ..req
+    };
+    let report = run_reencrypt_all(&resume_req).expect("Phase 2 idempotent crash resume");
+    assert_eq!(report.new_header.epochs(), target_epochs);
+    assert!(!checkpoint_path.exists());
+}
+
+#[test]
+fn reencrypt_all_phase9_crash_resume_does_not_duplicate_key_rotation_seal() {
+    let dir = TestTempDir::new("reencrypt_p9_resume");
+    let vault_path = dir.join("nuka_vault.db");
+    let hdr_path = dir.join("vault_header.json");
+    let ephem_path = dir.join("nuka_ephemeral.db");
+    let blobs_dir = dir.join("blobs");
+    let nukt_ledger_path = dir.join("tombstones_ledger.enc");
+    let nukt_manifest_path = dir.join("tombstones_manifest.json");
+    let checkpoint_path = dir.join("reencrypt_checkpoint.json");
+    std::fs::create_dir_all(&blobs_dir).unwrap();
+
+    let clock = fake_clock();
+    let now = ts_at(clock.as_ref());
+    let tenant = "tnt_p9";
+    let old_seed = test_seed_a();
+    let new_seed = test_seed_b();
+    let old_mat = derive_tenant_material(&old_seed, tenant, 1, 1, 1);
+    let new_mat = derive_tenant_material(&new_seed, tenant, 2, 2, 2);
+
+    let conn = common::open_fresh_vault_file(&vault_path, &old_mat.sqlcipher_dek).unwrap();
+    seed_tenant_and_owner(
+        &conn,
+        tenant,
+        "usr_1",
+        "hmac_p9",
+        &now,
+        &old_mat.app_aead_kek,
+        &det_key(0x67),
+        1,
+    );
+    drop(conn);
+    drop(common::open_fresh_ephemeral_file(&ephem_path, &det_key(0xC2)).unwrap());
+
+    let hdr = seal_vault_header_file(
+        &old_mat.vault_kek,
+        &det_nonce(1),
+        tenant,
+        VaultHeaderEpochs {
+            sqlcipher_key_epoch: 1,
+            auth_epoch: 1,
+            audit_key_epoch: 1,
+            blind_key_version: 1,
+        },
+        &old_mat.sqlcipher_dek,
+        now.clone(),
+    )
+    .unwrap();
+    write_vault_header_atomic(&hdr_path, &hdr).unwrap();
+
+    let plenty_disk = FakeDiskSpace(4 * 1024 * 1024 * 1024);
+    let req = ReencryptRequest {
+        vault_path: &vault_path,
+        header_path: &hdr_path,
+        ephemeral_path: &ephem_path,
+        blobs_dir: &blobs_dir,
+        nukt_ledger_path: &nukt_ledger_path,
+        nukt_manifest_path: &nukt_manifest_path,
+        checkpoint_path: &checkpoint_path,
+        tenant_id: tenant,
+        old_seed_512: &old_seed,
+        new_seed_512: &new_seed,
+        min_nukt_record_count: 0,
+        clock: clock.as_ref(),
+        disk_space: &plenty_disk,
+        fault: ReencryptFaultInjection::StopAfterPhase(ReencryptPhase::ReencryptNuktLedger),
+    };
+    assert!(run_reencrypt_all(&req).is_err());
+    assert!(checkpoint_path.exists());
+
+    // Simulate crash after Phase 9 committed the KEY_ROTATION seal, before deleting checkpoint.
+    let conn = rusqlite::Connection::open(&vault_path).unwrap();
+    nuka_adapters_sqlcipher::pragmas::apply_after_connect_pragmas(
+        &conn,
+        &new_mat.sqlcipher_dek,
+        nuka_adapters_sqlcipher::pragmas::ConnectionRole::VaultWriter,
+        false,
+    )
+    .unwrap();
+    let existing_epoch_id = nuka_adapters_sqlcipher::repositories::insert_audit_epoch_seal(
+        &conn,
+        tenant,
+        "KEY_ROTATION",
+        0,
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        2,
+        &now,
+        &new_mat.audit_ed25519_seed,
+    )
+    .unwrap();
+    drop(conn);
+
+    // Resume MUST return the existing KEY_ROTATION epoch_id without inserting a duplicate seal.
+    let resume_req = ReencryptRequest {
+        fault: ReencryptFaultInjection::None,
+        ..req
+    };
+    let report = run_reencrypt_all(&resume_req).expect("Phase 9 idempotent crash resume");
+    assert_eq!(report.seal_epoch_id, existing_epoch_id);
+    assert!(!checkpoint_path.exists());
+
+    let conn = rusqlite::Connection::open(&vault_path).unwrap();
+    nuka_adapters_sqlcipher::pragmas::apply_after_connect_pragmas(
+        &conn,
+        &new_mat.sqlcipher_dek,
+        nuka_adapters_sqlcipher::pragmas::ConnectionRole::VaultWriter,
+        false,
+    )
+    .unwrap();
+    let count: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM audit_epoch_seals WHERE tenant_id = ?1 AND seal_reason = 'KEY_ROTATION' AND audit_key_epoch = 2",
+            params![tenant],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 1, "must not duplicate KEY_ROTATION seal on resume");
+}
+
+#[test]
+fn audit_repo_derives_dynamic_hmac_key_after_key_rotation() {
+    let dir = TestTempDir::new("audit_dyn_epoch");
+    let clock = fake_clock();
+    let now = ts_at(clock.as_ref());
+    let tenant = "tnt_dyn_audit";
+    let seed = test_seed_a();
+    let mat1 = derive_tenant_material(&seed, tenant, 1, 1, 1);
+    let mat2 = derive_tenant_material(&seed, tenant, 1, 2, 1);
+    let ctx = scoped_ctx(tenant, "usr_1");
+
+    let cfg = DualStorageConfig {
+        vault_path: dir.join("nuka_vault.db"),
+        header_path: dir.join("vault_header.json"),
+        ephemeral_path: dir.join("nuka_ephemeral.db"),
+        tenant_id: tenant.to_owned(),
+        high_priority_capacity: DEFAULT_HIGH_PRIORITY_CAPACITY,
+        low_priority_capacity: DEFAULT_LOW_PRIORITY_CAPACITY,
+    };
+    let pool = Arc::new(DualStoragePool::open_or_init(cfg, &seed, clock.clone()).unwrap());
+    let zero_mac = "0000000000000000000000000000000000000000000000000000000000000000";
+
+    let now_c = now.clone();
+    pool.write_high_priority_sync(move |conn| {
+        seed_tenant_and_owner(
+            conn,
+            tenant,
+            "usr_1",
+            "h_dyn",
+            &now_c,
+            &mat1.app_aead_kek,
+            &mat1.sqlcipher_dek,
+            1,
+        );
+        nuka_adapters_sqlcipher::repositories::insert_audit_epoch_seal(
+            conn,
+            tenant,
+            "GENESIS",
+            0,
+            zero_mac,
+            1,
+            &now_c,
+            &mat1.audit_ed25519_seed,
+        )?;
+        Ok(())
+    })
+    .unwrap();
+
+    // Single repo instance persists across KEY_ROTATION.
+    let audit_repo = SqlCipherAuditRepo::from_seed(Arc::clone(&pool), seed, clock.clone());
+    let seq1 = audit_repo
+        .append_event(&ctx, r#"{"event":"before_rotation"}"#)
+        .unwrap();
+
+    let now_c2 = now.clone();
+    pool.write_high_priority_sync(move |conn| {
+        nuka_adapters_sqlcipher::repositories::insert_audit_epoch_seal(
+            conn,
+            tenant,
+            "KEY_ROTATION",
+            0,
+            zero_mac,
+            2,
+            &now_c2,
+            &mat2.audit_ed25519_seed,
+        )?;
+        Ok(())
+    })
+    .unwrap();
+
+    let seq2 = audit_repo
+        .append_event(&ctx, r#"{"event":"after_rotation"}"#)
+        .unwrap();
+    assert!(seq2 > seq1);
+
+    let (ep_row2, report) = pool
+        .read_vault_interactive(|conn| {
+            let ep: i64 = conn.query_row(
+                "SELECT audit_key_epoch FROM security_audit_logs WHERE id = ?1",
+                params![seq2 as i64],
+                |r| r.get(0),
+            )?;
+            let rep = nuka_adapters_sqlcipher::audit::verify_audit_chain(conn, tenant, &seed)?;
+            Ok((ep, rep))
+        })
+        .unwrap();
+    assert_eq!(ep_row2, 2);
+    assert_eq!(report.entries_verified, 2);
+    assert_eq!(report.latest_audit_key_epoch, 2);
+}
+
+#[test]
+fn nukt_append_and_reencrypt_do_not_mutate_memory_on_persist_failure() {
+    let dir = TestTempDir::new("nukt_atomic_mem");
+    let ledger_path = dir.join("tombstones_ledger.enc");
+    let manifest_path = dir.join("tombstones_manifest.json");
+    let tenant = "tnt_nukt_fail";
+    let mat1 = derive_tenant_material(&test_seed_a(), tenant, 1, 1, 1);
+    let mat2 = derive_tenant_material(&test_seed_b(), tenant, 2, 2, 2);
+
+    let store = NuktFileStore::create_or_open(
+        ledger_path.clone(),
+        manifest_path.clone(),
+        tenant,
+        mat1.app_aead_kek,
+        mat1.audit_ed25519_seed,
+        1,
+        0,
+    )
+    .unwrap();
+    let m1 = store
+        .append_record(1, br#"{"subject_hmac":"sub_1"}"#)
+        .unwrap();
+    assert_eq!(m1.record_count, 1);
+
+    // Replace manifest_path with a directory to force atomic persistence failure cleanly on any OS.
+    let saved_manifest = std::fs::read(&manifest_path).unwrap();
+    std::fs::remove_file(&manifest_path).unwrap();
+    std::fs::create_dir(&manifest_path).unwrap();
+
+    assert!(
+        store
+            .append_record(1, br#"{"subject_hmac":"sub_fail"}"#)
+            .is_err()
+    );
+    assert_eq!(store.manifest().unwrap(), m1);
+
+    assert!(
+        store
+            .reencrypt_ledger(mat2.app_aead_kek, mat2.audit_ed25519_seed, 2)
+            .is_err()
+    );
+    assert_eq!(store.manifest().unwrap(), m1);
+
+    // Restore manifest file and verify the next append produces record_count = 2 with zero phantom record.
+    std::fs::remove_dir(&manifest_path).unwrap();
+    std::fs::write(&manifest_path, saved_manifest).unwrap();
+    let m2 = store
+        .append_record(1, br#"{"subject_hmac":"sub_2"}"#)
+        .unwrap();
+    assert_eq!(m2.record_count, 2);
+    let (records, verified_manifest) = store.verify_and_read_all(2).unwrap();
+    assert_eq!(records.len(), 2);
+    assert_eq!(verified_manifest.head_hash, m2.head_hash);
 }

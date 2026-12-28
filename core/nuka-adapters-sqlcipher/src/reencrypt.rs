@@ -30,6 +30,7 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
+use crate::audit::{compute_seal_hash_hex, parse_audit_key_epoch};
 use crate::error::StorageError;
 use crate::nukt_store::NuktFileStore;
 use crate::pool::ephemeral_key_path;
@@ -41,7 +42,8 @@ use crate::rekey::{
     remove_wal_shm_sidecars,
 };
 use crate::vault_header::{
-    VaultHeaderFile, fsync_parent_dir, read_vault_header_file, write_bytes_atomic_0600,
+    VaultHeaderFile, fsync_parent_dir, open_vault_header_file, read_vault_header_file,
+    write_bytes_atomic_0600,
 };
 #[cfg(feature = "sqlite-vec")]
 use crate::vector_fts::purge_vault_vec0_atomic;
@@ -853,19 +855,34 @@ pub fn run_reencrypt_all(req: &ReencryptRequest<'_>) -> Result<ReencryptReport, 
         check_fault(req.fault, ReencryptPhase::PreFlightCheck)?;
     }
 
-    // Phase 2: RekeyVaultDb.
+    // Phase 2: RekeyVaultDb (idempotent if header+DB were already rotated before checkpoint write).
     if checkpoint.last_completed_phase < ReencryptPhase::RekeyVaultDb {
         let cur_header = read_vault_header_file(req.header_path)?;
-        rekey_vault_with_epochs(
-            req.vault_path,
-            req.header_path,
-            &old_vault_kek,
-            &cur_header,
-            &new_vault_kek,
-            checkpoint.new_epochs,
-            req.clock,
-            RekeyFaultInjection::None,
-        )?;
+        let already_rekeyed = cur_header.epochs() == checkpoint.new_epochs
+            && open_vault_header_file(&new_vault_kek, &cur_header, None)
+                .map(|dek| bool::from(dek.ct_eq(&*new_sqlcipher_dek)))
+                .unwrap_or(false)
+            && Connection::open(req.vault_path).ok().is_some_and(|probe| {
+                apply_after_connect_pragmas(
+                    &probe,
+                    &new_sqlcipher_dek,
+                    ConnectionRole::VaultWriter,
+                    false,
+                )
+                .is_ok()
+            });
+        if !already_rekeyed {
+            rekey_vault_with_epochs(
+                req.vault_path,
+                req.header_path,
+                &old_vault_kek,
+                &cur_header,
+                &new_vault_kek,
+                checkpoint.new_epochs,
+                req.clock,
+                RekeyFaultInjection::None,
+            )?;
+        }
         checkpoint.last_completed_phase = ReencryptPhase::RekeyVaultDb;
         checkpoint.updated_at = now.clone();
         save_checkpoint(req.checkpoint_path, &checkpoint)?;
@@ -1136,6 +1153,21 @@ pub fn run_reencrypt_all(req: &ReencryptRequest<'_>) -> Result<ReencryptReport, 
     let seal_epoch_id = if checkpoint.last_completed_phase < ReencryptPhase::EmitKeyRotationSeal {
         conn.execute_batch("BEGIN IMMEDIATE;")?;
         let res: Result<i64, StorageError> = (|| {
+            if let Some(existing_epoch_id) = conn
+                .query_row(
+                    "SELECT epoch_id FROM audit_epoch_seals
+                     WHERE tenant_id = ?1 AND seal_reason = 'KEY_ROTATION' AND audit_key_epoch = ?2
+                     ORDER BY epoch_id DESC LIMIT 1;",
+                    params![
+                        req.tenant_id,
+                        i64::from(checkpoint.new_epochs.audit_key_epoch)
+                    ],
+                    |r| r.get::<_, i64>(0),
+                )
+                .optional()?
+            {
+                return Ok(existing_epoch_id);
+            }
             let (next_epoch, prev_seal_hash): (i64, String) = {
                 let row: Option<(i64, String, String, i64, String, i64, String)> = conn
                     .query_row(
@@ -1159,12 +1191,21 @@ pub fn run_reencrypt_all(req: &ReencryptRequest<'_>) -> Result<ReencryptReport, 
                     )
                     .optional()?;
                 match row {
-                    Some((ep, reason, prev, lp_id, lp_mac, a_ep, ts)) => {
-                        let canonical = format!(
-                            "{}|{}|{}|{}|{}|{}|{}|{}",
-                            req.tenant_id, ep, reason, prev, lp_id, lp_mac, a_ep, ts
-                        );
-                        (ep + 1, hex::encode(Sha256::digest(canonical.as_bytes())))
+                    Some((ep, reason, prev, lp_id, lp_mac, raw_a_ep, ts)) => {
+                        let a_ep = parse_audit_key_epoch(raw_a_ep)?;
+                        (
+                            ep + 1,
+                            compute_seal_hash_hex(
+                                req.tenant_id,
+                                ep,
+                                &reason,
+                                &prev,
+                                lp_id,
+                                &lp_mac,
+                                a_ep,
+                                &ts,
+                            ),
+                        )
                     }
                     None => (1, "GENESIS".to_owned()),
                 }

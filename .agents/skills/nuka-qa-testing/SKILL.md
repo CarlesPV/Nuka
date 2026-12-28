@@ -7,7 +7,7 @@ description: Directs deterministic TDD (Gate 1 Red and Gate 4 Green), 70/20/10 t
 
 ## 1. Purpose and Activation
 
-Use this skill to own **Gate 1 (TDD Red)** and **Gate 4 (QA Green)** verification across the 15-crate Rust workspace, 3 Python workers, and Flutter client (`Nuka v5.4.0`, pre-code specification frozen pending Day-1 Spike). An implementation agent MUST NOT approve its own Gate 4 sign-off.
+Use this skill to own **Gate 1 (TDD Red)** and **Gate 4 (QA Green)** verification across the 15-crate Rust workspace, 3 Python workers, and Flutter client (`Nuka v5.4.0`, `Day-1 Spike 5/5 PASS`, `F0 DONE`, `F1A Step 1 DONE`). An implementation agent MUST NOT approve its own Gate 4 sign-off.
 
 Activate when:
 - Writing failing deterministic tests before production code (Gate 1 Red).
@@ -61,6 +61,6 @@ Activate when:
 - [ ] Gate 1 failing tests committed/verified before Gate 2 production edits.
 - [ ] Zero wall-clock or SQL clock leaks; zero external network calls in tests.
 - [ ] Coverage passes: `>= 85%` `nuka-domain`/`nuka-application`, `>= 75%` remaining Rust, `>= 80%` Python workers & Flutter `lib/core/`.
-- [ ] 5 real SQLCipher integration tests pass (`SQLCipher >= 4.21.0 (4.21.0 bundled / 4.22.0 estable)` / `SQLite >= 3.55.0` / `sqlite-vec 0.1.9`).
-- [ ] Nightly/phase-exit fuzz targets (`4` MVP F1B, `+2` binary F1D) and `cargo-mutants >= 75%` (F1D) green.
-- [ ] `openapi-diff` clean and performance budgets / `just ci-device-e2e` verified for active phase.
+- [ ] 5 real SQLCipher integration tests pass (`SQLCipher 4.21.0 / SQLite 3.54.1` `blk-89a688`, target `4.22.0 / 3.55.0`, `sqlite-vec 0.1.9` `xRename = 0`).
+- [ ] Nightly/phase-exit fuzz targets (`4` MVP F1B, `+2` binary F1D) and `cargo-mutants >= 75%` (F1D, incl. crypto/router targets) green.
+- [ ] `scripts/check_openapi_diff.py` clean, anti-flaky rules met, and Flutter EAA/EN 301 549 (`TalkBack`/`NVDA`, `200%` `textScaler`, `meetsGuideline`) + performance budgets / `just ci-device-e2e` verified for active phase.

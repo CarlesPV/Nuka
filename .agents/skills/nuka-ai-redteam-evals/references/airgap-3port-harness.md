@@ -19,7 +19,7 @@ Source of truth: `docs/04_Ingenieria_Seguridad_y_QA.md` section 4.2 and `docs/03
 
 | Port | Process | Config & Security |
 |---|---|---|
-| `127.0.0.1:8080` | Target `llama-server` (GPU CUDA) | `config/llama_presets.ini` (1 resident preset `[qwen3.5-4b]`), `--api-key-file` ephemeral CSPRNG (`0600`), no internet. |
+| `127.0.0.1:8080` | Target `llama-server` (GPU CUDA) | `config/llama_presets.ini` (1 resident preset `[qwen3.5-4b]`, `ctx-size = 8192` / `4253 MiB`, `erase_ok_mode=body_model`, `0500 --slot-save-path`, isolated netns because child model port does not inherit `--api-key-file`), `--api-key-file` ephemeral CSPRNG (`0600`), no internet. |
 | `127.0.0.1:8081` | `nuka-server` (`--features eval-harness`, dev-only) | **Compiled OFF in `release`** (DAST asserts `404`). Requires `Host == 127.0.0.1:8081` (anti-DNS-rebinding) + `X-Nuka-Test-Token` / `Authorization: Bearer` CSPRNG (constant-time check) + `--canary-file` CSPRNG. Exposes `POST /test/agent-turn` and `POST /v1/chat/completions` (`nuka-default`/`nuka-thinking`) sharing `AgentTurnService` + `NoOpL3Spy`, temp DB, L3 Broker OFF. |
 | `127.0.0.1:8082` | Judge `llama-server` (CPU, `-ngl 0`) | `evals/llama_presets_redteam.ini` (separate from production INI), `--api-key-file`, `ctx-size = 4096`, `cache-ram = 0`. Used by Promptfoo red-team, PyRIT (`--attacker-model`), and DeepEval. |
 

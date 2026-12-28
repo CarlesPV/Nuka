@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use crate::jcs::{sha256_jcs_no_float_hex, validate_no_float};
-use crate::markdown_ast::is_dangerous_uri;
+use crate::markdown_ast::{is_dangerous_uri, is_dangerous_uri_scheme_only};
 use crate::pii::scrub_pii;
 use crate::{DataClassification, DomainError, LanguageCode, TaintState};
 use regex::RegexBuilder;
@@ -433,9 +433,10 @@ fn contains_dangerous_uri_token(s: &str) -> bool {
             return true;
         }
         // Scan after each `:` to catch delimiter-joined schemes such as `click:data:text/html,...`
+        // while allowing benign `https://...` / `click:https://...`.
         let mut rest = tok;
         while let Some((_, after)) = rest.split_once(':') {
-            if is_dangerous_uri(after) {
+            if is_dangerous_uri_scheme_only(after) {
                 return true;
             }
             rest = after;

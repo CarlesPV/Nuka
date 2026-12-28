@@ -88,7 +88,7 @@ fn is_hex_64(value: &str) -> bool {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn seal_hash_hex(
+pub(crate) fn compute_seal_hash_hex(
     tenant_id: &str,
     epoch_id: i64,
     seal_reason: &str,
@@ -98,10 +98,16 @@ fn seal_hash_hex(
     audit_key_epoch: u32,
     sealed_at: &str,
 ) -> String {
-    let canon = format!(
-        "{tenant_id}|{epoch_id}|{seal_reason}|{prev_seal_hash}|{last_purged_audit_id}|{last_purged_entry_mac}|{audit_key_epoch}|{sealed_at}"
-    );
-    hex::encode(Sha256::digest(canon.as_bytes()))
+    let mut input = Vec::new();
+    append_lp(&mut input, tenant_id.as_bytes());
+    input.extend_from_slice(&epoch_id.to_be_bytes());
+    append_lp(&mut input, seal_reason.as_bytes());
+    append_lp(&mut input, prev_seal_hash.as_bytes());
+    input.extend_from_slice(&last_purged_audit_id.to_be_bytes());
+    append_lp(&mut input, last_purged_entry_mac.as_bytes());
+    input.extend_from_slice(&audit_key_epoch.to_be_bytes());
+    append_lp(&mut input, sealed_at.as_bytes());
+    hex::encode(Sha256::digest(&input))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -141,7 +147,7 @@ fn checkpoint_signing_doc(
     })
 }
 
-fn parse_audit_key_epoch(raw: i64) -> Result<u32, StorageError> {
+pub(crate) fn parse_audit_key_epoch(raw: i64) -> Result<u32, StorageError> {
     if raw < 1 {
         return Err(StorageError::Integrity(format!(
             "invalid audit_key_epoch {raw}: must be >= 1"
@@ -430,7 +436,7 @@ pub fn verify_audit_chain(
 
     for seal in &seals {
         if let Some(prev) = prev_seal {
-            let expected_hash = seal_hash_hex(
+            let expected_hash = compute_seal_hash_hex(
                 tenant_id,
                 prev.epoch_id,
                 &prev.seal_reason,
@@ -825,7 +831,7 @@ pub fn insert_dr_restore_seal(
             )));
         }
         let prev_a_ep = parse_audit_key_epoch(raw_a_ep)?;
-        let prev_seal_hash = seal_hash_hex(
+        let prev_seal_hash = compute_seal_hash_hex(
             tenant_id, ep, &reason, &prev_hash, lp_id, &lp_mac, prev_a_ep, &ts,
         );
         let new_epoch_id = restored_epoch_id

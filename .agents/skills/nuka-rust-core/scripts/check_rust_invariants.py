@@ -22,6 +22,7 @@ from typing import List, Pattern, Tuple
 
 SCAN_DIRS = ("core", "packs", "bins")
 PURE_CORE_CRATES = ("nuka-domain", "nuka-ports", "nuka-application")
+BANNED_CARGO_DEPS = ("aws-lc-sys", "aws-lc-fips-sys", "aws-lc-rs", "pasetors", "orion", "chrono")
 
 WALL_CLOCK_RE: Pattern[str] = re.compile(
     r"\b(?:chrono::)?(?:Utc|Local)::now\s*\(|\b(?:jiff::)?(?:Timestamp|Zoned)::now\s*\(|\b(?:std::time::)?(?:SystemTime|Instant)::now\s*\("
@@ -31,6 +32,7 @@ ORT_DEP_RE: Pattern[str] = re.compile(r'^\s*(?:ort|ort-sys)\s*[=.]', re.MULTILIN
 ORT_USE_RE: Pattern[str] = re.compile(r"\b(?:use\s+ort\b|ort::)")
 UNSAFE_CODE_RE: Pattern[str] = re.compile(r"\bunsafe\s+(?:fn|impl|trait|extern|mod|\{)")
 FORBID_UNSAFE_RE: Pattern[str] = re.compile(r"#!\s*\[\s*forbid\s*\(\s*unsafe_code\s*\)\s*\]")
+DENY_OR_FORBID_UNSAFE_RE: Pattern[str] = re.compile(r"#!\s*\[\s*(?:forbid|deny)\s*\(\s*unsafe_code\s*\)\s*\]")
 ALLOW_UNSAFE_RE: Pattern[str] = re.compile(r"#!?\s*\[\s*allow\s*\([^)]*\bunsafe_code\b[^)]*\)\s*\]")
 ALLOW_DISALLOWED_METHODS_RE: Pattern[str] = re.compile(
     r"#!?\s*\[\s*allow\s*\([^)]*\bclippy::disallowed_methods\b[^)]*\)\s*\]"
@@ -203,9 +205,10 @@ def has_preceding_clock_allow(lines: List[str], lineno: int) -> bool:
     return False
 
 
-def _crate_cargo_forbids_unsafe(cargo_path: pathlib.Path, root: pathlib.Path) -> bool:
+def _crate_cargo_restricts_unsafe(cargo_path: pathlib.Path, root: pathlib.Path, forbid_only: bool) -> bool:
     if not cargo_path.is_file():
         return False
+    allowed_vals = ("forbid",) if forbid_only else ("forbid", "deny")
     try:
         data = tomllib.loads(cargo_path.read_text(encoding="utf-8", errors="ignore"))
     except tomllib.TOMLDecodeError:
@@ -214,7 +217,7 @@ def _crate_cargo_forbids_unsafe(cargo_path: pathlib.Path, root: pathlib.Path) ->
     if not isinstance(lints, dict):
         return False
     rust_lints = lints.get("rust")
-    if isinstance(rust_lints, dict) and rust_lints.get("unsafe_code") == "forbid":
+    if isinstance(rust_lints, dict) and rust_lints.get("unsafe_code") in allowed_vals:
         return True
     if lints.get("workspace") is True:
         ws_cargo = root / "Cargo.toml"
@@ -222,16 +225,32 @@ def _crate_cargo_forbids_unsafe(cargo_path: pathlib.Path, root: pathlib.Path) ->
             try:
                 ws_data = tomllib.loads(ws_cargo.read_text(encoding="utf-8", errors="ignore"))
                 ws_rust = ws_data.get("workspace", {}).get("lints", {}).get("rust", {})
-                if isinstance(ws_rust, dict) and ws_rust.get("unsafe_code") == "forbid":
+                if isinstance(ws_rust, dict) and ws_rust.get("unsafe_code") in allowed_vals:
                     return True
             except tomllib.TOMLDecodeError:
                 pass
     return False
 
 
+def _crate_cargo_forbids_unsafe(cargo_path: pathlib.Path, root: pathlib.Path) -> bool:
+    return _crate_cargo_restricts_unsafe(cargo_path, root, forbid_only=True)
+
+
 def is_system_clock_file(path: pathlib.Path) -> bool:
+    return path.name.lower() == "system_clock.rs"
+
+
+def is_audited_unsafe_boundary(path: pathlib.Path) -> bool:
     name = path.name.lower()
-    return "system_clock" in name or "systemclock" in name
+    if name == "ffi.rs" and "nuka-adapters-sqlcipher" in path.parts:
+        return True
+    if name == "redaction.rs" and "nuka-infra-common" in path.parts:
+        return True
+    return False
+
+
+def is_integration_test_file(path: pathlib.Path) -> bool:
+    return "tests" in path.parts
 
 
 def is_in_crate(path: pathlib.Path, crate_name: str) -> bool:
@@ -261,7 +280,7 @@ def scan_workspace(root: pathlib.Path) -> Tuple[List[str], int]:
                 stripped_toml = strip_toml_comments(raw_text)
                 if AWS_LC_RE.search(stripped_toml):
                     violations.append(f"{rel}: banned aws-lc-* reference in Cargo.toml")
-                if not is_in_crate(path, "nuka-tts-worker"):
+                if True:
                     try:
                         cargo_data = tomllib.loads(raw_text)
                         dep_names: list[str] = []
@@ -283,10 +302,15 @@ def scan_workspace(root: pathlib.Path) -> Tuple[List[str], int]:
                                                 dep_names.append(k)
                                                 if isinstance(v, dict) and isinstance(v.get("package"), str):
                                                     dep_names.append(v["package"])
-                        if any(d in ("ort", "ort-sys") for d in dep_names):
+                        for bad in BANNED_CARGO_DEPS:
+                            if bad in dep_names:
+                                violations.append(f"{rel}: banned crate '{bad}' in Cargo.toml")
+                        if not is_in_crate(path, "nuka-tts-worker") and any(
+                            d in ("ort", "ort-sys") for d in dep_names
+                        ):
                             violations.append(f"{rel}: ort/ort-sys is allowed only in bins/nuka-tts-worker")
                     except tomllib.TOMLDecodeError:
-                        if ORT_DEP_RE.search(stripped_toml):
+                        if not is_in_crate(path, "nuka-tts-worker") and ORT_DEP_RE.search(stripped_toml):
                             violations.append(f"{rel}: ort/ort-sys is allowed only in bins/nuka-tts-worker")
                 continue
 
@@ -298,14 +322,25 @@ def scan_workspace(root: pathlib.Path) -> Tuple[List[str], int]:
             stripped_text = strip_rust_comments(text)
             in_pure_core = any(is_in_crate(path, c) for c in PURE_CORE_CRATES)
             in_tts = is_in_crate(path, "nuka-tts-worker")
-            allow_clock = is_system_clock_file(path)
+            allow_clock = is_system_clock_file(path) or is_integration_test_file(path)
 
-            if in_pure_core and path.name == "lib.rs" and path.parent.name == "src":
+            if path.name in ("lib.rs", "main.rs") and path.parent.name == "src":
                 crate_cargo = path.parent.parent / "Cargo.toml"
-                if not FORBID_UNSAFE_RE.search(stripped_text) and not _crate_cargo_forbids_unsafe(crate_cargo, root):
-                    violations.append(
-                        f"{rel}: pure core crate must declare #![forbid(unsafe_code)] or [lints.rust] unsafe_code = \"forbid\""
-                    )
+                if in_pure_core and path.name == "lib.rs":
+                    if not FORBID_UNSAFE_RE.search(stripped_text) and not _crate_cargo_forbids_unsafe(crate_cargo, root):
+                        violations.append(
+                            f"{rel}: pure core crate must declare #![forbid(unsafe_code)] or [lints.rust] unsafe_code = \"forbid\""
+                        )
+                elif not in_pure_core and (
+                    path.parts[0] in ("packs", "bins")
+                    or any(tok in path.name or tok in path.parent.parent.name for tok in ("adapters", "server", "infra-common"))
+                ):
+                    if not DENY_OR_FORBID_UNSAFE_RE.search(stripped_text) and not _crate_cargo_restricts_unsafe(
+                        crate_cargo, root, forbid_only=False
+                    ):
+                        violations.append(
+                            f"{rel}: crate must declare #![deny(unsafe_code)] or #![forbid(unsafe_code)]"
+                        )
 
             stripped_lines = stripped_text.splitlines()
             for lineno, line in enumerate(stripped_lines, 1):
@@ -318,11 +353,15 @@ def scan_workspace(root: pathlib.Path) -> Tuple[List[str], int]:
                 if not in_tts and ORT_USE_RE.search(line):
                     violations.append(f"{rel}:{lineno}: ort usage outside nuka-tts-worker")
 
+                if not allow_clock and ALLOW_DISALLOWED_METHODS_RE.search(line):
+                    violations.append(
+                        f"{rel}:{lineno}: #[allow(clippy::disallowed_methods)] permitted strictly in system_clock.rs"
+                    )
+
                 if not allow_clock and WALL_CLOCK_RE.search(line):
-                    if not has_preceding_clock_allow(stripped_lines, lineno):
-                        violations.append(
-                            f"{rel}:{lineno}: direct wall-clock call outside SystemClock (use trait Clock)"
-                        )
+                    violations.append(
+                        f"{rel}:{lineno}: direct wall-clock call outside system_clock.rs (use trait Clock)"
+                    )
 
                 if in_pure_core and UNSAFE_CODE_RE.search(line):
                     violations.append(
@@ -332,6 +371,10 @@ def scan_workspace(root: pathlib.Path) -> Tuple[List[str], int]:
                 if in_pure_core and ALLOW_UNSAFE_RE.search(line):
                     violations.append(
                         f"{rel}:{lineno}: #[allow(unsafe_code)] forbidden in pure core crate"
+                    )
+                elif not in_pure_core and not is_audited_unsafe_boundary(path) and ALLOW_UNSAFE_RE.search(line):
+                    violations.append(
+                        f"{rel}:{lineno}: #[allow(unsafe_code)] permitted strictly in audited FFI/syscall boundaries (ffi.rs, redaction.rs)"
                     )
 
     return violations, files_scanned

@@ -10,16 +10,14 @@ use nuka_infra_common::crypto::signing::sign_domain_jcs_ed25519;
 use nuka_infra_common::crypto::tags;
 use nuka_ports::{AuditLogRepository, Clock, EphemeralRepository, VaultRepository, VectorStore};
 use rusqlite::{Connection, OptionalExtension, params};
-use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
 use crate::audit::{
-    AUDIT_RETENTION_MILLIS_12M, ZERO_MAC_64, compute_audit_entry_mac, compute_next_prev_mac,
+    ZERO_MAC_64, append_typed_audit_event_in_conn, compute_seal_hash_hex, parse_audit_key_epoch,
 };
 use crate::error::StorageError;
 use crate::nukt_store::erase_subject_in_tx;
 use crate::pool::DualStoragePool;
-use crate::pragmas::{format_rfc3339_from_millis, format_rfc3339_utc};
 #[cfg(feature = "sqlite-vec")]
 use crate::vector_fts::purge_vault_vec0_atomic;
 use crate::vector_fts::{quantize_f32_to_i8_768, search_vault_vec};
@@ -151,23 +149,28 @@ impl VectorStore for SqlCipherVectorStore {
 }
 
 /// `nuka-ports::AuditLogRepository` implementation appending HMAC-chained entries to `security_audit_logs`.
+/// Dynamically derives the per-epoch HMAC key from `seed_512` and the latest `audit_epoch_seals.audit_key_epoch`.
 pub struct SqlCipherAuditRepo {
     pool: Arc<DualStoragePool>,
-    audit_hmac_key: Zeroizing<[u8; 32]>,
+    seed_512: Zeroizing<[u8; 64]>,
     clock: Arc<dyn Clock>,
 }
 
 impl SqlCipherAuditRepo {
-    pub fn new(
+    pub fn from_seed(
         pool: Arc<DualStoragePool>,
-        audit_hmac_key: [u8; 32],
+        seed_512: [u8; 64],
         clock: Arc<dyn Clock>,
     ) -> Self {
         Self {
             pool,
-            audit_hmac_key: Zeroizing::new(audit_hmac_key),
+            seed_512: Zeroizing::new(seed_512),
             clock,
         }
+    }
+
+    pub fn new(pool: Arc<DualStoragePool>, seed_512: [u8; 64], clock: Arc<dyn Clock>) -> Self {
+        Self::from_seed(pool, seed_512, clock)
     }
 }
 
@@ -175,59 +178,25 @@ impl AuditLogRepository for SqlCipherAuditRepo {
     fn append_event(&self, ctx: &ScopedUserCtx, event_json: &str) -> Result<u64, DomainError> {
         let tenant = ctx.tenant_id().as_str().to_owned();
         let event = event_json.to_owned();
-        let event_type = "PORT_EVENT".to_owned();
-        let hmac_key = *self.audit_hmac_key;
-        let now_millis = self.clock.now_unix_millis();
-        let now = format_rfc3339_utc(self.clock.as_ref()).map_err(DomainError::from)?;
-        let retain_until =
-            format_rfc3339_from_millis(now_millis.saturating_add(AUDIT_RETENTION_MILLIS_12M))
-                .map_err(DomainError::from)?;
+        let seed_copy = self.seed_512.clone();
+        let clock = Arc::clone(&self.clock);
 
         self.pool
             .write_high_priority_sync(move |conn| {
                 conn.execute_batch("BEGIN IMMEDIATE;")?;
-                let res: Result<u64, StorageError> = (|| {
-                    let (epoch_id, audit_key_epoch): (i64, i64) = conn.query_row(
-                        "SELECT epoch_id, audit_key_epoch FROM audit_epoch_seals
-                         WHERE tenant_id = ?1 ORDER BY epoch_id DESC LIMIT 1;",
-                        params![tenant],
-                        |r| Ok((r.get(0)?, r.get(1)?)),
-                    )?;
-                    let prev_mac = compute_next_prev_mac(conn, &tenant)?;
-                    let entry_mac = compute_audit_entry_mac(
-                        &hmac_key,
-                        &tenant,
-                        epoch_id,
-                        audit_key_epoch.max(0) as u32,
-                        &event_type,
-                        &prev_mac,
-                        &now,
-                        &event,
-                    )?;
-
-                    conn.execute(
-                        "INSERT INTO security_audit_logs(
-                            tenant_id, epoch_id, audit_key_epoch, event_type,
-                            technical_metadata_json, prev_mac, entry_mac, timestamp, retain_until
-                        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9);",
-                        params![
-                            tenant,
-                            epoch_id,
-                            audit_key_epoch,
-                            event_type,
-                            event,
-                            prev_mac,
-                            entry_mac,
-                            now,
-                            retain_until
-                        ],
-                    )?;
-                    Ok(conn.last_insert_rowid().max(0) as u64)
-                })();
+                let res = append_typed_audit_event_in_conn(
+                    conn,
+                    &tenant,
+                    "PORT_EVENT",
+                    None,
+                    &event,
+                    &seed_copy,
+                    clock.as_ref(),
+                );
                 match res {
-                    Ok(seq) => {
+                    Ok(id) => {
                         conn.execute_batch("COMMIT;")?;
-                        Ok(seq)
+                        Ok(id.max(0) as u64)
                     }
                     Err(e) => {
                         let _ = conn.execute_batch("ROLLBACK;");
@@ -318,10 +287,12 @@ pub fn insert_audit_epoch_seal(
             )
             .optional()?;
         let (epoch_id, prev_seal_hash) = match prev_row {
-            Some((ep, reason, prev, lp_id, lp_mac, a_ep, ts)) => {
-                let canon =
-                    format!("{tenant_id}|{ep}|{reason}|{prev}|{lp_id}|{lp_mac}|{a_ep}|{ts}");
-                (ep + 1, hex::encode(Sha256::digest(canon.as_bytes())))
+            Some((ep, reason, prev, lp_id, lp_mac, raw_a_ep, ts)) => {
+                let a_ep = parse_audit_key_epoch(raw_a_ep)?;
+                (
+                    ep + 1,
+                    compute_seal_hash_hex(tenant_id, ep, &reason, &prev, lp_id, &lp_mac, a_ep, &ts),
+                )
             }
             None => (1, "GENESIS".to_owned()),
         };

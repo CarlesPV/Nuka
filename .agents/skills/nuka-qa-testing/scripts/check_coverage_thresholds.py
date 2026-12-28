@@ -9,11 +9,25 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import re
+
 HIGH_RUST_CRATES = ("nuka-domain", "nuka-application")
 HIGH_RUST_THRESHOLD = 85.0
 OTHER_RUST_THRESHOLD = 75.0
 PYTHON_THRESHOLD = 80.0
 FLUTTER_CORE_THRESHOLD = 80.0
+CRATE_NAME_RE = re.compile(r"(?:^|/)(?:core|packs|bins)/([^/]+)/")
+
+
+def _extract_crate_name(filename: str) -> str:
+    norm = filename.replace("\\", "/")
+    m = CRATE_NAME_RE.search(norm)
+    if m:
+        return m.group(1)
+    for crate in HIGH_RUST_CRATES:
+        if norm.startswith(f"{crate}/") or f"/{crate}/" in norm:
+            return crate
+    return "unknown"
 
 
 def classify_rust_file(filename: str) -> str:
@@ -24,7 +38,11 @@ def classify_rust_file(filename: str) -> str:
     return "rust_other"
 
 
-def check_rust_llvm_cov_json(path: Path, allow_missing_bucket: bool = False) -> tuple[bool, list[str]]:
+def check_rust_llvm_cov_json(
+    path: Path,
+    allow_missing_bucket: bool = False,
+    per_crate_min: float | None = None,
+) -> tuple[bool, list[str]]:
     messages: list[str] = []
     data = json.loads(path.read_text(encoding="utf-8"))
 
@@ -35,6 +53,7 @@ def check_rust_llvm_cov_json(path: Path, allow_missing_bucket: bool = False) -> 
 
     high_covered = high_total = 0
     other_covered = other_total = 0
+    per_crate: dict[str, list[int]] = {}
 
     for ds in datasets:
         for fentry in ds.get("files", []):
@@ -51,6 +70,10 @@ def check_rust_llvm_cov_json(path: Path, allow_missing_bucket: bool = False) -> 
             else:
                 other_covered += cov
                 other_total += cnt
+            cname = _extract_crate_name(fname)
+            slot = per_crate.setdefault(cname, [0, 0])
+            slot[0] += cov
+            slot[1] += cnt
 
     ok = True
     if high_total > 0:
@@ -84,6 +107,20 @@ def check_rust_llvm_cov_json(path: Path, allow_missing_bucket: bool = False) -> 
         else:
             messages.append("[RUST] FAIL: No lines reported for required bucket remaining Rust crates.")
             ok = False
+
+    if per_crate_min is not None:
+        for cname in sorted(per_crate):
+            ccov, ctot = per_crate[cname]
+            if ctot == 0:
+                continue
+            cpct = 100.0 * ccov / ctot
+            cstatus = "PASS" if cpct >= per_crate_min else "FAIL"
+            messages.append(
+                f"[RUST-CRATE] {cstatus}: {cname} = {cpct:.2f}% "
+                f"(required >= {per_crate_min:.1f}%, {ccov}/{ctot} lines)"
+            )
+            if cpct < per_crate_min:
+                ok = False
 
     return ok, messages
 
@@ -163,6 +200,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--python-xml", type=Path, help="Path to pytest Cobertura coverage.xml.")
     parser.add_argument("--flutter-lcov", type=Path, help="Path to Flutter lcov.info.")
     parser.add_argument(
+        "--per-crate-min",
+        type=float,
+        default=None,
+        help="Optional minimum line coverage percentage enforced individually on each reported Rust crate.",
+    )
+    parser.add_argument(
         "--allow-missing-bucket",
         action="store_true",
         help="Allow 0 lines in a required coverage bucket (for partial path-scoped PR runs).",
@@ -202,7 +245,11 @@ def main(argv: list[str] | None = None) -> int:
             messages.append(f"[RUST] FAIL: Report file not found: {args.rust_json}")
             all_ok = False
         else:
-            ok, msgs = check_rust_llvm_cov_json(args.rust_json, args.allow_missing_bucket)
+            ok, msgs = check_rust_llvm_cov_json(
+                args.rust_json,
+                args.allow_missing_bucket,
+                per_crate_min=args.per_crate_min,
+            )
             all_ok = all_ok and ok
             messages.extend(msgs)
 

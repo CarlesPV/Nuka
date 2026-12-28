@@ -1,6 +1,6 @@
 # Module: `nuka-application` (`core/nuka-application`)
 
-- **Status:** `G4-PASS` (`25` tests, `95.96%` line coverage)
+- **Status:** `G4-PASS` (`29` tests, `>= 95%` line coverage; required `NonceProvider`, `SlotBoundaryKey.conversation_id`, hard LLM error propagation, dense-JSON/code token weighting, `rag_chunk_max_tokens` enforcement)
 - **Owner Skill:** `nuka-rust-core`
 - **Phase:** `F1A` Step 1 (expanded F1B-F4.0)
 - **Requirements:** `RF-01, RF-04, RF-05, RF-09, RF-10, RF-17, RF-27, RNF-04, RNF-08, RNF-16`
@@ -26,4 +26,4 @@ Application orchestration layer (`ContextBudget`, `CascadeRouter` L0-L1 with 1-r
 
 ## Tests & Gates
 - Unit/integration: `core/nuka-application/tests/f1a_step1_router_and_budget_tdd.rs`
-- Test count & measured coverage: `25` tests passing (incl. `router_l1.txt` parity & `Ctx4096` prompt budget fit), `95.96%` line coverage (target `>= 85%`)
+- Test count & measured coverage: `29` tests passing (incl. `router_l1.txt` parity, `Ctx4096` prompt budget fit, `conversation_id` slot erase, hard error propagation, dense JSON/code estimation, oversized RAG chunk guard), target `>= 85%`

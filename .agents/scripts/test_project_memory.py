@@ -272,6 +272,7 @@ class TestProjectMemory(unittest.TestCase):
         pem = f"{pem_hdr}\n{pem_body}\n{pem_ftr}"
         paseto = "v4." + "local." + "A" * 40
         paseto_sec = "v4." + "secret." + "B" * 40
+        paseto_pub = "v4." + "public." + "C" * 40
         gemini = "AI" + "za" + "x" * 35
         env_secret = "GEMINI_API_" + "KEY" + "=" + "synth_" + "secret_" + "val_123"
         bearer_val = "a" * 28
@@ -280,7 +281,7 @@ class TestProjectMemory(unittest.TestCase):
         ip2 = ".".join(["172", "16", "5", "9"])
         ip3 = ".".join(["192", "168", "1", "44"])
         raw = (
-            f"key={pem} tok={paseto} sec={paseto_sec} g={gemini} "
+            f"key={pem} tok={paseto} sec={paseto_sec} pub={paseto_pub} g={gemini} "
             f"{env_secret} Bearer {bearer_val} "
             f"mail={mail} ip1={ip1} ip2={ip2} ip3={ip3} "
             "dash=\u2014 en=\u2013 chk=\u2713 emo=\U0001f680\nnewline"
@@ -295,6 +296,7 @@ class TestProjectMemory(unittest.TestCase):
             pem_body,
             paseto,
             paseto_sec,
+            paseto_pub,
             gemini,
             "synth_secret_val_123",
             bearer_val,

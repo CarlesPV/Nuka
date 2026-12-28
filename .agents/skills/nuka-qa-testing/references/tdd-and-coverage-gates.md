@@ -13,7 +13,8 @@ Source of truth: `docs/04_Ingenieria_Seguridad_y_QA.md` sections 1.2, 2.1, and 2
 ## 2. Determinism Rules & 24 `nuka-ports` Fakes
 
 - **Clock Injection:** Inject `nuka_ports::Clock` everywhere. `clippy.toml` bans `chrono::Utc::now`, `chrono::Local::now`, `jiff::Timestamp::now`, `jiff::Zoned::now`, `std::time::SystemTime::now`, and `std::time::Instant::now` outside `SystemClock` (`#[allow(clippy::disallowed_methods)]` permitted strictly in `SystemClock`).
-- **SQL Clock Lint:** CI regex over `*.sql` and `core/nuka-adapters-sqlcipher/**` forbids: `CURRENT_TIMESTAMP`, `CURRENT_DATE`, `CURRENT_TIME`, `datetime('now'`, `date('now'`, `time('now'`, `strftime(...,'now'`, `julianday('now'`, `unixepoch(`.
+- **Zero Flakiness Checklist:** No real sleeps for synchronization (use channels/barriers/`Clock`), no wall-clock assertions, no shared temp filenames (`tempfile::tempdir()`), no port collisions (`127.0.0.1:0`), deterministic RNG seeds in `proptest`/tests, and clean child-process teardown on failure.
+- **SQL Clock Lint:** `scripts/check_sql_clock_lint.py` over `*.sql` and `core/`, `packs/`, `bins/` forbids: `CURRENT_TIMESTAMP`, `CURRENT_DATE`, `CURRENT_TIME`, `datetime()`, `date()`, `time()`, `julianday()`, `datetime('now'`, `date('now'`, `time('now'`, `strftime(...,'now'`, `julianday('now'`, `unixepoch(`.
 - **24 Hexagonal Traits with Deterministic Fakes/Stubs (`< 10 s` in GH Actions, zero GPU/network):**
   1. `LlmProvider`, `VisionProvider`, `SttProvider`, `TtsProvider`, `AudioDecoder`, `EmbeddingProvider`, `RerankProvider`, `OcrProvider`, `PiiScrubber`, `DiarizationProvider`
   2. `VectorStore`, `VaultRepository`, `EphemeralRepository`, `AuditLogRepository`, `CryptoProvider`, `TombstoneLedger`
@@ -45,5 +46,5 @@ Source of truth: `docs/04_Ingenieria_Seguridad_y_QA.md` sections 1.2, 2.1, and 2
 
 - **Pre-commit (`< 15 s`):** `cargo fmt --check`, `cargo clippy -p nuka-domain -p nuka-ports -p nuka-application`, SQL clock lint, `gitleaks`, repo hygiene check.
 - **Plano 1 (GH Actions public Linux, `container: ubuntu:26.04`):** Separated `cargo clippy -p` and `cargo check -p` per crate/SKU, DAG test, `cargo tree -e features --manifest-path`, `cargo nextest` core + 5 real SQLCipher tests, `cargo-llvm-cov` core, Python lint/SAST/licenses, `npm audit`, `flutter analyze`/tests.
-- **Plano 2 (`just ci-pre-push` WSL2 ext4 + `sccache`, `< 2-3 min`):** Full 15-crate Linux build, `cargo nextest` + `proptest`, fast SQLCipher checks, `verify_py_licenses.py`, `openapi-diff`.
+- **Plano 2 (`just ci-pre-push` WSL2 ext4 + `sccache`, `< 2-3 min`):** Full 15-crate Linux build, `cargo nextest` + `proptest`, fast SQLCipher checks, `verify_py_licenses.py`, `scripts/check_openapi_diff.py`.
 - **Plano 3 (`just ci-nightly` WSL2 ext4 + GPU):** Full 15-crate `cargo-llvm-cov`, `verify_models_lock.py`, 10 s SQLCipher stress + `REENCRYPT_ALL`, `cargo-fuzz`, `cargo-mutants` (F1D), `Hypothesis` (F2/F3), CI Puerta 4 AI evals (`DeepEval`), CI Puerta 5 air-gap red-team + release DAST (Workflow Gate 4), SBOM/16 KB/trivy.

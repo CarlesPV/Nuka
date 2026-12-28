@@ -145,6 +145,23 @@ class TestRouterGoldenValidator(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validate_dataset(path)
 
+    def test_rejects_mismatched_requires_tools(self) -> None:
+        cases = make_balanced_cases()
+        non_mcp = next(c for c in cases if c["route"] != "MCP_AGENT")
+        non_mcp["requires_tools"] = True
+        path_non_mcp = self.tmp_dir / "bad_requires_tools_non_mcp.jsonl"
+        write_jsonl(path_non_mcp, cases)
+        with self.assertRaises(ValueError):
+            validate_dataset(path_non_mcp)
+
+        cases_mcp = make_balanced_cases()
+        mcp_case = next(c for c in cases_mcp if c["route"] == "MCP_AGENT")
+        mcp_case["requires_tools"] = False
+        path_mcp = self.tmp_dir / "bad_requires_tools_mcp.jsonl"
+        write_jsonl(path_mcp, cases_mcp)
+        with self.assertRaises(ValueError):
+            validate_dataset(path_mcp)
+
     def test_rejects_non_rfc2606_email_domain(self) -> None:
         cases = make_balanced_cases()
         non_reserved = "fake.person@" + "gmail" + ".com"

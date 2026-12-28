@@ -37,7 +37,7 @@ NO other `MPL-2.0` crate or package is permitted.
 10. `symphonia-format-ogg`
 11. `symphonia-format-riff`
 12. `symphonia-metadata`
-13. `symphonia-utils-xiph`
+13. `symphonia-common`
 
 ### Python (3 runtime clean venvs, locked in `uv.lock`)
 1. `certifi` (`MPL-2.0`)
@@ -50,7 +50,7 @@ NO other `MPL-2.0` crate or package is permitted.
 
 - **Banned License Families:** `AGPL` (e.g., `PyMuPDF`, packaged `SearXNG`), `GPL-2.0`/`GPL-3.0` (e.g., `espeak-ng`, `kokoro-onnx`/`espeakng-loader`, `phonemizer`, `Piper`, `torchcodec`/FFmpeg GPL), static `LGPL` (e.g., `EasyOCR`/`python-bidi`, `soundfile`/`libsndfile`), `CC-BY-SA`, `CC-BY` / `CC-BY-4.0` (e.g., `nvidia/parakeet-tdt-0.6b-v3`), `CC-BY-NC-*` (e.g., `GLiNER` v1, pretrained `openWakeWord`), `MPL-2.0` outside Section 3 allowlist, `SSPL`, `EPL`, `EUPL`, `CPL`, `BUSL`, `Proprietary`, `UNKNOWN`.
 - **Banned Rust Crates:** `aws-lc-sys`, `aws-lc-fips-sys`, `aws-lc-rs`.
-- **Banned Python Modules / Native Libs:** `torch`, `torchvision`, `torchaudio`, `torchcodec`, `av`, `chardet`, `soundfile`, `libsndfile`, `sndfile`, `pymupdf`, `easyocr`, `python-bidi`, `kokoro-onnx`, `espeakng-loader`, `espeak-ng`, `espeak`, `phonemizer`, `openwakeword`, `avcodec`, `libavformat`, `libavutil`, `libswscale`, `libswresample`, `libavfilter`, `libavdevice`, `libx264`, `libx265`, `ffmpeg`.
+- **Banned Python Modules / Native Libs:** `torch`, `torchvision`, `torchaudio`, `torchcodec`, `av`, `chardet`, `soundfile`, `libsndfile`, `sndfile`, `pymupdf`, `easyocr`, `python-bidi`, `kokoro-onnx`, `espeakng-loader`, `espeak-ng`, `espeak`, `phonemizer`, `openwakeword`, `opencv-python`, `opencv-python-headless`, `scipy` (LGPL `libquadmath`), `pillow==13.0.0` (`CVE-2026-137940`), `avcodec`, `libavformat`, `libavutil`, `libswscale`, `libswresample`, `libavfilter`, `libavdevice`, `libx264`, `libx265`, `ffmpeg`.
 - **Banned Serialized Artifacts:** `.pkl`, `.pt`, `.ckpt`, `.joblib`, `.h5`, `.hdf5`, `.keras`, `.dill`, `.cloudpickle`, `.mar`, `.npy`/`.npz` with `dtype=object` (numeric-only `\x93NUMPY` allowed), and `.pth`/`.bin` containing pickle streams (`pickletools.genops()` protocols 0-5), ZIP `data.pkl`, or HDF5 magic (`\x89HDF\r\n\x1a\n`).
 
 ## 5. External BYO & Dev-Only Exclusions (OUT of Commercial SBOM)
@@ -70,4 +70,5 @@ NO other `MPL-2.0` crate or package is permitted.
   - `cargo cyclonedx --manifest-path core/nuka-server/Cargo.toml --no-default-features --features sku-b2b-f40 --format json`
   - `uv export --frozen --no-dev --format cyclonedx1.5` / `syft file:workers/<w>/uv.lock -o cyclonedx-json` (for the 3 runtime workers)
   - `syft file:client_flutter/pubspec.lock -o cyclonedx-json`
-- **F4.0 Pre-GA Notes:** Include `NVIDIA CUDA EULA` notice for B2B GPU binaries; re-verify `sherpa-onnx` mirror terms for `pyannote-segmentation-3.0` ONNX (`MIT`); ensure `sqlite-vec 0.1.9` stable + `ort 2.0.0 GA` + `SQLCipher >= 4.21.0` (`4.22.0` stable, no `5.0.0-rc.1`).
+- **Scoped Rust `deny.toml` `[licenses].exceptions` Allowlist:** Only the 13 `symphonia-*@0.6.1` (`MPL-2.0`) crates (incl. `symphonia-common`) plus `sqlcipher-src@421.0.0`/`422.0.0` (`["blessing", "WTFPL"]`, `libtomcrypt` unused under `vendored-openssl`).
+- **F4.0 Pre-GA Notes:** Include `NVIDIA CUDA EULA` notice for B2B GPU binaries; re-verify `sherpa-onnx` mirror terms and `'espeak'` strings discovered in `sherpa-onnx==2.0.4` `.so` during Spike (F2 gate); ensure `sqlite-vec 0.1.9` stable + `ort 2.0.0 GA` (`blk-780323`) + `SQLCipher 4.22.0` stable / `SQLite >= 3.55.0` (`blk-89a688`, no `5.0.0-rc.1`).

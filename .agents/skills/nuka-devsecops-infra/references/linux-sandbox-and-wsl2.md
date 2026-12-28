@@ -5,7 +5,7 @@ Backend execution is **100% Linux LTS** (`Ubuntu Server 26.04 LTS` prod, compati
 ## WSL2 `Ubuntu 26.04 LTS` Dev Requirements
 
 - **Storage:** `>= 80-100 GB` free NVMe on ext4 native (always run `cargo-fuzz` and Rust builds on ext4, not `/mnt/c/`).
-- **Packages:** `build-essential`, `pkg-config`, `perl`, `nasm`, `bubblewrap`, `iproute2`, `util-linux`, `restic >= 0.20.0`, `sccache`, `uv >= 0.14.0` (`Python 3.14.11` default / `3.13.18` fallback per `.venv`; avoid `3.15`), `just`, `gitleaks`, `syft`, `trivy`, `openapi-diff`, `Node.js 26 LTS/npm`, `Flutter SDK 3.50.3` (`Dart 3.14.3`).
+- **Packages:** `build-essential`, `pkg-config`, `perl`, `nasm`, `bubblewrap`, `iproute2`, `util-linux`, `restic >= 0.20.0`, `sccache`, `uv 0.14.0` (`Python 3.14.x` default, `>=3.13,<3.15` workers/tools; avoid `3.15`), `just`, `gitleaks`, `syft`, `trivy`, `openapi-diff`, `Node.js 26 LTS/npm`, `Flutter SDK 3.50.4` (`Dart 3.14.4`).
 - **Toolchains:** `rustup` stable `1.100.1` + `nightly-2026-12-01` (for `cargo-fuzz`), `cargo-deny >= 0.22.3`, `cargo-nextest >= 0.9.154`, `cargo-llvm-cov >= 0.9.4`, `cargo-audit`, `cargo-mutants` (F1D).
 - **Laptop `dev-laptop-8845hs` Vulkan Exception:** WSL2 uses `networkingMode=mirrored` to reach Windows `llama-server` on `127.0.0.1:8080`. Protect `--api-key-file` with explicit NTFS ACL: `icacls <path> /inheritance:r /grant:r "%USERNAME%:(R)"`.
 - **Red-Team Kernel Air-Gap:** `scripts/run_redteam_wsl_airgap.sh` runs inside `unshare -r -n` (loopback `lo` + CUDA `/dev/dxg`, zero Admin, zero internet/DNS).
@@ -23,6 +23,7 @@ bwrap --unshare-all --unshare-net --die-with-parent \
 - **`seccomp` Denylist:** Blocks `socket`, `connect`, `io_uring_setup`, `ptrace`, `bpf`, and `userfaultfd`.
 - **Environment Hygiene:** `PYTHONDONTWRITEBYTECODE=1`, `HF_HUB_OFFLINE=1`. IPC tokens delivered only via `0600` file (`--api-key-file`), pipe, or `stdin` (never `argv` or `env`).
 - **Limits:** `RLIMIT_CORE = 0`, `RLIMIT_NOFILE` capped, `RLIMIT_FSIZE = 0` (exempt only `doc_ingest_worker_py` using bounded `tmpfs`), `stdout <= 2 MiB`.
+- **`llama-server` Router Isolation:** Pass a `0500` read-only empty directory via `--slot-save-path` (enables HTTP `200` `action=erase` while failing `action=save` closed). Isolate `llama-server` in a dedicated loopback/network namespace because its spawned child model process listens on an ephemeral localhost port without inheriting `--api-key-file`.
 
 ## `systemd` Unit and Exact cgroup v2 Worker Limits
 

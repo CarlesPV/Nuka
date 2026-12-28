@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/nuka_theme.dart';
 import 'features/approvals_inbox/approvals_inbox_page.dart';
@@ -11,12 +13,33 @@ import 'features/nuka_mascot/nuka_mascot_home_page.dart';
 import 'features/system_audit/system_audit_card.dart';
 import 'l10n/app_localizations.dart';
 
-/// Selected bottom-navigation tab index notifier.
+/// Material 3 adaptive layout window classes (EAA / desktop + tablet + mobile).
+enum NukaWindowClass {
+  compact, // < 600 dp (bottom NavigationBar)
+  medium, // 600 - 1199 dp (NavigationRail with always-visible labels)
+  large, // >= 1200 dp (permanent NavigationDrawer)
+}
+
+NukaWindowClass windowClassForWidth(double width) {
+  if (width >= 1200) {
+    return NukaWindowClass.large;
+  }
+  if (width >= 600) {
+    return NukaWindowClass.medium;
+  }
+  return NukaWindowClass.compact;
+}
+
+/// Selected primary navigation tab index notifier.
 class SelectedTabNotifier extends Notifier<int> {
   @override
   int build() => 0;
 
-  void select(int index) => state = index;
+  void select(int index) {
+    if (index >= 0 && index < 4) {
+      state = index;
+    }
+  }
 }
 
 final selectedTabProvider = NotifierProvider<SelectedTabNotifier, int>(
@@ -36,20 +59,31 @@ final nukaThemeModeProvider =
       NukaThemeModeNotifier.new,
     );
 
-/// Accessibility reduced-motion preference notifier.
-class ReducedMotionNotifier extends Notifier<bool> {
+/// Accessibility reduced-motion user override (`null` defers to OS setting).
+class ReducedMotionNotifier extends Notifier<bool?> {
   @override
-  bool build() => false;
+  bool? build() => null;
 
   void setReducedMotion(bool value) => state = value;
+
+  void resetToSystem() => state = null;
 }
 
 final reducedMotionProvider =
-    NotifierProvider<ReducedMotionNotifier, bool>(
+    NotifierProvider<ReducedMotionNotifier, bool?>(
       ReducedMotionNotifier.new,
     );
 
+/// Resolves effective reduced-motion state honoring OS accessibility preferences.
+bool effectiveReducedMotion(BuildContext context, WidgetRef ref) {
+  return ref.watch(reducedMotionProvider) ??
+      MediaQuery.disableAnimationsOf(context);
+}
+
 /// Root Nuka Flutter application.
+///
+/// Honors OS locale (`es`/`en` with fallback to `es`), OS high-contrast mode,
+/// OS reduced-motion setting, and dynamic text scaling up to 200%+.
 class NukaApp extends ConsumerWidget {
   const NukaApp({
     this.locale,
@@ -57,6 +91,20 @@ class NukaApp extends ConsumerWidget {
   });
 
   final Locale? locale;
+
+  static Locale resolveSupportedLocale(
+    Locale? deviceLocale,
+    Iterable<Locale> supportedLocales,
+  ) {
+    if (deviceLocale != null) {
+      for (final supported in supportedLocales) {
+        if (supported.languageCode == deviceLocale.languageCode) {
+          return supported;
+        }
+      }
+    }
+    return const Locale('es');
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -67,12 +115,15 @@ class NukaApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: NukaTheme.light(),
       darkTheme: NukaTheme.dark(),
+      highContrastTheme: NukaTheme.highContrastLight(),
+      highContrastDarkTheme: NukaTheme.highContrastDark(),
       themeMode: themeMode,
-      locale: locale ?? const Locale('es'),
+      locale: locale,
       supportedLocales: const [
         Locale('es'),
         Locale('en'),
       ],
+      localeResolutionCallback: resolveSupportedLocale,
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
@@ -84,11 +135,15 @@ class NukaApp extends ConsumerWidget {
   }
 }
 
-/// Four-tab shell mapping the 6 canonical feature modules (Spec v5.4.0 §9.2):
+/// Adaptive four-tab shell mapping the 6 canonical feature modules (Spec v5.4.0 §9.2):
 /// - Inicio -> `nuka_mascot/`
 /// - Chat -> `assistant_chat/` (incl. PTT voice controls bar)
 /// - Pendientes -> `approvals_inbox/` (`FLAG_SECURE`)
 /// - Ajustes -> `modular_packs/`, `memory_manager/`, `system_audit/`
+///
+/// Adapts across Material 3 breakpoints (`Compact` -> `NavigationBar`,
+/// `Medium` -> `NavigationRail`, `Large` -> permanent `NavigationDrawer`) and
+/// provides desktop keyboard shortcuts (`Ctrl+1`..`Ctrl+4`).
 class NukaShell extends ConsumerWidget {
   const NukaShell({super.key});
 
@@ -103,37 +158,152 @@ class NukaShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final selectedIndex = ref.watch(selectedTabProvider);
+    final selectTab = ref.read(selectedTabProvider.notifier).select;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.appTitle),
-      ),
-      body: _pages[selectedIndex],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: ref.read(selectedTabProvider.notifier).select,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home),
-            label: l10n.tabHome,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.chat_bubble_outline),
-            selectedIcon: const Icon(Icons.chat_bubble),
-            label: l10n.tabChat,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.verified_user_outlined),
-            selectedIcon: const Icon(Icons.verified_user),
-            label: l10n.tabPending,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.tune_outlined),
-            selectedIcon: const Icon(Icons.tune),
-            label: l10n.tabSettings,
-          ),
-        ],
+    final labels = [
+      l10n.tabHome,
+      l10n.tabChat,
+      l10n.tabPending,
+      l10n.tabSettings,
+    ];
+    const icons = [
+      Icons.home_outlined,
+      Icons.chat_bubble_outline,
+      Icons.verified_user_outlined,
+      Icons.tune_outlined,
+    ];
+    const selectedIcons = [
+      Icons.home,
+      Icons.chat_bubble,
+      Icons.verified_user,
+      Icons.tune,
+    ];
+
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+            selectTab(0),
+        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+            selectTab(1),
+        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+            selectTab(2),
+        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
+            selectTab(3),
+      },
+      child: Focus(
+        autofocus: true,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final windowClass = windowClassForWidth(constraints.maxWidth);
+            final currentPage = _pages[selectedIndex];
+
+            if (windowClass == NukaWindowClass.compact) {
+              return Scaffold(
+                appBar: AppBar(
+                  title: Semantics(
+                    header: true,
+                    child: Text(l10n.appTitle),
+                  ),
+                ),
+                body: currentPage,
+                bottomNavigationBar: NavigationBar(
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: selectTab,
+                  destinations: List.generate(
+                    4,
+                    (i) => NavigationDestination(
+                      icon: Icon(icons[i]),
+                      selectedIcon: Icon(selectedIcons[i]),
+                      label: labels[i],
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            if (windowClass == NukaWindowClass.medium) {
+              return Scaffold(
+                appBar: AppBar(
+                  title: Semantics(
+                    header: true,
+                    child: Text(l10n.appTitle),
+                  ),
+                ),
+                body: Row(
+                  children: [
+                    NavigationRail(
+                      selectedIndex: selectedIndex,
+                      onDestinationSelected: selectTab,
+                      labelType: NavigationRailLabelType.all,
+                      destinations: List.generate(
+                        4,
+                        (i) => NavigationRailDestination(
+                          icon: Icon(icons[i]),
+                          selectedIcon: Icon(selectedIcons[i]),
+                          label: Text(labels[i]),
+                        ),
+                      ),
+                    ),
+                    const VerticalDivider(width: 1, thickness: 1),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 960),
+                          child: currentPage,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            return Scaffold(
+              body: Row(
+                children: [
+                  SizedBox(
+                    width: 280,
+                    child: NavigationDrawer(
+                      selectedIndex: selectedIndex,
+                      onDestinationSelected: selectTab,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              l10n.appTitle,
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                          ),
+                        ),
+                        ...List.generate(
+                          4,
+                          (i) => NavigationDrawerDestination(
+                            icon: Icon(icons[i]),
+                            selectedIcon: Icon(selectedIcons[i]),
+                            label: Text(labels[i]),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const VerticalDivider(width: 1, thickness: 1),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1040),
+                        child: currentPage,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -146,7 +316,7 @@ class _SettingsTabView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final themeMode = ref.watch(nukaThemeModeProvider);
-    final reducedMotion = ref.watch(reducedMotionProvider);
+    final reducedMotion = effectiveReducedMotion(context, ref);
 
     return SafeArea(
       child: ListView(

@@ -49,13 +49,12 @@ fn percent_decode_lossy(input: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Checks whether a URI uses a dangerous scheme or oversized `mailto:` body.
-pub(crate) fn is_dangerous_uri(raw: &str) -> bool {
+fn is_dangerous_uri_inner(raw: &str, block_protocol_relative: bool) -> bool {
     let cleaned: String = raw.chars().filter(|ch| !ch.is_control()).collect();
     let trimmed = cleaned.trim();
     let lower = trimmed.to_ascii_lowercase();
 
-    if lower.starts_with("//") {
+    if block_protocol_relative && lower.starts_with("//") {
         return true;
     }
 
@@ -96,6 +95,17 @@ pub(crate) fn is_dangerous_uri(raw: &str) -> bool {
     }
 
     false
+}
+
+/// Checks whether a URI uses a dangerous scheme, protocol-relative `//`, or oversized `mailto:` body.
+pub(crate) fn is_dangerous_uri(raw: &str) -> bool {
+    is_dangerous_uri_inner(raw, true)
+}
+
+/// Checks whether a URI suffix uses an explicit dangerous scheme or oversized `mailto:` body,
+/// without flagging protocol-relative `//` (which occurs after `http:` / `https:`).
+pub(crate) fn is_dangerous_uri_scheme_only(raw: &str) -> bool {
+    is_dangerous_uri_inner(raw, false)
 }
 
 fn extract_host_lower(url: &str) -> Option<String> {

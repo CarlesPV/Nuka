@@ -47,7 +47,7 @@
 }
 
 /* ==========================================================================
-   LIGHT THEME (DEFAULT) - Warm Cream + Earth + Ice Blue (#0369A1)
+   LIGHT THEME (DEFAULT) - Warm Cream + Earth + Ice Blue (#075985)
    ========================================================================== */
 :root,
 [data-theme="light"] {
@@ -60,34 +60,35 @@
   --card-translucent: rgba(252, 250, 247, 0.86);
   --border: rgba(38, 30, 26, 0.09);
   --border-strong: rgba(38, 30, 26, 0.16);
+  --control-border: #7d7067;
   --fg: #231c18;
   --fg-secondary: #4c4039;
-  --muted: #70645c;
+  --muted: #584d46;
 
-  --primary: #0369a1;
-  --primary-hover: #075985;
-  --primary-soft: rgba(3, 105, 161, 0.10);
-  --primary-border: rgba(3, 105, 161, 0.24);
+  --primary: #075985;
+  --primary-hover: #0c4a6e;
+  --primary-soft: rgba(7, 89, 133, 0.10);
+  --primary-border: rgba(7, 89, 133, 0.24);
   --primary-fg: #ffffff;
 
   --user-bubble-bg: #dff0fa;
   --user-bubble-fg: #132c3b;
   --bot-bubble-bg: #fcfaf7;
 
-  --warm-accent: #845741;
-  --warm-soft: rgba(132, 87, 65, 0.10);
+  --warm-accent: #6d4532;
+  --warm-soft: rgba(109, 69, 50, 0.10);
 
   --warn-bg: #fef6e4;
   --warn-border: rgba(217, 119, 6, 0.28);
-  --warn-fg: #92400e;
+  --warn-fg: #78350f;
 
   --danger-bg: #fff1f2;
   --danger-border: rgba(225, 29, 72, 0.26);
-  --danger-fg: #be123c;
+  --danger-fg: #9f1239;
 
   --ok-bg: #ecfdf5;
   --ok-border: rgba(16, 185, 129, 0.28);
-  --ok-fg: #047857;
+  --ok-fg: #065f46;
 
   --offline-bg: #e6e2dc;
   --offline-fg: #4c4039;
@@ -122,9 +123,10 @@
   --card-translucent: rgba(23, 30, 32, 0.86);
   --border: rgba(245, 242, 237, 0.08);
   --border-strong: rgba(245, 242, 237, 0.15);
+  --control-border: #6e7b7d;
   --fg: #f5f2ed;
   --fg-secondary: #d4cec6;
-  --muted: #98a6a9;
+  --muted: #acbabd;
 
   --primary: #38bdf8;
   --primary-hover: #5ccbff;
@@ -136,8 +138,8 @@
   --user-bubble-fg: #eaf6fd;
   --bot-bubble-bg: #171e20;
 
-  --warm-accent: #a9785e;
-  --warm-soft: rgba(169, 120, 94, 0.14);
+  --warm-accent: #ce9d82;
+  --warm-soft: rgba(206, 157, 130, 0.14);
 
   --warn-bg: rgba(245, 158, 11, 0.12);
   --warn-border: rgba(245, 158, 11, 0.30);

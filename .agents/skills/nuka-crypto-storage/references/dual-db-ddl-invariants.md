@@ -2,8 +2,8 @@
 
 ## Engine and Linkage Pins
 
-- `rusqlite >= 0.44.0` (`bundled-sqlcipher-vendored-openssl`, `fts5`), **SQLCipher `4.22.0` stable** (avoid pre-GA `5.0.0-rc.1`), **SQLite `>= 3.55.0`** (patches `CVE-2026-119374` `fts5DoSecureDelete()`).
-- **`sqlite-vec 0.1.9` stable** registered via `sqlite3_auto_extension(sqlite3_vec_init)` (`INT8[768]`, cosine metric, `PARTITION KEY (tenant_id, namespace)` + `owner_user_id` filter via `ScopedUserCtx`).
+- `rusqlite 0.44.0` (`bundled-sqlcipher-vendored-openssl`, `fts5` no-op marker; built-in), currently bundled **`SQLCipher 4.21.0 community` / `SQLite 3.54.1`** (tracked by **`blk-89a688`**, target **`4.22.0` stable / `SQLite >= 3.55.0`** patching `CVE-2026-119374` `fts5DoSecureDelete()`, avoid pre-GA `5.0.0-rc.1`). `sqlcipher-src` requires scoped SPDX exception `["blessing", "WTFPL"]` in `deny.toml` (`libtomcrypt` unused under `vendored-openssl`).
+- **`sqlite-vec 0.1.9` stable** registered via `sqlite3_auto_extension(sqlite3_vec_init)` (`INT8[768]`, cosine metric, 3-key `PARTITION KEY (tenant_id, owner_user_id, namespace)` verified). Note: **`xRename = 0`** (does not support `ALTER TABLE ... RENAME TO`).
 - **`ci-system-sqlite` feature:** Lives **exclusively** in `nuka-adapters-sqlcipher` for optional `< 30 s` domain checks. Real SQLCipher runs on every GH Actions Linux `ubuntu:26.04` PR/merge and local `ci-pre-push`.
 - **Single-tenant B2B (F4.0):** 1 `nuka-server` process = 1 SME (`5-25` staff, `3-8` concurrent). `tenant_id` stays in DDL and HKDF salt; no multi-company LRU pool in RAM.
 - **Bans:** `0 aws-lc-*`, `0 reqwest`, `0 ort`.
@@ -40,7 +40,7 @@ Stores `PERSONAL`, `INTERNAL`, and `CONFIDENTIAL` (`CHECK (data_classification !
 
 ### `nuka_ephemeral.db` (`0001_ephemeral_schema.sql` - 6 Tables + 2 Virtual)
 
-Stores **100% `TERCEROS`** with `expires_at NOT NULL` (defaults: `72 h` conversations/chunks, `48 h` resolved actions, `7 d` pending). Excluded from long backups. **Zero FKs to `nuka_vault.db`.**
+Stores **100% `TERCEROS`** with `expires_at NOT NULL` (defaults: `72 h` conversations/chunks, `48 h` resolved actions, `7 d` pending). **Both `nuka_ephemeral.db*` AND `nuka_ephemeral.db.key`** are excluded from long backups. **Zero FKs to `nuka_vault.db`.**
 
 1. `ephem_conversations`
 2. `ephem_messages`
@@ -87,6 +87,6 @@ PRAGMA cache_size = -8000;        -- Per-connection budget below
   - `ephemeral`: `-16000` (`15.63 MiB`, `synchronous = NORMAL`)
 - **Soft Heap Limit (FFI per Rust process):** `sqlite3_soft_heap_limit64(100663296)` (**`96 MiB`**), plus `PRAGMA shrink_memory` after 10 min idle (`nuka-server <= 192 MiB RSS`).
 - **FTS5 Secure Delete & Integrity:** Immediately after creating each FTS5 table run `INSERT INTO fts_rag_chunks(fts_rag_chunks, rank) VALUES('secure-delete', 1);`. Always insert explicit `rowid = rag_chunks_meta.rowid_id`. Verify at startup with `INSERT INTO fts_rag_chunks(fts_rag_chunks) VALUES('integrity-check');`.
-- **Atomic `vec0` Purge (Art. 17 / Ephemeral Sweep):** Inside `BEGIN IMMEDIATE` with drained readers: `DROP TRIGGER trg_*_rag_chunks_after_delete` -> create shadow `vec0` -> `INSERT ... SELECT ..., vec_int8(embedding)` -> `DROP TABLE vec_rag_chunks` -> `ALTER TABLE ..._tmp RENAME TO vec_rag_chunks` -> recreate trigger -> `PRAGMA wal_checkpoint(TRUNCATE)` (`busy == 0`) -> `PRAGMA incremental_vacuum(200)`.
+- **Atomic `vec0` Purge (Art. 17 / Ephemeral Sweep, `xRename = 0` safe):** Because `sqlite-vec 0.1.9` defines `xRename = 0`, `ALTER TABLE ... RENAME TO` fails. Inside `BEGIN IMMEDIATE` with drained readers: `DROP TRIGGER trg_*_rag_chunks_after_delete` -> snapshot surviving rows/embeddings into `Zeroizing<Vec<u8>>` -> `DROP TABLE vec_rag_chunks` -> recreate `vec_rag_chunks` -> re-insert surviving rows via `vec_int8(...)` -> recreate trigger -> `PRAGMA wal_checkpoint(TRUNCATE)` (`busy == 0`) -> `PRAGMA incremental_vacuum(200)`.
 - **Scoped Queries:** Every `nuka-adapters-sqlcipher` query requires `ScopedUserCtx { tenant_id, owner_user_id }` (zero `DEFAULT 'owner_default'`).
 - **Zero SQL Clock Functions:** Never use `CURRENT_TIMESTAMP`, `CURRENT_DATE`, `CURRENT_TIME`, `datetime('now')`, `date('now')`, `time('now')`, `strftime(...,'now')`, `julianday('now')`, or `unixepoch()`. Inject UTC RFC 3339 from `trait Clock`.
