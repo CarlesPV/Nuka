@@ -4,7 +4,7 @@ description: Global workspace rules for Nuka (v5.4.0) - architecture invariants,
 
 # Nuka Workspace Rules (`AGENTS.md`)
 
-**Project:** Nuka (v5.4.0, `F1A Step 1 DONE`, Day-1 Spike `5/5 PASS`, `F0 DONE`).
+**Project:** Nuka (v5.4.0, `F1A Step 1 + pre-Step-2 hardening DONE` on `develop`, Day-1 Spike `5/5 PASS`, `F0 DONE`).
 **Copyright & IP:** `Copyright 2026 Carles Peiró (@CarlesPV)` - `PolyForm Noncommercial 1.0.0` (F0-F3 pre-commercial, 0 monetization, closed to external PRs); brand/mascot assets (`assets/branding_v3/`, `design/`) are **All Rights Reserved**.
 **Source of Truth:** `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.md`, `docs/03_Documento_de_Arquitectura.md`, `docs/04_Ingenieria_Seguridad_y_QA.md`, `design/DESIGN_SYSTEM.md`, `NOTICE`, `SECURITY.md`.
 **Dev & QA Workflow Guide:** `docs/guides/google_ai_pro_workflow.md` (optional dev-only Google AI Pro hybrid workflow: Drive `Nuka_Dev_Synthetic/`, guided Colab ONNX/raw-evals, env-only `GEMINI_API_KEY` in `evals/generators/`, Deep Research Web-only; strictly forbidden in production/`tier:cloud_byo` or on real PII, secrets, or `All Rights Reserved` assets).

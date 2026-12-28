@@ -1,12 +1,12 @@
 # Nuka v5.4.0 Codebase Index
 
-Single-screen AI-first map of the live Phase 1A monorepo on `fix/f1a-hardening-skills-a11y-versions` (branched from `develop` @ `a13f962`, with `feat/f1a-step1-llm-router` merged).
+Single-screen AI-first map of the live Phase 1A monorepo on `develop` @ `b82c7bc` (`feat/f1a-step1-llm-router` and `fix/f1a-hardening-skills-a11y-versions` merged).
 Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.md`, `docs/03_Documento_de_Arquitectura.md`, `docs/04_Ingenieria_Seguridad_y_QA.md`.
 
 ## Phase & Spike Summary
 
 - **Spec Version:** `v5.4.0` (62 requirements: 27 `RF`, 18 `RNF`, 13 `RLEG`, 4 `RHW`)
-- **Current Phase:** `F1A` Step 1 (`nuka-adapters-ai`, `ContextBudget`, Router L0-L1, pinned `prompts/`, Playbook B generator) merged on `develop` @ `a13f962`; hardening/alignment pass active on `fix/f1a-hardening-skills-a11y-versions` ahead of `F1A` Step 2; Day-1 Spike 5/5 gates `PASS`
+- **Current Phase:** `F1A` Step 1 (`nuka-adapters-ai`, `ContextBudget`, Router L0-L1, pinned `prompts/`, Playbook B generator) and pre-Step-2 hardening/alignment pass merged on `develop` @ `b82c7bc`, ahead of `F1A` Step 2; Day-1 Spike 5/5 gates `PASS`
 - **Toolchain:** Rust `1.100.1` (`edition = "2024"`, MSRV `1.92`, `global-min-publish-age = "7 days"`), CPython `3.14.4` (`uv`), Flutter `3.50.4` (CI pinned) / Dart `3.14.4` / `flutter_riverpod ^3.5.0`
 - **Day-1 Spike Status:** SQLCipher+`sqlite-vec` `PASS` (upstream CVE note), LLM/SSM Canary `PASS` (`Qwen3.5-4B` CUDA `4137 MiB` `-c 4096` / `4253 MiB` `-c 8192`, `canary_leaked=false`, `erase_ok_mode=body_model`), `docling-slim` `FALLBACK_ACTIVATED`, `models.lock.json` `PASS_SPIKE_PINNED` (`28` entries w/ `8` pinned incl. `5` `prompts/*.txt`), WSL2 Sandbox `PASS` -> see [SPIKE_LOG.md](./SPIKE_LOG.md)
 - **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `utoipa 6.0.0` `MIT OR Apache-2.0`, `contracts/openapi.v1.json` frozen with additive `/metrics` OpenMetrics, release `nuka-server` idle `VmRSS = 16.69 MiB <= 192 MiB`, `212/212` workspace Rust tests + `2/2` nightly + `26` OpenAPI diff tests + `12` router golden validator tests + `37` Python worker tests (`28` + `5` + `4`) + `23` Flutter tests + `8` operational memory tests, `0 aws-lc-*`, `0` leaks via `gitleaks`). Android Gradle/NDK and Windows CMake scaffolds remain pending the client build milestone.
@@ -22,6 +22,8 @@ Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.m
 | [CHANGE_LOG.md](./CHANGE_LOG.md) | Reverse-chronological Gate 5 sync log |
 
 ## 15 Rust Crates (`core/`, `packs/`, `bins/`)
+
+> Note: `bins/` holds the 2 compiled Rust workspace binaries (`nuka-tts-worker`, `nuka-gpu-gateway`). Separate `bin/mcp/` is the reserved drop-in directory for external Class A `stdio_sandboxed` MCP binaries (F1B+, referenced in `docs/01..03`).
 
 | Crate | Path | Status | Card |
 |---|---|---|---|

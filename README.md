@@ -4,7 +4,7 @@ Required Notice: Copyright 2026 Carles Peiró (@CarlesPV)
 
 **Nuka** es una plataforma y asistente de Inteligencia Artificial privado, modular y multimodal, disenado bajo un enfoque *local-first* (100 % local por defecto en uso personal y desarrollo, con arquitectura preparada para despliegue **B2B On-Premise single-tenant** en Fase 4.0).
 
-> **Estado actual:** Fase `F1A` activa (`v5.4.0`): `F0` implementada y fusionada en `develop`.
+> **Estado actual:** Fase `F1A` activa (`v5.4.0`): `F0`, `F1A Step 1` (enrutador L0-L1, adaptador `llama-server`, `prompts/` fijados) y endurecimiento previo a `F1A Step 2` fusionados en `develop`.
 
 ## Principios y Arquitectura
 

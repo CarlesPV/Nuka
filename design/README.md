@@ -23,4 +23,4 @@ Abre `design/index.html` directamente en tu navegador (doble clic).
 - `wireframes.html` + `wireframes_page.js` - Wireframes Lo-Fi de las 4 pestañas en Android (9:20) y Windows 11 24H2+ (16:9).
 - `demo.html` + `demo_page.js` - Demo interactiva Hi-Fi con selector Android/Windows, Claro/Oscuro y menú desplegable `Simular`.
 - `nuka_mascot.js` + `nuka_design_system.css` - Rig SVG compartido, helpers `NukaUI` con `escapeHtml` y hojas de estilo de Paleta A.
-- `DESIGN_SYSTEM.md` - Guía formal de diseño v3.0 (contrastes WCAG 2.1 AA verificados y flujos críticos v5.4.0).
+- `DESIGN_SYSTEM.md` - Guía formal de diseño v3.0 (contrastes WCAG 2.2 AA/AAA verificados y flujos críticos v5.4.0).
