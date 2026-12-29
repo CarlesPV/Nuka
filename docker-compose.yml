@@ -18,7 +18,13 @@ services:
     image: binwiederhier/ntfy:v2.39.0@sha256:0d9454429e6ae94723076da75068319e9ad6a9a0d1a4cf73004ba9f21a48e16d
     profiles: ["byo-push"]
     command: ["serve"]
+    init: true
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       # Default binds strictly to loopback; set NUKA_NTFY_BIND_IP to the WireGuard IP when deployed on WG.
       - "${NUKA_NTFY_BIND_IP:-127.0.0.1}:2586:2586"
@@ -64,7 +70,13 @@ services:
       - 128mb
       - --maxmemory-policy
       - allkeys-lru
+    init: true
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     volumes:
       - ./secrets/valkey/users.acl:/etc/valkey/users.acl:ro
     security_opt:
@@ -82,7 +94,13 @@ services:
   searxng:
     image: searxng/searxng:2026.12.23-83df62b08@sha256:12a3ae4fb007c08a874606c05d9ba6d1a54e071c7dd1774c7929b3a4e53c8464
     profiles: ["byo-search"]
+    init: true
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       - valkey
     ports:
