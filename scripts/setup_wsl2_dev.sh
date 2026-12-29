@@ -65,6 +65,13 @@ cat <<'EOF'
     LimitCORE=0
     UMask=0077
 
+==> Recommended ~/.bashrc exports (keep Rust target cache on fast WSL2 ext4 and enable sccache):
+    Add to ~/.bashrc so direct `cargo` commands (outside `just`) never recreate a multi-GB ./target/ on NTFS (/mnt/c/...):
+      export CARGO_TARGET_DIR="$HOME/.cache/nuka-target"
+      export RUSTC_WRAPPER="sccache"
+      export CARGO_INCREMENTAL=0
+    See docs/guides/dev_disk_and_build_hygiene.md for manual disk and VHDX maintenance steps.
+
 ==> Next steps:
     1. Sync Python environments with locked hashes:
          (cd tools && uv sync --locked)

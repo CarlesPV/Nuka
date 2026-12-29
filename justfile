@@ -5,6 +5,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 
 export CARGO_TARGET_DIR := env_var_or_default("CARGO_TARGET_DIR", env_var("HOME") + "/.cache/nuka-target")
 export RUSTC_WRAPPER := env_var_or_default("RUSTC_WRAPPER", "sccache")
+export CARGO_INCREMENTAL := env_var_or_default("CARGO_INCREMENTAL", "0")
 export PYTHONDONTWRITEBYTECODE := "1"
 export HF_HUB_OFFLINE := "1"
 
@@ -121,6 +122,15 @@ check-openapi:
 # Verify release nuka-server idle VmRSS <= 192 MiB and clean SIGTERM shutdown.
 check-server-rss:
     bash scripts/check_server_rss.sh
+
+# Validate optional BYO docker-compose.yml syntax and profiles without starting containers.
+check-compose:
+    WSLENV="NUKA_SEARXNG_VALKEY_URL${WSLENV:+:$WSLENV}" NUKA_SEARXNG_VALKEY_URL="valkey://searxng:ci-placeholder@valkey:6379/0" docker compose config --quiet
+    WSLENV="NUKA_SEARXNG_VALKEY_URL${WSLENV:+:$WSLENV}" NUKA_SEARXNG_VALKEY_URL="valkey://searxng:ci-placeholder@valkey:6379/0" docker compose --profile byo-push --profile byo-search config --quiet
+
+# Remove ephemeral cargo-llvm-cov artifacts from CARGO_TARGET_DIR after QA sessions.
+clean-cov:
+    test "${CARGO_TARGET_DIR:?CARGO_TARGET_DIR must be set and non-empty}" != "/" && rm -rf "${CARGO_TARGET_DIR}/llvm-cov-target"
 
 # Tier 2 - Fast local pre-push gate (< 2-3 min with sccache; excludes llvm-cov and multi-GB models lock).
 ci-pre-push: check-hygiene check-sql-clock check-dag check-openapi
