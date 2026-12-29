@@ -4,7 +4,7 @@
 //! Zero raw SQL, zero direct wall-clock calls, zero `unwrap()`/`expect()`.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
@@ -24,14 +24,14 @@ use nuka_adapters_sqlcipher::audit::{
 use nuka_adapters_sqlcipher::pool::DualStoragePool;
 use nuka_adapters_sqlcipher::pragmas::{format_rfc3339_from_millis, format_rfc3339_utc};
 use nuka_domain::revocation::RevocationCache;
-use nuka_domain::{DeviceId, SessionId, TenantId, UserId};
+use nuka_domain::{DeviceId, DomainError, SessionId, TenantId, UserId};
 use nuka_infra_common::crypto::kdf::{
     derive_server_ed25519_audit_seed, derive_server_ed25519_paseto_seed,
 };
 use nuka_infra_common::crypto::paseto::{PasetoClaims, verify_paseto_v4_public};
 use nuka_infra_common::crypto::signing::{validate_dr_ack_epoch_window, verify_domain_jcs_es256};
 use nuka_infra_common::crypto::tags;
-use nuka_ports::Clock;
+use nuka_ports::{Clock, LlmProvider};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -43,8 +43,16 @@ use crate::http::metrics::MetricsRegistry;
 
 pub const MAX_DR_CHALLENGES: usize = 1024;
 pub const MAX_IDEMPOTENCY_ENTRIES: usize = 4096;
+pub const MAX_RATE_LIMIT_KEYS: usize = 4096;
+pub const RATE_LIMIT_WINDOW_MS: i64 = 60_000;
+pub const DEFAULT_API_RPM: u32 = 120;
+pub const DEFAULT_WS_TICKET_RPM: u32 = 30;
+pub const DEFAULT_WS_TURN_RPM: u32 = 60;
+pub const MAX_WS_TICKETS: usize = 1024;
+pub const WS_TICKET_TTL_MS: i64 = 30_000;
+pub const MAX_ACTIVE_TURNS: usize = 256;
 
-const MAX_JSON_BODY_BYTES: usize = 1024 * 1024;
+pub(crate) const MAX_JSON_BODY_BYTES: usize = 1024 * 1024;
 const DEFAULT_PAGE_LIMIT: usize = 50;
 const MAX_PAGE_LIMIT: usize = 100;
 const DR_CHALLENGE_TTL_MS: i64 = 300_000;
@@ -70,7 +78,85 @@ struct IdempotencyKey {
     tenant_id: String,
     user_id: String,
     device_id: String,
+    method: &'static str,
+    route: &'static str,
     key: String,
+}
+
+#[derive(Hash, PartialEq, Eq)]
+struct RateLimitKey {
+    bucket: &'static str,
+    tenant_id: String,
+    scope_id: String,
+}
+
+struct RateLimitWindow {
+    window_start_ms: i64,
+    count: u32,
+}
+
+struct RateLimiter {
+    buckets: Mutex<HashMap<RateLimitKey, RateLimitWindow>>,
+    max_keys: usize,
+    api_rpm: u32,
+    ws_ticket_rpm: u32,
+    ws_turn_rpm: u32,
+}
+
+impl RateLimiter {
+    fn new(max_keys: usize, api_rpm: u32, ws_ticket_rpm: u32, ws_turn_rpm: u32) -> Self {
+        Self {
+            buckets: Mutex::new(HashMap::new()),
+            max_keys,
+            api_rpm,
+            ws_ticket_rpm,
+            ws_turn_rpm,
+        }
+    }
+
+    fn check_and_record(
+        &self,
+        bucket: &'static str,
+        tenant_id: &str,
+        scope_id: &str,
+        limit: u32,
+        now_ms: i64,
+    ) -> Result<(), u64> {
+        let mut guard = self.buckets.lock().unwrap_or_else(|e| e.into_inner());
+        guard.retain(|_, w| {
+            now_ms >= w.window_start_ms
+                && now_ms.saturating_sub(w.window_start_ms) < RATE_LIMIT_WINDOW_MS
+        });
+        let key = RateLimitKey {
+            bucket,
+            tenant_id: tenant_id.to_owned(),
+            scope_id: scope_id.to_owned(),
+        };
+        if let Some(entry) = guard.get_mut(&key) {
+            let elapsed = now_ms.saturating_sub(entry.window_start_ms);
+            if entry.count >= limit {
+                let remaining_ms = RATE_LIMIT_WINDOW_MS.saturating_sub(elapsed).max(1);
+                let retry_after_secs = (remaining_ms as u64).div_ceil(1000).max(1);
+                return Err(retry_after_secs);
+            }
+            entry.count = entry.count.saturating_add(1);
+            return Ok(());
+        }
+        if limit == 0 {
+            return Err(60);
+        }
+        if guard.len() >= self.max_keys {
+            return Err(60);
+        }
+        guard.insert(
+            key,
+            RateLimitWindow {
+                window_start_ms: now_ms,
+                count: 1,
+            },
+        );
+        Ok(())
+    }
 }
 
 struct IdempotencyEntry {
@@ -79,18 +165,60 @@ struct IdempotencyEntry {
     expires_at_ms: i64,
 }
 
-/// Shared state for the `/api/v1/audit/*` Axum router.
+pub(crate) struct WsTicketRecord {
+    pub(crate) tenant_id: String,
+    pub(crate) user_id: String,
+    pub(crate) device_id: String,
+    pub(crate) session_id: String,
+    pub(crate) auth_epoch: u32,
+    pub(crate) expires_at_ms: i64,
+}
+
+pub(crate) enum IdempotencyLookup {
+    Miss,
+    Hit(Value),
+    Conflict,
+    AtCapacity,
+}
+
+struct UnavailableLlmProvider;
+
+impl LlmProvider for UnavailableLlmProvider {
+    fn model_id(&self) -> &str {
+        "unconfigured"
+    }
+
+    fn complete(&self, _prompt: &str, _enable_thinking: bool) -> Result<String, DomainError> {
+        Err(DomainError::PortFailure(
+            "no local LLM provider configured".to_owned(),
+        ))
+    }
+
+    fn erase_slot(&self, _slot_id: u32) -> Result<(), DomainError> {
+        Err(DomainError::PortFailure(
+            "no local LLM provider configured".to_owned(),
+        ))
+    }
+}
+
+/// Shared state for the `nuka-server` Axum router (`/api/v1/*`, probes, metrics, WS).
 pub struct AuditHttpState {
     pub pool: Arc<DualStoragePool>,
     pub revocation_cache: Arc<RevocationCache>,
     pub clock: Arc<dyn Clock>,
     pub tenant_id: String,
     pub metrics: Arc<MetricsRegistry>,
-    seed_512: Zeroizing<[u8; 64]>,
+    pub(crate) seed_512: Zeroizing<[u8; 64]>,
+    pub(crate) llm: Arc<dyn LlmProvider>,
+    #[cfg(feature = "eval-harness")]
+    pub(crate) eval_token: Option<Zeroizing<String>>,
     max_dr_challenges: usize,
     max_idempotency_entries: usize,
+    rate_limiter: RateLimiter,
     dr_challenges: Mutex<HashMap<String, DrChallengeRecord>>,
     idempotency: Mutex<HashMap<IdempotencyKey, IdempotencyEntry>>,
+    ws_tickets: Mutex<HashMap<String, WsTicketRecord>>,
+    active_turns: Mutex<HashMap<(String, String, String), Arc<AtomicBool>>>,
     trace_seq: AtomicU64,
 }
 
@@ -165,17 +293,253 @@ impl AuditHttpState {
             tenant_id,
             metrics: Arc::new(MetricsRegistry::new()),
             seed_512,
+            llm: Arc::new(UnavailableLlmProvider),
+            #[cfg(feature = "eval-harness")]
+            eval_token: None,
             max_dr_challenges,
             max_idempotency_entries,
+            rate_limiter: RateLimiter::new(
+                MAX_RATE_LIMIT_KEYS,
+                DEFAULT_API_RPM,
+                DEFAULT_WS_TICKET_RPM,
+                DEFAULT_WS_TURN_RPM,
+            ),
             dr_challenges: Mutex::new(HashMap::new()),
             idempotency: Mutex::new(HashMap::new()),
+            ws_tickets: Mutex::new(HashMap::new()),
+            active_turns: Mutex::new(HashMap::new()),
             trace_seq: AtomicU64::new(1),
         }
+    }
+
+    /// Attaches a local [`LlmProvider`] implementation (e.g. `SyncLlamaProvider` or fake).
+    pub fn with_llm(mut self, llm: Arc<dyn LlmProvider>) -> Self {
+        self.llm = llm;
+        self
+    }
+
+    /// Configures the constant-time `X-Nuka-Test-Token` / Bearer secret for `eval-harness` routes.
+    #[cfg(feature = "eval-harness")]
+    pub fn with_eval_token(mut self, token: impl Into<String>) -> Self {
+        self.eval_token = Some(Zeroizing::new(token.into()));
+        self
+    }
+
+    /// Configures deterministic `Clock`-backed per-minute rate limits.
+    pub fn with_rate_limits(mut self, api_rpm: u32, ws_ticket_rpm: u32, ws_turn_rpm: u32) -> Self {
+        self.rate_limiter =
+            RateLimiter::new(MAX_RATE_LIMIT_KEYS, api_rpm, ws_ticket_rpm, ws_turn_rpm);
+        self
+    }
+
+    pub(crate) fn check_api_rate_limit(
+        &self,
+        claims: &PasetoClaims,
+        trace_id: &str,
+    ) -> Result<(), Response<Body>> {
+        let now_ms = self.clock.now_unix_millis();
+        self.rate_limiter
+            .check_and_record(
+                "api",
+                &claims.tenant_id,
+                &claims.session_id,
+                self.rate_limiter.api_rpm,
+                now_ms,
+            )
+            .map_err(|retry_after| rate_limited_response(retry_after, trace_id))
+    }
+
+    pub(crate) fn check_ws_ticket_rate_limit(
+        &self,
+        claims: &PasetoClaims,
+        trace_id: &str,
+    ) -> Result<(), Response<Body>> {
+        let now_ms = self.clock.now_unix_millis();
+        self.rate_limiter
+            .check_and_record(
+                "ws_ticket",
+                &claims.tenant_id,
+                &claims.device_id,
+                self.rate_limiter.ws_ticket_rpm,
+                now_ms,
+            )
+            .map_err(|retry_after| rate_limited_response(retry_after, trace_id))
+    }
+
+    pub(crate) fn check_ws_turn_rate_limit(&self, rec: &WsTicketRecord) -> Result<(), u64> {
+        let now_ms = self.clock.now_unix_millis();
+        self.rate_limiter.check_and_record(
+            "ws_turn",
+            &rec.tenant_id,
+            &rec.session_id,
+            self.rate_limiter.ws_turn_rpm,
+            now_ms,
+        )
     }
 
     pub(crate) fn next_trace_id(&self) -> String {
         let seq = self.trace_seq.fetch_add(1, Ordering::Relaxed);
         format!("tr_{seq:016x}")
+    }
+
+    pub(crate) fn check_idempotency(
+        &self,
+        claims: &PasetoClaims,
+        method: &'static str,
+        route: &'static str,
+        key: &str,
+        request_sha256: [u8; 32],
+        now_ms: i64,
+    ) -> IdempotencyLookup {
+        let idem_key = IdempotencyKey {
+            tenant_id: claims.tenant_id.clone(),
+            user_id: claims.sub.clone(),
+            device_id: claims.device_id.clone(),
+            method,
+            route,
+            key: key.to_owned(),
+        };
+        let mut guard = self.idempotency.lock().unwrap_or_else(|e| e.into_inner());
+        guard.retain(|_, entry| now_ms < entry.expires_at_ms);
+        if let Some(cached) = guard.get(&idem_key) {
+            if bool::from(cached.request_sha256.ct_eq(&request_sha256)) {
+                return IdempotencyLookup::Hit(cached.response_json.clone());
+            }
+            return IdempotencyLookup::Conflict;
+        }
+        if guard.len() >= self.max_idempotency_entries {
+            return IdempotencyLookup::AtCapacity;
+        }
+        IdempotencyLookup::Miss
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn store_idempotency(
+        &self,
+        claims: &PasetoClaims,
+        method: &'static str,
+        route: &'static str,
+        key: String,
+        request_sha256: [u8; 32],
+        response_json: Value,
+        now_ms: i64,
+    ) {
+        let idem_key = IdempotencyKey {
+            tenant_id: claims.tenant_id.clone(),
+            user_id: claims.sub.clone(),
+            device_id: claims.device_id.clone(),
+            method,
+            route,
+            key,
+        };
+        let mut guard = self.idempotency.lock().unwrap_or_else(|e| e.into_inner());
+        guard.retain(|_, entry| now_ms < entry.expires_at_ms);
+        if guard.len() < self.max_idempotency_entries || guard.contains_key(&idem_key) {
+            guard.insert(
+                idem_key,
+                IdempotencyEntry {
+                    request_sha256,
+                    response_json,
+                    expires_at_ms: now_ms.saturating_add(IDEMPOTENCY_TTL_MS),
+                },
+            );
+        }
+    }
+
+    pub(crate) fn issue_ws_ticket(&self, claims: &PasetoClaims) -> Result<String, bool> {
+        let now_ms = self.clock.now_unix_millis();
+        let ticket = random_nonce_hex_32().map_err(|_| false)?;
+        let mut guard = self.ws_tickets.lock().unwrap_or_else(|e| e.into_inner());
+        guard.retain(|_, rec| now_ms <= rec.expires_at_ms);
+        if guard.len() >= MAX_WS_TICKETS {
+            return Err(true);
+        }
+        guard.insert(
+            ticket.clone(),
+            WsTicketRecord {
+                tenant_id: claims.tenant_id.clone(),
+                user_id: claims.sub.clone(),
+                device_id: claims.device_id.clone(),
+                session_id: claims.session_id.clone(),
+                auth_epoch: claims.auth_epoch,
+                expires_at_ms: now_ms.saturating_add(WS_TICKET_TTL_MS),
+            },
+        );
+        Ok(ticket)
+    }
+
+    pub(crate) fn consume_ws_ticket(&self, ticket: &str) -> Option<WsTicketRecord> {
+        let now_ms = self.clock.now_unix_millis();
+        let mut guard = self.ws_tickets.lock().unwrap_or_else(|e| e.into_inner());
+        guard.retain(|_, rec| now_ms <= rec.expires_at_ms);
+        let rec = guard.remove(ticket)?;
+        if now_ms <= rec.expires_at_ms {
+            Some(rec)
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn register_active_turn(
+        &self,
+        tenant_id: &str,
+        user_id: &str,
+        conversation_id: &str,
+    ) -> Option<Arc<AtomicBool>> {
+        let mut guard = self.active_turns.lock().unwrap_or_else(|e| e.into_inner());
+        let key = (
+            tenant_id.to_owned(),
+            user_id.to_owned(),
+            conversation_id.to_owned(),
+        );
+        if !guard.contains_key(&key) && guard.len() >= MAX_ACTIVE_TURNS {
+            return None;
+        }
+        let flag = Arc::new(AtomicBool::new(false));
+        if let Some(prev) = guard.insert(key, Arc::clone(&flag)) {
+            prev.store(true, Ordering::Release);
+        }
+        Some(flag)
+    }
+
+    pub(crate) fn remove_active_turn(
+        &self,
+        tenant_id: &str,
+        user_id: &str,
+        conversation_id: &str,
+        flag: &Arc<AtomicBool>,
+    ) {
+        let mut guard = self.active_turns.lock().unwrap_or_else(|e| e.into_inner());
+        let key = (
+            tenant_id.to_owned(),
+            user_id.to_owned(),
+            conversation_id.to_owned(),
+        );
+        if let Some(current) = guard.get(&key)
+            && Arc::ptr_eq(current, flag)
+        {
+            guard.remove(&key);
+        }
+    }
+
+    pub(crate) fn cancel_active_turn(
+        &self,
+        tenant_id: &str,
+        user_id: &str,
+        conversation_id: &str,
+    ) -> bool {
+        let guard = self.active_turns.lock().unwrap_or_else(|e| e.into_inner());
+        let key = (
+            tenant_id.to_owned(),
+            user_id.to_owned(),
+            conversation_id.to_owned(),
+        );
+        if let Some(flag) = guard.get(&key) {
+            flag.store(true, Ordering::Release);
+            true
+        } else {
+            false
+        }
     }
 }
 
@@ -288,6 +652,20 @@ pub(crate) fn problem_response(
     resp
 }
 
+pub(crate) fn rate_limited_response(retry_after_secs: u64, trace_id: &str) -> Response<Body> {
+    let mut resp = problem_response(
+        StatusCode::TOO_MANY_REQUESTS,
+        "rate-limited",
+        "Too Many Requests",
+        "rate limit exceeded; retry later",
+        trace_id,
+    );
+    if let Ok(val) = HeaderValue::from_str(&retry_after_secs.to_string()) {
+        resp.headers_mut().insert(header::RETRY_AFTER, val);
+    }
+    resp
+}
+
 pub(crate) async fn security_headers_middleware(
     State(state): State<Arc<AuditHttpState>>,
     req: Request<Body>,
@@ -312,7 +690,7 @@ fn extract_bearer_token(headers: &HeaderMap) -> Option<&str> {
     Some(token)
 }
 
-fn authenticate_request(
+pub(crate) fn authenticate_request(
     state: &AuditHttpState,
     headers: &HeaderMap,
     trace_id: &str,
@@ -488,7 +866,7 @@ pub(crate) fn load_latest_audit_seal(
     })
 }
 
-fn extract_idempotency_key(headers: &HeaderMap) -> Result<String, &'static str> {
+pub(crate) fn extract_idempotency_key(headers: &HeaderMap) -> Result<String, &'static str> {
     let raw = headers
         .get("idempotency-key")
         .ok_or("missing Idempotency-Key header")?
@@ -504,11 +882,30 @@ fn extract_idempotency_key(headers: &HeaderMap) -> Result<String, &'static str> 
     Ok(raw.to_owned())
 }
 
-fn parse_json_body<T: for<'de> Deserialize<'de>>(bytes: &[u8]) -> Result<T, &'static str> {
+pub(crate) fn extract_optional_idempotency_key(
+    headers: &HeaderMap,
+) -> Result<Option<String>, &'static str> {
+    if headers.get("idempotency-key").is_none() {
+        return Ok(None);
+    }
+    extract_idempotency_key(headers).map(Some)
+}
+
+pub(crate) fn parse_json_body<T: for<'de> Deserialize<'de>>(
+    bytes: &[u8],
+) -> Result<T, &'static str> {
     serde_json::from_slice(bytes).map_err(|_| "invalid JSON request body")
 }
 
-fn random_nonce_hex_32() -> Result<String, &'static str> {
+pub(crate) fn random_nonce_hex_16() -> Result<String, &'static str> {
+    let mut buf = [0u8; 16];
+    SystemRandom::new()
+        .fill(&mut buf)
+        .map_err(|_| "CSPRNG failure")?;
+    Ok(hex::encode(buf))
+}
+
+pub(crate) fn random_nonce_hex_32() -> Result<String, &'static str> {
     let mut buf = [0u8; 32];
     SystemRandom::new()
         .fill(&mut buf)
@@ -521,7 +918,11 @@ pub(crate) async fn handle_get_epochs(
     req: Request<Body>,
 ) -> Response<Body> {
     let trace_id = state.next_trace_id();
-    if let Err(resp) = authenticate_request(&state, req.headers(), &trace_id) {
+    let claims = match authenticate_request(&state, req.headers(), &trace_id) {
+        Ok(c) => c,
+        Err(resp) => return resp,
+    };
+    if let Err(resp) = state.check_api_rate_limit(&claims, &trace_id) {
         return resp;
     }
     let (cursor, limit) = match parse_epochs_query(req.uri().query()) {
@@ -581,6 +982,9 @@ pub(crate) async fn handle_post_dr_challenge(
         Ok(c) => c,
         Err(resp) => return resp,
     };
+    if let Err(resp) = state.check_api_rate_limit(&claims, &trace_id) {
+        return resp;
+    }
 
     let body_bytes = match axum::body::to_bytes(req.into_body(), MAX_JSON_BODY_BYTES).await {
         Ok(b) => b,
@@ -750,6 +1154,9 @@ pub(crate) async fn handle_post_dr_ack(
         Ok(c) => c,
         Err(resp) => return resp,
     };
+    if let Err(resp) = state.check_api_rate_limit(&claims, &trace_id) {
+        return resp;
+    }
 
     let idempotency_key_str = match extract_idempotency_key(req.headers()) {
         Ok(k) => k,
@@ -769,6 +1176,8 @@ pub(crate) async fn handle_post_dr_ack(
         tenant_id: claims.tenant_id.clone(),
         user_id: claims.sub.clone(),
         device_id: claims.device_id.clone(),
+        method: "POST",
+        route: "/api/v1/audit/dr-ack",
         key: idempotency_key_str,
     };
 

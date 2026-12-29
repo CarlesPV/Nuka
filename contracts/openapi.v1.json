@@ -1958,7 +1958,7 @@
           "capabilities"
         ],
         "x-nuka-phase": "F1A",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/conversations": {
@@ -2058,7 +2058,7 @@
           "conversations"
         ],
         "x-nuka-phase": "F1A",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       },
       "post": {
         "operationId": "create_conversation",
@@ -2155,7 +2155,7 @@
           "conversations"
         ],
         "x-nuka-phase": "F1A",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/conversations/{id}/cancel": {
@@ -2244,7 +2244,7 @@
           "conversations"
         ],
         "x-nuka-phase": "F1A",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/conversations/{id}/fork-clean": {
@@ -2342,7 +2342,7 @@
           "conversations"
         ],
         "x-nuka-phase": "F1A",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/conversations/{id}/messages": {
@@ -2451,7 +2451,7 @@
           "conversations"
         ],
         "x-nuka-phase": "F1A",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/devices": {
@@ -3781,7 +3781,17 @@
     "/api/v1/memories": {
       "delete": {
         "operationId": "delete_memory",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Memory identifier",
+            "in": "query",
+            "name": "memory_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3854,7 +3864,7 @@
           "memories"
         ],
         "x-nuka-phase": "F1A",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       },
       "get": {
         "operationId": "list_memories",
@@ -3952,7 +3962,7 @@
           "memories"
         ],
         "x-nuka-phase": "F1A",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       },
       "patch": {
         "operationId": "update_memory",
@@ -4049,7 +4059,7 @@
           "memories"
         ],
         "x-nuka-phase": "F1A",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/reports/ai-abuse": {
@@ -4148,7 +4158,7 @@
           "reports"
         ],
         "x-nuka-phase": "F2",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/rgpd/subjects/access": {
@@ -4847,7 +4857,17 @@
     "/api/v1/rules": {
       "delete": {
         "operationId": "delete_rule",
-        "parameters": [],
+        "parameters": [
+          {
+            "description": "Rule identifier",
+            "in": "query",
+            "name": "rule_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4920,7 +4940,7 @@
           "rules"
         ],
         "x-nuka-phase": "F1A",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       },
       "get": {
         "operationId": "list_rules",
@@ -5018,7 +5038,7 @@
           "rules"
         ],
         "x-nuka-phase": "F1A",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       },
       "put": {
         "operationId": "upsert_rule",
@@ -5115,7 +5135,7 @@
           "rules"
         ],
         "x-nuka-phase": "F1A",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/system/health": {
@@ -5220,7 +5240,7 @@
           "ws"
         ],
         "x-nuka-phase": "F1B",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/ws/ticket": {
@@ -5299,7 +5319,7 @@
           "ws"
         ],
         "x-nuka-phase": "F1B",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/healthz": {

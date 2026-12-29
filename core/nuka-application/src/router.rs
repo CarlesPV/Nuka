@@ -118,6 +118,17 @@ impl SlotBoundaryTracker {
         *guard = Some(key.clone());
         Ok(true)
     }
+
+    /// Unconditionally erases the tracked slot and clears the cached occupant.
+    /// On erase error, cached state is NOT mutated so subsequent calls retry safely.
+    pub fn force_erase_and_reset(&self, llm: &dyn LlmProvider) -> Result<(), DomainError> {
+        let mut guard = self.current.lock().map_err(|_| {
+            DomainError::PortFailure("slot boundary tracker lock poisoned".to_owned())
+        })?;
+        llm.erase_slot(self.slot_id)?;
+        *guard = None;
+        Ok(())
+    }
 }
 
 /// Input context for cascade intent routing.
@@ -293,6 +304,11 @@ impl<'a> CascadeRouter<'a> {
     {
         self.nonce_provider = Box::new(provider);
         self
+    }
+
+    /// Forces a fail-closed erase of the resident LLM slot and clears the cached boundary.
+    pub fn reset_slot_boundary(&self) -> Result<(), DomainError> {
+        self.slot_tracker.force_erase_and_reset(self.llm)
     }
 
     fn next_nonce_hex(&self) -> String {

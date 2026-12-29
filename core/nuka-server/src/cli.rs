@@ -29,6 +29,15 @@ pub enum Command {
         bind: SocketAddr,
         #[arg(long)]
         seed_file: Option<PathBuf>,
+        /// Optional loopback llama-server router URL (e.g. http://127.0.0.1:8080).
+        #[arg(long)]
+        llama_url: Option<String>,
+        /// Optional resident LLM model identifier (default: qwen3.5-4b).
+        #[arg(long, default_value = "qwen3.5-4b")]
+        llama_model: String,
+        /// Optional strict 0600 API key file for llama-server.
+        #[arg(long)]
+        llama_api_key_file: Option<PathBuf>,
     },
 }
 

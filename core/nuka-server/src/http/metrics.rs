@@ -28,6 +28,16 @@ const ALLOWED_ROUTES: &[&str] = &[
     "/healthz",
     "/readyz",
     "/metrics",
+    "/api/v1/capabilities",
+    "/api/v1/conversations",
+    "/api/v1/conversations/{id}/messages",
+    "/api/v1/conversations/{id}/fork-clean",
+    "/api/v1/conversations/{id}/cancel",
+    "/api/v1/memories",
+    "/api/v1/rules",
+    "/api/v1/reports/ai-abuse",
+    "/api/v1/ws/ticket",
+    "/api/v1/ws",
     "/api/v1/audit/epochs",
     "/api/v1/audit/dr-challenge",
     "/api/v1/audit/dr-ack",
@@ -370,11 +380,17 @@ fn read_proc_mem_available_bytes() -> u64 {
     }
 }
 
-/// Inner `route_layer` that only runs for registered routes, normalizing `req.uri().path()`
-/// through the closed `ALLOWED_ROUTES` allowlist and attaching the static label to response
-/// extensions. Unmatched 404/405 requests never hit this layer and collapse to `"/unmatched"`.
+/// Inner `route_layer` that only runs for registered routes, normalizing `MatchedPath`
+/// (or falling back to `req.uri().path()`) through the closed `ALLOWED_ROUTES` allowlist and
+/// attaching the static label to response extensions. Unmatched 404/405 requests collapse to
+/// `"/unmatched"`.
 pub(crate) async fn tag_matched_route_middleware(req: Request<Body>, next: Next) -> Response<Body> {
-    let label = MetricsRegistry::normalize_route(req.uri().path());
+    let raw_route = req
+        .extensions()
+        .get::<axum::extract::MatchedPath>()
+        .map(|p| p.as_str())
+        .unwrap_or_else(|| req.uri().path());
+    let label = MetricsRegistry::normalize_route(raw_route);
     let mut resp = next.run(req).await;
     resp.extensions_mut().insert(MatchedRouteLabel(label));
     resp
