@@ -332,13 +332,13 @@ jobs:
                 --allow-mpl-packages certifi,tqdm,pathspec \
                 --allow-extra-spdx PSF-2.0,HPND,MIT-CMU,Unlicense \
                 --scan-native-libs \
-                --forbid-native-symbols "espeak,avcodec,libavformat,libavutil,libswscale,libswresample,libavfilter,libavdevice,libx264,libx265,ffmpeg,libsndfile,sndfile" \
+                --forbid-native-symbols "espeak,avcodec,libavformat,libavutil,libswscale,libswresample,libavfilter,libavdevice,libx264,libx265,ffmpeg,libsndfile,sndfile,libgeos,libquadmath" \
                 --forbid-ext ".pkl,.pt,.ckpt,.joblib,.h5,.hdf5,.keras,.dill,.cloudpickle,.mar" \
                 --inspect-npy-npz-numeric-only \
                 --inspect-magic-ext ".pth,.bin" \
                 --scan-pickle-genops 0-5 \
                 --verify-notice NOTICE \
-                --forbid-modules "torchcodec,chardet,soundfile,torch,kokoro-onnx,espeakng-loader,easyocr,python-bidi,pymupdf,espeak-ng,phonemizer,openwakeword,av,torchvision,torchaudio"
+                --forbid-modules "torchcodec,chardet,soundfile,torch,kokoro-onnx,espeakng-loader,easyocr,python-bidi,pymupdf,espeak-ng,phonemizer,openwakeword,av,torchvision,torchaudio,opencv-python,opencv-python-headless,scipy,shapely"
             fi
           done
 

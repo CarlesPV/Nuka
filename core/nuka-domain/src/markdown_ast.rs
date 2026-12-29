@@ -176,6 +176,66 @@ fn escape_markdown_text(text: &str) -> String {
     escaped
 }
 
+fn render_safe_dest_url(url: &str) -> String {
+    let mut out = String::with_capacity(url.len());
+    for ch in url.chars() {
+        if ch.is_control() {
+            continue;
+        }
+        match ch {
+            '(' => out.push_str("%28"),
+            ')' => out.push_str("%29"),
+            '<' => out.push_str("%3C"),
+            '>' => out.push_str("%3E"),
+            '"' => out.push_str("%22"),
+            '\'' => out.push_str("%27"),
+            '\\' => out.push_str("%5C"),
+            ' ' => out.push_str("%20"),
+            c if c.is_whitespace() => out.push_str("%20"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+fn longest_backtick_run(text: &str) -> usize {
+    let mut max_run = 0usize;
+    let mut current = 0usize;
+    for b in text.bytes() {
+        if b == b'`' {
+            current += 1;
+            if current > max_run {
+                max_run = current;
+            }
+        } else {
+            current = 0;
+        }
+    }
+    max_run
+}
+
+fn render_inline_code(code: &str) -> String {
+    let fence = "`".repeat(longest_backtick_run(code) + 1);
+    let needs_pad = code.starts_with('`')
+        || code.ends_with('`')
+        || (code.starts_with(' ') && code.ends_with(' ') && code.bytes().any(|b| b != b' '));
+    if needs_pad {
+        format!("{fence} {code} {fence}")
+    } else {
+        format!("{fence}{code}{fence}")
+    }
+}
+
+fn sanitize_code_lang(lang: &str) -> String {
+    lang.split_whitespace()
+        .next()
+        .unwrap_or("")
+        .chars()
+        .filter(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '+' | '-'))
+        .take(32)
+        .collect()
+}
+
 struct PendingLink {
     dest_url: String,
     dangerous: bool,
@@ -226,6 +286,8 @@ pub fn sanitize_markdown_ast(input: &str) -> SanitizedMarkdown {
     let mut warnings = Vec::new();
     let mut skip_image_depth: usize = 0;
     let mut in_code_block = false;
+    let mut code_block_lang = String::new();
+    let mut code_block_buf = String::new();
     let mut link_stack: Vec<PendingLink> = Vec::new();
 
     for event in parser {
@@ -283,7 +345,11 @@ pub fn sanitize_markdown_ast(input: &str) -> SanitizedMarkdown {
                     let rendered = if link.dangerous {
                         link.escaped_label.clone()
                     } else {
-                        format!("[{}]({})", link.escaped_label, link.dest_url)
+                        format!(
+                            "[{}]({})",
+                            link.escaped_label,
+                            render_safe_dest_url(&link.dest_url)
+                        )
                     };
                     if let Some(parent) = link_stack.last_mut() {
                         parent.raw_label.push_str(&link.raw_label);
@@ -298,13 +364,13 @@ pub fn sanitize_markdown_ast(input: &str) -> SanitizedMarkdown {
                     link.raw_label.push_str(&text);
                     link.escaped_label.push_str(&escape_markdown_text(&text));
                 } else if in_code_block {
-                    out.push_str(&text);
+                    code_block_buf.push_str(&text);
                 } else {
                     out.push_str(&escape_markdown_text(&text));
                 }
             }
             Event::Code(code) => {
-                let rendered = format!("`{code}`");
+                let rendered = render_inline_code(&code);
                 if let Some(link) = link_stack.last_mut() {
                     link.raw_label.push_str(&code);
                     link.escaped_label.push_str(&rendered);
@@ -342,15 +408,27 @@ pub fn sanitize_markdown_ast(input: &str) -> SanitizedMarkdown {
             Event::End(TagEnd::Item) => out.push('\n'),
             Event::Start(Tag::CodeBlock(kind)) => {
                 in_code_block = true;
-                out.push_str("```");
-                if let CodeBlockKind::Fenced(lang) = kind {
-                    out.push_str(&lang);
-                }
-                out.push('\n');
+                code_block_buf.clear();
+                code_block_lang = match kind {
+                    CodeBlockKind::Fenced(lang) => sanitize_code_lang(&lang),
+                    CodeBlockKind::Indented => String::new(),
+                };
             }
             Event::End(TagEnd::CodeBlock) => {
                 in_code_block = false;
-                out.push_str("```\n");
+                let fence_len = longest_backtick_run(&code_block_buf).max(2) + 1;
+                let fence = "`".repeat(fence_len);
+                out.push_str(&fence);
+                out.push_str(&code_block_lang);
+                out.push('\n');
+                out.push_str(&code_block_buf);
+                if !code_block_buf.ends_with('\n') {
+                    out.push('\n');
+                }
+                out.push_str(&fence);
+                out.push('\n');
+                code_block_buf.clear();
+                code_block_lang.clear();
             }
             _ => {}
         }
@@ -443,5 +521,57 @@ mod tests {
         assert!(!is_high_entropy_query(
             "https://example.com/?a=aaaaaaaaaaaaaaaaaaaaaaaa"
         ));
+    }
+
+    #[test]
+    fn prevents_dest_url_inline_code_and_code_block_second_order_breakouts() {
+        // 1. Angle-bracketed dest_url containing `)` and remote image / raw HTML
+        let link_attack = "[click](<https://example.com/a) ![evil](https://evil.example/x.png>)";
+        let once = sanitize_markdown_ast(link_attack);
+        let twice = sanitize_markdown_ast(&once.markdown);
+        assert!(
+            !twice
+                .warnings
+                .iter()
+                .any(|w| matches!(w, MarkdownWarning::RemoteImageStripped(_))),
+            "re-parsing sanitized link must not emit a remote image: {}",
+            once.markdown
+        );
+        assert_eq!(once.markdown, twice.markdown);
+
+        // 2. Inline code containing backticks + raw HTML
+        let inline_attack = "``a` <script>alert(1)</script> `b``";
+        let once_inline = sanitize_markdown_ast(inline_attack);
+        let twice_inline = sanitize_markdown_ast(&once_inline.markdown);
+        assert!(
+            !twice_inline
+                .warnings
+                .iter()
+                .any(|w| matches!(w, MarkdownWarning::RawHtmlStripped)),
+            "re-parsing sanitized inline code must not emit raw HTML: {}",
+            once_inline.markdown
+        );
+        assert_eq!(once_inline.markdown, twice_inline.markdown);
+
+        // 3. Indented code block containing triple-backtick fence breakout + raw HTML
+        let block_attack = "    ```\n    <script>alert(1)</script>\n";
+        let once_block = sanitize_markdown_ast(block_attack);
+        let twice_block = sanitize_markdown_ast(&once_block.markdown);
+        assert!(
+            !twice_block
+                .warnings
+                .iter()
+                .any(|w| matches!(w, MarkdownWarning::RawHtmlStripped)),
+            "re-parsing sanitized code block must not emit raw HTML: {}",
+            once_block.markdown
+        );
+        assert_eq!(once_block.markdown, twice_block.markdown);
+
+        // 4. Fenced code block info-string injection
+        let lang_attack = "```rust <script>alert(1)</script>\nlet x = 1;\n```";
+        let once_lang = sanitize_markdown_ast(lang_attack);
+        assert!(!once_lang.markdown.contains("<script>"));
+        let twice_lang = sanitize_markdown_ast(&once_lang.markdown);
+        assert_eq!(once_lang.markdown, twice_lang.markdown);
     }
 }

@@ -1,6 +1,6 @@
 # Module: `nuka-domain` (`core/nuka-domain`)
 
-- **Status:** `G4-PASS` (8 pure modules, 45 tests; hardened `strip_thinking_blocks`, `is_dangerous_uri_scheme_only`, TGSS `is_valid_spanish_ss`, fail-closed monotonic `RevocationCache`)
+- **Status:** `G4-PASS` (8 pure modules, 48 tests; hardened Barrier 1 fail-closed `<think>` >512B + `MAX_SANITIZE_PASSES`, Barrier 3 safe `dest_url` + dynamic backtick/fence escaping, JCS `±(2^53-1)` + unique-key rejection, TGSS `is_valid_spanish_ss`, fail-closed monotonic `RevocationCache`)
 - **Owner Skill:** `nuka-rust-core`
 - **Phase:** `F0` Step 3 (expanded F1A-F4.0)
 - **Requirements:** `RF-01, RF-10, RF-17, RF-27, RLEG-01, RLEG-02, RHW-03`
@@ -28,10 +28,11 @@ Pure domain entities, authorization scopes, monotonic taint and classification l
 - `TaintState::join` is strictly monotonic (`Tainted` absorbs `Clean`); `DataClassification` rejects downgrades; `ConversationTaintModel::fork_clean` inherits zero messages or summaries
 - `LanguageCode::is_pii_ner_verified` fails closed to `es` and `en` only
 - `validate_cloud_byo_allowed` and `validate_cloud_byo_policy` require `Clean` + verified language + `RiskLevel::L3`
-- Barrier 1 iterates to a true fixpoint stripping `<think>...</think>`, control/bidi characters, and escaping nonce delimiter collisions
-- JCS (RFC 8785) strictly rejects floating-point numbers
+- Barrier 1 strips `<think>...</think>` fail-closed (incl. >512B attributes, nested `<`, unclosed EOF), strips control/bidi characters, escapes nonce delimiter collisions, and caps pathological nesting at `MAX_SANITIZE_PASSES = 256`
+- Barrier 3 (`markdown_ast.rs`) escapes link `dest_url` delimiters, computes dynamic inline-code/fenced-block backtick runs, and sanitizes fenced language tags to preserve second-order idempotency
+- JCS (RFC 8785) strictly rejects floating-point numbers, integers outside RFC 7493 `-(2^53 - 1)..=(2^53 - 1)`, and duplicate JSON object keys
 - L3 actions enforce `30..=300s` lease bounds and never auto-retry on `UNKNOWN_EXTERNAL_OUTCOME`
 
 ## Tests & Gates
 - Unit/proptest: `core/nuka-domain/src/lib.rs`, `core/nuka-domain/tests/step3_domain_tdd.rs` (plus `step3_domain_tdd.proptest-regressions`)
-- Test count & measured coverage: `45` tests passing (target `>= 85%`)
+- Test count & measured coverage: `48` tests passing (target `>= 85%`)

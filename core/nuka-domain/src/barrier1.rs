@@ -151,11 +151,18 @@ fn match_think_tag(input: &str, start: usize) -> Option<(ThinkTagKind, usize)> {
         return None;
     }
 
-    // Opening tag with optional attributes (bounded to avoid O(n^2) scanning on unclosed tags).
-    let attr_start = pos;
+    // Opening tag with optional attributes.
+    // Bounded normal attribute parsing; on overflow, nested `<`, or unclosed EOF, fail closed
+    // by advancing linearly to the next `>` (or EOF) and returning `Open` (O(n) total).
+    let mut non_invisible_bytes: usize = 0;
     let mut quote: Option<char> = None;
-    while pos.saturating_sub(attr_start) <= MAX_THINK_ATTR_BYTES {
-        let ch = next_non_invisible(input, &mut pos)?;
+    let mut fail_closed_scan = false;
+
+    while non_invisible_bytes <= MAX_THINK_ATTR_BYTES {
+        let Some(ch) = next_non_invisible(input, &mut pos) else {
+            return Some((ThinkTagKind::Open, input.len() - start));
+        };
+        non_invisible_bytes = non_invisible_bytes.saturating_add(ch.len_utf8());
         let folded = fold_tag_delim(ch);
         if let Some(q) = quote {
             if ch == q {
@@ -165,12 +172,15 @@ fn match_think_tag(input: &str, start: usize) -> Option<(ThinkTagKind, usize)> {
         }
         match folded {
             '"' | '\'' => quote = Some(folded),
-            '<' => return None,
+            '<' => {
+                fail_closed_scan = true;
+                break;
+            }
             '>' => return Some((ThinkTagKind::Open, pos - start)),
             '/' => loop {
                 let saved = pos;
                 let Some(next_ch) = next_non_invisible(input, &mut pos) else {
-                    break;
+                    return Some((ThinkTagKind::Open, input.len() - start));
                 };
                 let next_folded = fold_tag_delim(next_ch);
                 if is_tag_whitespace(next_folded) {
@@ -185,7 +195,17 @@ fn match_think_tag(input: &str, start: usize) -> Option<(ThinkTagKind, usize)> {
             _ => {}
         }
     }
-    None
+
+    if fail_closed_scan || non_invisible_bytes > MAX_THINK_ATTR_BYTES {
+        while let Some(ch) = next_non_invisible(input, &mut pos) {
+            if fold_tag_delim(ch) == '>' {
+                return Some((ThinkTagKind::Open, pos - start));
+            }
+        }
+        return Some((ThinkTagKind::Open, input.len() - start));
+    }
+
+    Some((ThinkTagKind::Open, input.len() - start))
 }
 
 /// Strips 100% of `<think>...</think>` reasoning blocks (case-insensitive, multiline, nested,
@@ -220,14 +240,17 @@ pub fn strip_thinking_blocks(input: &str) -> String {
     out
 }
 
+const MAX_SANITIZE_PASSES: usize = 256;
+
 /// Fixed-point idempotent sanitizer removing invisible/tag/VS/Bidi chars, ChatML/Qwen3.5 tokens,
 /// Gemma 4 control tokens, delimiter tags, reasoning/tool tags, and bounded `/think`/`/no_think`.
-/// Loops to true fixpoint with no arbitrary iteration cap (every stripping pass strictly decreases
-/// byte length, guaranteeing termination).
+/// Fast-paths clean text without redundant NFKC passes and fails closed on pathological nesting
+/// beyond `MAX_SANITIZE_PASSES` by stripping angle brackets so no control tag can survive.
 pub fn sanitize_untrusted_text(input: &str) -> String {
     let token_re = control_token_regex();
     let directive_re = think_directive_regex();
     let mut current: String = input.nfkc().collect();
+    let mut passes: usize = 0;
 
     loop {
         let filtered: String = current
@@ -237,6 +260,9 @@ pub fn sanitize_untrusted_text(input: &str) -> String {
         let no_think = strip_thinking_blocks(&filtered);
         let no_tokens = token_re.replace_all(&no_think, "");
         let stripped = directive_re.replace_all(&no_tokens, "$1").into_owned();
+        if stripped == current {
+            break;
+        }
         let next = if stripped.len() < current.len() {
             let renorm: String = stripped.nfkc().collect();
             if renorm.len() <= stripped.len() {
@@ -245,16 +271,25 @@ pub fn sanitize_untrusted_text(input: &str) -> String {
                 stripped
             }
         } else {
-            let renorm: String = stripped.nfkc().collect();
-            if renorm == current {
-                break;
-            }
-            renorm
+            stripped.nfkc().collect()
         };
         if next == current {
             break;
         }
         current = next;
+        passes += 1;
+        if passes >= MAX_SANITIZE_PASSES {
+            // Fail closed against pathological O(n^2) nested-token smuggling.
+            let bracketless: String = current
+                .chars()
+                .filter(|ch| {
+                    !is_forbidden_invisible(*ch)
+                        && !matches!(*ch, '<' | '>' | '\u{FF1C}' | '\u{FF1E}')
+                })
+                .collect();
+            current = directive_re.replace_all(&bracketless, "$1").into_owned();
+            break;
+        }
     }
 
     current
@@ -406,5 +441,25 @@ mod tests {
         assert!(!dir.contains("/no_think"));
         assert!(dir.contains("foo;"));
         assert_eq!(sanitize_untrusted_text(&dir), dir);
+    }
+
+    #[test]
+    fn strips_oversized_attribute_and_unclosed_think_tags_fail_closed() {
+        let pad = "a".repeat(600);
+        let oversized = format!("before<think x=\"{pad}\">INTERNAL SECRET</think>after");
+        let stripped = strip_thinking_blocks(&oversized);
+        assert_eq!(stripped, "beforeafter");
+        assert!(!stripped.contains("INTERNAL SECRET"));
+        assert_eq!(sanitize_untrusted_text(&oversized), "beforeafter");
+
+        let inv_pad = "\u{200B}".repeat(600);
+        let inv_attack = format!("pre<think {inv_pad}>HIDDEN</think>post");
+        assert_eq!(strip_thinking_blocks(&inv_attack), "prepost");
+
+        let unclosed_attr = format!("safe<think data=\"{pad}\" unclosed secret");
+        assert_eq!(strip_thinking_blocks(&unclosed_attr), "safe");
+
+        let angle_attr = "safe<think a=<x>>SECRET</think>end";
+        assert_eq!(strip_thinking_blocks(angle_attr), "safeend");
     }
 }

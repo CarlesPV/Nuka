@@ -66,13 +66,13 @@ check-py-licenses:
                 --allow-mpl-packages certifi,tqdm,pathspec \
                 --allow-extra-spdx PSF-2.0,HPND,MIT-CMU,Unlicense \
                 --scan-native-libs \
-                --forbid-native-symbols "espeak,avcodec,libavformat,libavutil,libswscale,libswresample,libavfilter,libavdevice,libx264,libx265,ffmpeg,libsndfile,sndfile" \
+                --forbid-native-symbols "espeak,avcodec,libavformat,libavutil,libswscale,libswresample,libavfilter,libavdevice,libx264,libx265,ffmpeg,libsndfile,sndfile,libgeos,libquadmath" \
                 --forbid-ext ".pkl,.pt,.ckpt,.joblib,.h5,.hdf5,.keras,.dill,.cloudpickle,.mar" \
                 --inspect-npy-npz-numeric-only \
                 --inspect-magic-ext ".pth,.bin" \
                 --scan-pickle-genops 0-5 \
                 --verify-notice NOTICE \
-                --forbid-modules "torchcodec,chardet,soundfile,torch,kokoro-onnx,espeakng-loader,easyocr,python-bidi,pymupdf,espeak-ng,phonemizer,openwakeword,av,torchvision,torchaudio"; \
+                --forbid-modules "torchcodec,chardet,soundfile,torch,kokoro-onnx,espeakng-loader,easyocr,python-bidi,pymupdf,espeak-ng,phonemizer,openwakeword,av,torchvision,torchaudio,opencv-python,opencv-python-headless,scipy,shapely"; \
         else \
             echo "skip: scripts/verify_py_licenses.py not present"; \
         fi; \
@@ -166,7 +166,7 @@ ci-nightly: check-hygiene check-sql-clock check-dag
     cargo llvm-cov --workspace --lcov --output-path evals/reports/lcov.info
     cargo nextest run -p nuka-adapters-sqlcipher --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec --run-ignored ignored-only
     if [ -f scripts/verify_models_lock.py ]; then \
-        python3 scripts/verify_models_lock.py models.lock.json; \
+        python3 scripts/verify_models_lock.py --lock models.lock.json; \
     else \
         echo "skip: scripts/verify_models_lock.py not present"; \
     fi

@@ -37,7 +37,21 @@ static TEST_TOKEN_HDR_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static HEX_SECRET_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\b[0-9a-fA-F]{64,}\b").expect("valid hex secret regex"));
+    LazyLock::new(|| Regex::new(r"\b[0-9a-fA-F]{32,}\b").expect("valid hex secret regex"));
+
+static API_KEY_PREFIX_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"\b(?:AIza[0-9A-Za-z\-_]{35,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,}|hf_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9\-_]{20,})\b",
+    )
+    .expect("valid api key prefix regex")
+});
+
+static KV_SECRET_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?i)("(?:x-api-key|api[_-]?key|apikey|password|passwd|secret|token|access[_-]?token|refresh[_-]?token|private[_-]?key|client[_-]?secret|session[_-]?token|auth[_-]?token|authorization|mnemonic|seed)"\s*:\s*|\b(?:x-api-key|api[_-]?key|apikey|password|passwd|secret|token|access[_-]?token|refresh[_-]?token|private[_-]?key|client[_-]?secret|session[_-]?token|auth[_-]?token|authorization|mnemonic|seed)\s*[:=]\s*)("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\[REDACTED[^\s,;\}"]*|[^\s,;\}\]]+)"#,
+    )
+    .expect("valid kv secret regex")
+});
 
 static B64_SECRET_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b[A-Za-z0-9\-_+/]{43,}={0,2}\b").expect("valid base64 secret regex")
@@ -158,7 +172,9 @@ fn is_bip39_word_token(token: &str) -> bool {
 
 fn redact_bip39_runs(input: &str) -> String {
     let words: Vec<&str> = input
-        .split(|c: char| c.is_whitespace() || matches!(c, ',' | ';' | '-' | '=' | ':'))
+        .split(|c: char| {
+            c.is_whitespace() || matches!(c, ',' | ';' | '-' | '=' | ':' | '.' | '_' | '|')
+        })
         .filter(|w| !w.is_empty())
         .collect();
     if words.len() < MIN_BIP39_RUN {
@@ -205,14 +221,71 @@ fn redact_bip39_runs(input: &str) -> String {
     out
 }
 
-/// Redacts secrets, tokens, BIP-39 mnemonics, and deterministic PII from log strings.
+fn is_sensitive_field_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "api_key"
+            | "apikey"
+            | "password"
+            | "passwd"
+            | "secret"
+            | "token"
+            | "authorization"
+            | "private_key"
+            | "access_token"
+            | "refresh_token"
+            | "session_token"
+            | "auth_token"
+            | "client_secret"
+            | "mnemonic"
+            | "seed"
+    ) || lower.ends_with("_secret")
+        || lower.ends_with("_token")
+        || lower.ends_with("_password")
+        || lower.ends_with("_api_key")
+        || lower.ends_with("_private_key")
+}
+
+fn is_exact_redaction_sentinel(val: &str) -> bool {
+    let trimmed = val
+        .strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
+        .or_else(|| val.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')))
+        .unwrap_or(val);
+    matches!(
+        trimmed,
+        "[REDACTED]"
+            | "[REDACTED_TOKEN]"
+            | "[REDACTED_HEX]"
+            | "[REDACTED_API_KEY]"
+            | "[REDACTED_MNEMONIC]"
+            | "[REDACTED_PEM_KEY]"
+            | "[REDACTED_B64]"
+            | "[REDACTED_SECRET]"
+    )
+}
+
+/// Redacts secrets, API keys, tokens, BIP-39 mnemonics, and deterministic PII from log strings.
 pub fn redact_log_text(input: &str) -> String {
     let s = PEM_PRIVATE_KEY_RE.replace_all(input, "[REDACTED_PEM_KEY]");
     let s = PASETO_RE.replace_all(&s, "[REDACTED_TOKEN]");
     let s = BEARER_RE.replace_all(&s, "Bearer [REDACTED_TOKEN]");
     let s = TEST_TOKEN_HDR_RE.replace_all(&s, "X-Nuka-Test-Token: [REDACTED_TOKEN]");
+    let s = API_KEY_PREFIX_RE.replace_all(&s, "[REDACTED_API_KEY]");
     let s = HEX_SECRET_RE.replace_all(&s, "[REDACTED_HEX]");
     let s = redact_bip39_runs(&s);
+    let s = KV_SECRET_RE.replace_all(&s, |caps: &regex::Captures<'_>| {
+        let prefix = &caps[1];
+        let val = &caps[2];
+        if is_exact_redaction_sentinel(val) {
+            caps[0].to_owned()
+        } else if val.starts_with('"') && val.ends_with('"') {
+            format!("{prefix}\"[REDACTED_SECRET]\"")
+        } else {
+            format!("{prefix}[REDACTED_SECRET]")
+        }
+    });
     let s = B64_SECRET_RE.replace_all(&s, "[REDACTED_B64]");
     nuka_domain::pii::scrub_pii(&s, &[]).scrubbed
 }
@@ -229,10 +302,13 @@ impl JsonFieldVisitor {
 
 impl Visit for JsonFieldVisitor {
     fn record_str(&mut self, field: &Field, value: &str) {
-        self.fields.insert(
-            field.name().to_owned(),
-            Value::String(redact_log_text(value)),
-        );
+        let redacted = if is_sensitive_field_name(field.name()) {
+            "[REDACTED_SECRET]".to_owned()
+        } else {
+            redact_log_text(value)
+        };
+        self.fields
+            .insert(field.name().to_owned(), Value::String(redacted));
     }
 
     fn record_bool(&mut self, field: &Field, value: bool) {
@@ -241,21 +317,38 @@ impl Visit for JsonFieldVisitor {
     }
 
     fn record_i64(&mut self, field: &Field, value: i64) {
-        self.fields
-            .insert(field.name().to_owned(), Value::Number(value.into()));
+        if is_sensitive_field_name(field.name()) {
+            self.fields.insert(
+                field.name().to_owned(),
+                Value::String("[REDACTED_SECRET]".to_owned()),
+            );
+        } else {
+            self.fields
+                .insert(field.name().to_owned(), Value::Number(value.into()));
+        }
     }
 
     fn record_u64(&mut self, field: &Field, value: u64) {
-        self.fields
-            .insert(field.name().to_owned(), Value::Number(value.into()));
+        if is_sensitive_field_name(field.name()) {
+            self.fields.insert(
+                field.name().to_owned(),
+                Value::String("[REDACTED_SECRET]".to_owned()),
+            );
+        } else {
+            self.fields
+                .insert(field.name().to_owned(), Value::Number(value.into()));
+        }
     }
 
     fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
-        let formatted = format!("{value:?}");
-        self.fields.insert(
-            field.name().to_owned(),
-            Value::String(redact_log_text(&formatted)),
-        );
+        let redacted = if is_sensitive_field_name(field.name()) {
+            "[REDACTED_SECRET]".to_owned()
+        } else {
+            let formatted = format!("{value:?}");
+            redact_log_text(&formatted)
+        };
+        self.fields
+            .insert(field.name().to_owned(), Value::String(redacted));
     }
 }
 
@@ -385,5 +478,55 @@ mod tests {
 
         let benign = "alpha-beta, gamma; delta";
         assert_eq!(redact_log_text(benign), benign);
+    }
+
+    #[test]
+    fn redacts_short_hex_vendor_api_keys_and_sensitive_fields() {
+        // 128-bit (32-char) hex secret
+        let hex32 = "0123456789abcdef0123456789abcdef";
+        let out_hex = redact_log_text(&format!("nonce={hex32}"));
+        assert!(!out_hex.contains(hex32));
+
+        // Synthetic vendor-shaped API keys (37-40 chars, below 43-char B64 threshold)
+        let syn_google = format!("{}{}", "AIzaSy", "AaBbCcDdEeFfGgHhIiJjKkLlMmNnOoPpQ");
+        let syn_gh = format!("{}{}", "ghp_", "0123456789abcdefABCDEF0123456789abcd");
+        let syn_hf = format!("{}{}", "hf_", "abcdefghijklmnopqrstuvwxyz01234567");
+        let syn_sk = format!("{}{}", "sk-", "test0123456789abcdefghij");
+        for tok in [&syn_google, &syn_gh, &syn_hf, &syn_sk] {
+            let redacted = redact_log_text(&format!("leak {tok} end"));
+            assert!(!redacted.contains(tok.as_str()), "leaked token: {redacted}");
+        }
+
+        // Key-value / JSON secret fields in plain log text (incl. escaped quotes and forged sentinel prefixes)
+        let kv = r#"{"api_key":"short-secret-123","status":"ok"}"#;
+        let out_kv = redact_log_text(kv);
+        assert!(!out_kv.contains("short-secret-123"));
+        assert!(out_kv.contains("ok"));
+
+        let escaped_kv = r#"{"api_key":"ab\"cd-SUPERSECRET","ok":true}"#;
+        let out_escaped = redact_log_text(escaped_kv);
+        assert!(!out_escaped.contains("SUPERSECRET"));
+        assert!(out_escaped.contains(r#""api_key":"[REDACTED_SECRET]""#));
+
+        let forged_sentinel = r#"password="[REDACTED]_real_secret" api_key=[REDACTED]TAIL"#;
+        let out_forged = redact_log_text(forged_sentinel);
+        assert!(!out_forged.contains("real_secret"));
+        assert!(!out_forged.contains("TAIL"));
+
+        // Sensitive tracing field names in RedactingJsonLayer
+        let buf = TestBuf::default();
+        let subscriber = tracing_subscriber::registry().with(RedactingJsonLayer::new(buf.clone()));
+        tracing::subscriber::with_default(subscriber, || {
+            tracing::info!(
+                api_key = "my-short-key",
+                token = "abc123",
+                safe = "visible",
+                "ev"
+            );
+        });
+        let raw = String::from_utf8(buf.0.lock().unwrap().clone()).unwrap();
+        assert!(!raw.contains("my-short-key"));
+        assert!(!raw.contains("abc123"));
+        assert!(raw.contains("visible"));
     }
 }

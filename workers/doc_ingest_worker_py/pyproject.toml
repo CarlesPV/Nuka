@@ -7,6 +7,7 @@ requires-python = ">=3.13,<3.15"
 # - `docling-slim[feat-ocr-rapidocr-onnx]` / `rapidocr-onnxruntime` excluded: transitively pull
 #   `opencv-python*` bundling forbidden FFmpeg libs (libavcodec/libavformat/libavutil/libswresample).
 # - `docling-slim[convert-core,format-pdf]` excluded: pulls `scipy` bundling LGPL `libquadmath*.so`.
+# - `shapely` excluded: manylinux wheel bundles `libgeos` (`LGPL-2.1`); use MIT `pyclipper` instead.
 # - `docling-parse` / `pillow` deferred until upstream patches `pillow==13.0.0` CVE-2026-137940.
 dependencies = [
     "charset-normalizer>=3.4.0",
@@ -15,7 +16,6 @@ dependencies = [
     "pyclipper>=1.3.0",
     "pydantic>=2.10.0",
     "pypdfium2>=5.0.0",
-    "shapely>=2.0.0",
 ]
 
 [project.optional-dependencies]

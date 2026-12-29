@@ -332,7 +332,7 @@ def scan_workspace(root: pathlib.Path) -> Tuple[List[str], int]:
                             f"{rel}: pure core crate must declare #![forbid(unsafe_code)] or [lints.rust] unsafe_code = \"forbid\""
                         )
                 elif not in_pure_core and (
-                    path.parts[0] in ("packs", "bins")
+                    path.relative_to(root).parts[0] in ("packs", "bins")
                     or any(tok in path.name or tok in path.parent.parent.name for tok in ("adapters", "server", "infra-common"))
                 ):
                     if not DENY_OR_FORBID_UNSAFE_RE.search(stripped_text) and not _crate_cargo_restricts_unsafe(

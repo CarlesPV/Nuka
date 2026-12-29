@@ -11,11 +11,11 @@ Isolated document ingestion and OCR worker over UDS IPC (`CER <= 5%`). Runs clea
 
 ## Key Interfaces & Entry Points
 - `workers/doc_ingest_worker_py/src/doc_ingest_worker/server.py`: UDS server scaffold
-- `workers/doc_ingest_worker_py/pyproject.toml`: `charset-normalizer`, `numpy`, `onnxruntime`, `pyclipper`, `pydantic`, `pypdfium2`, `shapely`
+- `workers/doc_ingest_worker_py/pyproject.toml`: `charset-normalizer`, `numpy`, `onnxruntime`, `pyclipper`, `pydantic`, `pypdfium2`
 
 ## Dependencies & Forbidden Imports
-- Allowed: `pypdfium2`, `onnxruntime`, `charset-normalizer`, `numpy`, `pyclipper`, `pydantic`, `shapely`
-- Forbidden: `torch`, `opencv-python*` (FFmpeg libs), `scipy` (LGPL `libquadmath*.so`), `pillow==13.0.0` (`CVE-2026-137940`), `PyMuPDF`, `EasyOCR`, `chardet`
+- Allowed: `pypdfium2`, `onnxruntime`, `charset-normalizer`, `numpy`, `pyclipper`, `pydantic`
+- Forbidden: `torch`, `opencv-python*` (FFmpeg libs), `scipy` (LGPL `libquadmath*.so`), `shapely` (LGPL-2.1 `libgeos*.so`), `pillow==13.0.0` (`CVE-2026-137940`), `PyMuPDF`, `EasyOCR`, `chardet`
 
 ## Invariants Enforced
 - 0 CVEs, 0 LGPL, 0 FFmpeg, 0 PyTorch (verified in `docs/codebase/SPIKE_LOG.md`)

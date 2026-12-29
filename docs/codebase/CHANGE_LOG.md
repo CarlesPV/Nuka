@@ -2,6 +2,18 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-28 - Post-Audit Targeted Security, License & Guardrail Hardening (Pre-F1A Step 2)
+
+- **Requirements:** `RF-10`, `RNF-08`, `RNF-09`, `RNF-13`, `RNF-15`, `RNF-16`, `RLEG-01`, `RLEG-10`
+- **Summary:**
+  - `core/nuka-domain/src/markdown_ast.rs`: hardened Barrier 3 against second-order link `dest_url` breakout (percent-encoding `(`, `)`, `<`, `>`, quotes, `\`, whitespace), inline-code backtick breakout (dynamic delimiter length per CommonMark), indented/fenced code-block fence breakout (buffered body + dynamic backtick fence >= 3), and info-string injection (`sanitize_code_lang`).
+  - `core/nuka-domain/src/barrier1.rs`: hardened `match_think_tag` to fail closed (O(n) linear scan to `>` or EOF) on `<think ...>` tags exceeding `MAX_THINK_ATTR_BYTES = 512`, nested `<`, invisible-char padding, or unclosed EOF; added clean-text fast-path and `MAX_SANITIZE_PASSES = 256` fail-closed cap in `sanitize_untrusted_text`.
+  - `core/nuka-domain/src/jcs.rs`: enforced RFC 7493 I-JSON safe integer bounds `-(2^53 - 1)..=(2^53 - 1)` in `validate_no_float` (eliminating `serde_json_canonicalizer` `f64` precision loss / SHA-256 collisions) and added `UniqueKeyValue` rejecting duplicate JSON object keys at any depth in `parse_json_no_float`.
+  - `core/nuka-infra-common/src/crypto/redaction.rs`: lowered `HEX_SECRET_RE` to `>= 32` chars, added vendor API-key prefix scrubbing (`AIza`, `gh[pousr]_`, `github_pat_`, `hf_`, `sk-`), added key-value/JSON secret scrubbing + sensitive tracing field-name redaction in `JsonFieldVisitor`, and extended BIP-39 word delimiters (`.`, `_`, `|`).
+  - `.agents/skills/nuka-rust-core/scripts/check_rust_invariants.py`, `packs/*/src/lib.rs`, `bins/*/src/main.rs`: fixed `path.parts[0]` bug (`path.relative_to(root).parts[0]`) and added `#![deny(unsafe_code)]` across all 4 `packs/*` and 2 `bins/*` crates.
+  - `workers/doc_ingest_worker_py/{pyproject.toml,uv.lock}`, `justfile`, `.github/workflows/ci.yml`, `NOTICE`: removed `shapely` (bundled LGPL-2.1 `libgeos*.so`), added `libgeos,libquadmath` to `--forbid-native-symbols` and `opencv-python,opencv-python-headless,scipy,shapely` to `--forbid-modules`, fixed `justfile` `ci-nightly` `--lock models.lock.json` flag, and aligned `NOTICE` facts (`SQLCipher 4.21.0`/`SQLite 3.54.1` note, `pyclipper`, `pypdfium2` third-party notices).
+- **Breaking Changes:** None.
+
 ## 2026-12-28 - Pre-F1A-Step-2 Hardening, CI Parity, Valkey 9.2.2 & Version Alignment (`fix/f1a-hardening-skills-a11y-versions`)
 
 - **Requirements:** `RNF-04`, `RNF-08`, `RNF-13`, `RNF-15`, `RNF-16`, `RLEG-05`
