@@ -16,6 +16,7 @@ concurrency:
 
 env:
   UBUNTU_2604_IMAGE: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+  CARGO_INCREMENTAL: "0"
   PYTHONDONTWRITEBYTECODE: "1"
   HF_HUB_OFFLINE: "1"
 
@@ -32,6 +33,7 @@ jobs:
       python: ${{ steps.filter.outputs.python }}
       evals_js: ${{ steps.filter.outputs.evals_js }}
       flutter: ${{ steps.filter.outputs.flutter }}
+      compose: ${{ steps.filter.outputs.compose }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,6 +51,7 @@ jobs:
             echo "python=true" >> "$GITHUB_OUTPUT"
             echo "evals_js=true" >> "$GITHUB_OUTPUT"
             echo "flutter=true" >> "$GITHUB_OUTPUT"
+            echo "compose=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -65,6 +68,7 @@ jobs:
             echo "python=true" >> "$GITHUB_OUTPUT"
             echo "evals_js=true" >> "$GITHUB_OUTPUT"
             echo "flutter=true" >> "$GITHUB_OUTPUT"
+            echo "compose=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -76,6 +80,7 @@ jobs:
             echo "python=true" >> "$GITHUB_OUTPUT"
             echo "evals_js=true" >> "$GITHUB_OUTPUT"
             echo "flutter=true" >> "$GITHUB_OUTPUT"
+            echo "compose=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -92,6 +97,26 @@ jobs:
           echo "python=$(match_any '^(workers/|tools/|contracts/|prompts/|config/llama_presets.*\.ini$|evals/pyproject\.toml$|evals/uv\.lock$|scripts/(verify_py_licenses|verify_models_lock|check_openapi_diff|test_check_openapi_diff)\.py$|models\.lock\.json$|NOTICE$)')" >> "$GITHUB_OUTPUT"
           echo "evals_js=$(match_any '^(evals/|prompts/|scripts/.*\.sh$)')" >> "$GITHUB_OUTPUT"
           echo "flutter=$(match_any '^(client_flutter/|contracts/|design/|assets/branding_v3/|\.agents/skills/nuka-flutter-client/scripts/check_flutter_elf16k_and_flavors\.py$|scripts/check_hygiene\.py$)')" >> "$GITHUB_OUTPUT"
+          echo "compose=$(match_any '^docker-compose\.yml$')" >> "$GITHUB_OUTPUT"
+
+  compose-config:
+    name: Validate optional BYO docker-compose.yml
+    needs: changes
+    if: needs.changes.outputs.compose == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate docker-compose.yml syntax and profiles
+        env:
+          NUKA_SEARXNG_VALKEY_URL: "valkey://searxng:ci-placeholder@valkey:6379/0"
+        run: |
+          set -euo pipefail
+          docker compose config --quiet
+          docker compose --profile byo-push --profile byo-search config --quiet
 
   secret-scan:
     name: Secret scan (gitleaks)
