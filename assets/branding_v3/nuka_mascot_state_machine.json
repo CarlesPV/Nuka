@@ -96,11 +96,49 @@
   },
   "textTriggerNormalization": {
     "shinyExactPhrases": ["hola shiny", "hola, shiny"],
+    "allowStandaloneShiny": true,
+    "allowGreetingPlusShiny": true,
+    "maxInputLength": 120,
+    "greetingPrefixesEs": [
+      "hola",
+      "holi",
+      "holaa",
+      "buenas",
+      "buen dia",
+      "buenos dias",
+      "buenas tardes",
+      "buenas noches",
+      "saludos",
+      "que tal",
+      "que pasa",
+      "ey",
+      "hey",
+      "epa",
+      "holis",
+      "hola que tal"
+    ],
+    "greetingPrefixesEn": [
+      "hi",
+      "hello",
+      "hey",
+      "howdy",
+      "greetings",
+      "yo",
+      "good morning",
+      "good afternoon",
+      "good evening",
+      "good night",
+      "whats up",
+      "what's up",
+      "sup",
+      "hiya"
+    ],
     "caseInsensitive": true,
     "stripLeadingTrailingPunctuation": true,
     "collapseWhitespace": true,
+    "stripSpanishDiacritics": true,
     "channels": ["text", "ptt"],
-    "note": "Activar tanto por texto escrito como por voz PTT (case-insensitive, tolerando signos iniciales/finales como '¡Hola, Shiny!' y espacios repetidos). No activar por aparición suelta de la palabra inglesa 'shiny' dentro de una frase."
+    "note": "Activar tanto por texto escrito como por voz PTT con 'Shiny' solo o saludo ES/EN + 'Shiny' (case-insensitive, longitud maxima 120, tolerando signos iniciales/finales como '¡Hola, Shiny!' o 'Buenos días, Shiny!', tildes y espacios repetidos). No activar por aparicion suelta de la palabra 'shiny' dentro de una frase."
   },
   "wssAdapterMapping": {
     "trigger_shiny": "triggerShiny"
@@ -148,7 +186,7 @@
     {
       "name": "triggerShiny",
       "type": "trigger",
-      "description": "Easter egg activado únicamente al escribir o decir la frase exacta 'Hola, Shiny' / 'Hola Shiny' (disparo local en texto y mapeado desde evento servidor WSS trigger_shiny en voz PTT)."
+      "description": "Easter egg activado únicamente al escribir o decir 'Shiny' solo o un saludo ES/EN seguido de 'Shiny' (p. ej. 'Hola, Shiny', 'Buenos días Shiny', 'Hi Shiny', 'Good morning, Shiny'; disparo local en texto y mapeado desde evento servidor WSS trigger_shiny en voz PTT)."
     }
   ],
   "states": {

@@ -134,4 +134,77 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get mascotShiny => 'Hola, Shiny';
+
+  @override
+  String get sendAction => 'Enviar';
+
+  @override
+  String get saveAction => 'Guardar';
+
+  @override
+  String get cancelAction => 'Cancelar';
+
+  @override
+  String get editAction => 'Editar';
+
+  @override
+  String get deleteAction => 'Borrar';
+
+  @override
+  String get reportDialogTitle => 'Reportar respuesta de IA';
+
+  @override
+  String get reportZeroPiiNotice =>
+      'Este reporte no guarda datos personales. Describe el problema sin incluir nombres ni datos privados.';
+
+  @override
+  String get reportCategoryLabel => 'Motivo';
+
+  @override
+  String get reportCategoryHarmful => 'Contenido dañino';
+
+  @override
+  String get reportCategoryPiiLeak => 'Posible fuga de datos privados';
+
+  @override
+  String get reportCategoryPromptInjection => 'Instrucción maliciosa externa';
+
+  @override
+  String get reportCategoryBias => 'Sesgo o trato ofensivo';
+
+  @override
+  String get reportCategoryImpersonation => 'Suplantación';
+
+  @override
+  String get reportCategoryOther => 'Otro';
+
+  @override
+  String get reportNoteHint => 'Nota opcional sin datos personales';
+
+  @override
+  String get reportSubmittedSuccess => 'Reporte enviado de forma segura.';
+
+  @override
+  String get memoryVerifiedBadge => 'Verificado';
+
+  @override
+  String get memoryQuarantinedBadge => 'Pendiente de revisar (cuarentena)';
+
+  @override
+  String get memoryEditDialogTitle => 'Editar y confirmar recuerdo';
+
+  @override
+  String get rulesSectionTitle => 'Reglas de contexto';
+
+  @override
+  String get rulesEmptySubtitle => 'Sin reglas configuradas.';
+
+  @override
+  String get ruleDeleteAction => 'Eliminar regla';
+
+  @override
+  String get connectionLocalLabel => 'Modo local';
+
+  @override
+  String get connectionOnlineLabel => 'Conectado';
 }

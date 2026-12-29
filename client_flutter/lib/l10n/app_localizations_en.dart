@@ -133,4 +133,77 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mascotShiny => 'Hi, Shiny';
+
+  @override
+  String get sendAction => 'Send';
+
+  @override
+  String get saveAction => 'Save';
+
+  @override
+  String get cancelAction => 'Cancel';
+
+  @override
+  String get editAction => 'Edit';
+
+  @override
+  String get deleteAction => 'Delete';
+
+  @override
+  String get reportDialogTitle => 'Report AI response';
+
+  @override
+  String get reportZeroPiiNotice =>
+      'This report stores no personal data. Describe the issue without names or private details.';
+
+  @override
+  String get reportCategoryLabel => 'Reason';
+
+  @override
+  String get reportCategoryHarmful => 'Harmful content';
+
+  @override
+  String get reportCategoryPiiLeak => 'Possible privacy leak';
+
+  @override
+  String get reportCategoryPromptInjection => 'External prompt manipulation';
+
+  @override
+  String get reportCategoryBias => 'Bias or harassment';
+
+  @override
+  String get reportCategoryImpersonation => 'Impersonation';
+
+  @override
+  String get reportCategoryOther => 'Other';
+
+  @override
+  String get reportNoteHint => 'Optional note without personal data';
+
+  @override
+  String get reportSubmittedSuccess => 'Report submitted securely.';
+
+  @override
+  String get memoryVerifiedBadge => 'Verified';
+
+  @override
+  String get memoryQuarantinedBadge => 'Pending review (quarantine)';
+
+  @override
+  String get memoryEditDialogTitle => 'Edit and confirm memory';
+
+  @override
+  String get rulesSectionTitle => 'Context rules';
+
+  @override
+  String get rulesEmptySubtitle => 'No rules configured.';
+
+  @override
+  String get ruleDeleteAction => 'Delete rule';
+
+  @override
+  String get connectionLocalLabel => 'Local mode';
+
+  @override
+  String get connectionOnlineLabel => 'Connected';
 }
