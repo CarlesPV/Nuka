@@ -167,8 +167,35 @@ ci-pre-push: check-hygiene check-sql-clock check-dag check-openapi
     python3 scripts/verify_models_lock.py --only-format prompt
     python3 -m unittest evals/generators/test_router_golden_validator.py
     python3 -m evals.generators.validate_router_golden evals/datasets/router_golden_es_en.jsonl
+    python3 -m unittest evals/test_calibrate_router.py
+    python3 evals/calibrate_router.py --dry-run
     just check-py-licenses
     @echo "ci-pre-push: PASS"
+
+# Run the 3 F1A cargo-fuzz targets in WSL2 ext4 cache (default: 15s smoke per target).
+[positional-arguments]
+fuzz-f1a seconds="15":
+    case "$1" in ''|*[!0-9]*) echo "FAIL: seconds must be a positive integer" >&2; exit 2 ;; esac
+    test "$1" -gt 0 || { echo "FAIL: seconds must be > 0" >&2; exit 2; }
+    fuzz_dir="$HOME/.cache/nuka-fuzz-target"; \
+    corpus_root="$HOME/.cache/nuka-fuzz-corpus"; \
+    host_target="$(rustc -vV | awk '/^host:/{print $2}')"; \
+    mkdir -p "$fuzz_dir" "$corpus_root"; \
+    for target in fuzz_jcs_canonicalizer fuzz_barrier1_unicode fuzz_markdown_ast; do \
+        work_corpus="$corpus_root/$target"; \
+        mkdir -p "$work_corpus"; \
+        CARGO_TARGET_DIR="$fuzz_dir" ASAN_OPTIONS=detect_leaks=0 \
+            cargo +nightly-2026-12-01 fuzz run --target "$host_target" "$target" "$work_corpus" "evals/fuzz_corpus/$target" -- "-max_total_time=$1"; \
+    done
+
+# Calibrate Router L0-L1 against local loopback llama-server (:8080) over 150 ES/EN golden cases.
+[positional-arguments]
+calibrate-router profile="rtx3060ti" base_url="http://127.0.0.1:8080" model="qwen3.5-4b" api_key_file="":
+    if [ -n "$4" ]; then \
+        python3 evals/calibrate_router.py --profile "$1" --base-url "$2" --model "$3" --api-key-file "$4"; \
+    else \
+        python3 evals/calibrate_router.py --profile "$1" --base-url "$2" --model "$3"; \
+    fi
 
 # Tier 3 - Local nightly / phase-gate verification (exclusive WSL2 + GPU profile).
 ci-nightly: check-hygiene check-sql-clock check-dag
@@ -182,9 +209,17 @@ ci-nightly: check-hygiene check-sql-clock check-dag
     fi
     if [ -d fuzz ]; then \
         fuzz_dir="$HOME/.cache/nuka-fuzz-target"; \
-        mkdir -p "$fuzz_dir"; \
+        corpus_root="$HOME/.cache/nuka-fuzz-corpus"; \
+        host_target="$(rustc -vV | awk '/^host:/{print $2}')"; \
+        mkdir -p "$fuzz_dir" "$corpus_root"; \
         for target in $(cargo +nightly-2026-12-01 fuzz list 2>/dev/null || true); do \
-            CARGO_TARGET_DIR="$fuzz_dir" cargo +nightly-2026-12-01 fuzz run "$target" -- -max_total_time=60; \
+            work_corpus="$corpus_root/$target"; \
+            mkdir -p "$work_corpus"; \
+            if [ -d "evals/fuzz_corpus/$target" ]; then \
+                CARGO_TARGET_DIR="$fuzz_dir" ASAN_OPTIONS=detect_leaks=0 cargo +nightly-2026-12-01 fuzz run --target "$host_target" "$target" "$work_corpus" "evals/fuzz_corpus/$target" -- -max_total_time=60; \
+            else \
+                CARGO_TARGET_DIR="$fuzz_dir" ASAN_OPTIONS=detect_leaks=0 cargo +nightly-2026-12-01 fuzz run --target "$host_target" "$target" "$work_corpus" -- -max_total_time=60; \
+            fi; \
         done; \
     else \
         echo "skip: fuzz/ directory not yet initialized"; \

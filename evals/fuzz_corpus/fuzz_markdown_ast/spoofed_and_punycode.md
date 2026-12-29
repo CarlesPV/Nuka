@@ -1,0 +1,1 @@
+[https://bank.example](https://xn--bnk-qla.example/?tok=aB3dE6fG9hI2jK5lM8nO1pQ4rS7tU0vW3xY6z)
