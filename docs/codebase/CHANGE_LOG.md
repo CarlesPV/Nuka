@@ -2,6 +2,23 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-29 - Phase 1A Step 3 (CPU): 3 WSL2 Fuzz Targets, Seed Corpora & Router L0-L1 Calibration Harness (`feat/f1a-step3-fuzzers-router-cal`)
+
+- **Requirements:** `RF-01`, `RF-10`, `RNF-01`, `RNF-11`, `RNF-16`
+- **Summary:**
+  - Branched `feat/f1a-step3-fuzzers-router-cal` from `develop` @ `b5a230b` (already merged `F1A Step 2A` `526fdec`, `feat/mascot-husky-redesign` `80d769f`, `F1A Step 2B` `32fff62`, and `feat/build-compose-hygiene` `b5a230b`).
+  - Isolated `fuzz/` workspace (`fuzz/Cargo.toml` with `[workspace]`, `publish = false`, `fuzz/Cargo.lock`; root workspace remains exact `15/15` crates; `libfuzzer-sys 0.4.13` dev-only outside commercial SBOM):
+    - `fuzz/fuzz_targets/fuzz_jcs_canonicalizer.rs`: RFC 8785 JCS idempotence, raw float/exponent rejection, `-(2^53-1)..=(2^53-1)` bounds, and duplicate-key rejection.
+    - `fuzz/fuzz_targets/fuzz_barrier1_unicode.rs`: fixpoint stability, 0 invisibles/Bidi/Tags/VS, full Barrier 1 token & `/think`/`/no_think` directive regex, `strip_thinking_blocks`, nonce delimiter isolation, and tainted Shiny fail-closed behavior.
+    - `fuzz/fuzz_targets/fuzz_markdown_ast.rs`: re-parse AST zero raw HTML/images/dangerous schemes, percent-decoded/split `mailto:body= >= 256 B`, and zero blocking security warnings on re-sanitize.
+  - Added 30 adversarial seed files under `evals/fuzz_corpus/{fuzz_jcs_canonicalizer,fuzz_barrier1_unicode,fuzz_markdown_ast}/` (10/target, kept read-only during fuzzing via ext4 `$HOME/.cache/nuka-fuzz-corpus/`).
+  - Fuzz-discovered real security fix in `core/nuka-domain/src/barrier1.rs`: hardened `is_tag_whitespace` from `ch.is_ascii_whitespace() || ch == '\u{00A0}'` to `ch.is_whitespace()` (closing `U+000B` vertical tab and Unicode whitespace bypass in `<think ...>` tags) + regression assertions.
+  - Added stdlib-only `evals/calibrate_router.py` + `evals/test_calibrate_router.py` (`12/12` unit tests PASS): strict numeric loopback-only (`127.0.0.1` / `::1`) `llama-server` calibration over `evals/datasets/router_golden_es_en.jsonl` (150 cases), exact `CascadeRouter` L0-L1 + `prompts/router_l1.txt` + Barrier 1 nonce wrapping + `body_model` fail-closed `POST /slots/{id}?action=erase` + `cache_prompt: false` + `0600`/`0400` `O_NOFOLLOW` API key reading (8192 B cap) + profiles `rtx3060ti` (`150 ms`), `8845hs` (`1200 ms`), `hub-cpu` (`3500 ms`) + fail-closed `>= 95%` accuracy & p95 SLA gates + `--dry-run`.
+  - Updated `justfile` (`just fuzz-f1a`, `just calibrate-router`, `[positional-arguments]`, ext4 `$HOME/.cache/nuka-fuzz-corpus/`, `ci-pre-push` wired to `test_calibrate_router.py` + `--dry-run`, `ci-nightly` fuzz loop updated) and `.github/workflows/ci.yml` (`fuzz/` added to `rust` filter, `evals-js-supply-chain` wired to `test_calibrate_router.py` + `--dry-run`).
+  - Root `Cargo.toml`/`Cargo.lock`/`deny.toml`/`NOTICE`/`evals/pyproject.toml`/`evals/uv.lock`/`workers/*` untouched.
+- **Gate Status:** Gate 3A (`nuka-cybersecurity`) 2 Medium (`M-1`, `M-2`) + 4 Low (`L-1..L-4`) remediated -> Re-Audit `PASS` (`0` open). Gate 3B (`nuka-compliance-licensing`) `PASS` (`0` findings; `fuzz/` & `evals/` excluded from commercial SBOM). Gate 4 (`nuka-qa-testing` + `nuka-ai-redteam-evals`) `PASS` (`just ci-pre-push` exit `0`, `253/253` workspace Rust tests + `2` nightly skipped, `18/18` `cargo-deny`, `12/12` `test_calibrate_router.py`, `12/12` router golden validator, `150/150` `--dry-run`, `core` `llvm-cov` `92.74%` / `87.37%` PASS, `just fuzz-f1a 15` `265,559` post-hardening runs + Gate 4 `just fuzz-f1a 5` `73,034` runs with `0` crashes & `10/10/10` seeds untouched, `check_eval_gates.py --self-test` PASS, `gitleaks` 0 leaks). Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (additive isolated `fuzz/` workspace, stdlib calibration harness, and Barrier 1 whitespace hardening).
+
 ## 2026-12-29 - Rust Build Profiles, CI Compose Validation & Dev Disk Hygiene (`feat/build-compose-hygiene`)
 
 - **Requirements:** `RNF-05`, `RNF-08`, `RNF-10`, `RNF-13`, `RNF-14`, `RNF-15`, `RNF-16`, `RHW-01`, `RHW-02`, `RHW-04`

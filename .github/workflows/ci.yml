@@ -93,7 +93,7 @@ jobs:
             fi
           }
 
-          echo "rust=$(match_any '^(core/|packs/|bins/|contracts/|prompts/|config/llama_presets.*\.ini$|Cargo\.(toml|lock)$|justfile$|\.cargo/|deny\.toml$|clippy\.toml$|rust-toolchain\.toml$|\.agents/skills/(nuka-architect-orchestrator/scripts/check_crate_dag|nuka-rust-core/scripts/check_rust_invariants)\.py$|scripts/(check_sql_clock_lint|check_hygiene|check_openapi_diff|test_check_openapi_diff|verify_models_lock)\.py$|scripts/check_server_rss\.sh$|models\.lock\.json$|docs/|design/|assets/)')" >> "$GITHUB_OUTPUT"
+          echo "rust=$(match_any '^(core/|packs/|bins/|fuzz/|contracts/|prompts/|config/llama_presets.*\.ini$|Cargo\.(toml|lock)$|justfile$|\.cargo/|deny\.toml$|clippy\.toml$|rust-toolchain\.toml$|\.agents/skills/(nuka-architect-orchestrator/scripts/check_crate_dag|nuka-rust-core/scripts/check_rust_invariants)\.py$|scripts/(check_sql_clock_lint|check_hygiene|check_openapi_diff|test_check_openapi_diff|verify_models_lock)\.py$|scripts/check_server_rss\.sh$|models\.lock\.json$|docs/|design/|assets/)')" >> "$GITHUB_OUTPUT"
           echo "python=$(match_any '^(workers/|tools/|contracts/|prompts/|config/llama_presets.*\.ini$|evals/pyproject\.toml$|evals/uv\.lock$|scripts/(verify_py_licenses|verify_models_lock|check_openapi_diff|test_check_openapi_diff)\.py$|models\.lock\.json$|NOTICE$)')" >> "$GITHUB_OUTPUT"
           echo "evals_js=$(match_any '^(evals/|prompts/|scripts/.*\.sh$)')" >> "$GITHUB_OUTPUT"
           echo "flutter=$(match_any '^(client_flutter/|contracts/|design/|assets/branding_v3/|\.agents/skills/nuka-flutter-client/scripts/check_flutter_elf16k_and_flavors\.py$|scripts/check_hygiene\.py$)')" >> "$GITHUB_OUTPUT"
@@ -419,6 +419,8 @@ jobs:
           done
           python3 -m unittest evals/generators/test_router_golden_validator.py
           python3 -m evals.generators.validate_router_golden evals/datasets/router_golden_es_en.jsonl
+          python3 -m unittest evals/test_calibrate_router.py
+          python3 evals/calibrate_router.py --dry-run
           for s in scripts/*.sh; do
             bash -n "$s"
           done

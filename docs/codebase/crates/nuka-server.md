@@ -1,8 +1,8 @@
 # Module: `nuka-server` (`core/nuka-server`)
 
-- **Status:** `G4-PASS` (`feat/f1a-step2a-chat-backend`; `29` `sku-personal`, `30` `sku-b2b-f40`, `29` `sku-b2c-f4x`, `29` `sku-personal,eval-harness`; `77.30%` line cov; idle `VmRSS = 18.08 MiB <= 192 MiB`; release binary `16.23 MiB`)
+- **Status:** `G4-PASS` (merged on `develop@526fdec`; `29` `sku-personal`, `30` `sku-b2b-f40`, `29` `sku-b2c-f4x`, `29` `sku-personal,eval-harness`; `77.30%` line cov; idle `VmRSS = 18.08 MiB <= 192 MiB`; release binary `16.23 MiB`)
 - **Owner Skill:** `nuka-rust-core`
-- **Phase:** `F1A` Step 2A (backend chat REST/WSS, memories, rules, AI-abuse report, eval-harness; awaiting commit review)
+- **Phase:** `F1A` Step 2A (backend chat REST/WSS, memories, rules, AI-abuse report, eval-harness; merged on `develop@526fdec`)
 - **Requirements:** `RF-01, RF-03, RF-04, RF-10, RF-12, RF-26, RF-27, RNF-05, RNF-09, RNF-11, RNF-12, RNF-13, RNF-15, RNF-16, RLEG-05, RLEG-09, RLEG-10, RLEG-12`
 - **ADRs:** `ADR-001`
 

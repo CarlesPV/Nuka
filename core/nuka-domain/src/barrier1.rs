@@ -67,7 +67,7 @@ fn fold_tag_delim(ch: char) -> char {
 }
 
 fn is_tag_whitespace(ch: char) -> bool {
-    ch.is_ascii_whitespace() || ch == '\u{00A0}'
+    ch.is_whitespace()
 }
 
 /// Reads the next non-invisible char at or after `*pos`, advancing `*pos` past it.
@@ -461,5 +461,15 @@ mod tests {
 
         let angle_attr = "safe<think a=<x>>SECRET</think>end";
         assert_eq!(strip_thinking_blocks(angle_attr), "safeend");
+
+        // Fuzz regression: U+000B (vertical tab) and Unicode whitespace must count as tag whitespace.
+        assert_eq!(
+            strip_thinking_blocks("pre<think\u{000B} x=\"1\">LEAK</think>post"),
+            "prepost"
+        );
+        assert_eq!(
+            strip_thinking_blocks("pre<think\u{2003}>LEAK</think\u{000B}>post"),
+            "prepost"
+        );
     }
 }

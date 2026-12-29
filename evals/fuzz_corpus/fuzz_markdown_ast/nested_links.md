@@ -1,0 +1,1 @@
+[[inner](javascript:alert(1))](https://example.com/safe)

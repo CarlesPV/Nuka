@@ -1,0 +1,1 @@
+[a](javascript:alert(1)) [b](data:text/html,hi) [c](//evil.example/x) [d](file:///etc/passwd) [e](vbscript:x) [f](intent://x)

@@ -1,0 +1,1 @@
+foo; /no_think <tool_call id="1">run</tool_call> /think bar

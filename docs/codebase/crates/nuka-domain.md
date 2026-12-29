@@ -1,6 +1,6 @@
 # Module: `nuka-domain` (`core/nuka-domain`)
 
-- **Status:** `G4-PASS` (8 pure modules, 48 tests; hardened Barrier 1 fail-closed `<think>` >512B + `MAX_SANITIZE_PASSES`, Barrier 3 safe `dest_url` + dynamic backtick/fence escaping, JCS `±(2^53-1)` + unique-key rejection, TGSS `is_valid_spanish_ss`, fail-closed monotonic `RevocationCache`)
+- **Status:** `G4-PASS` (8 pure modules, 48 tests; hardened Barrier 1 `is_tag_whitespace` -> `ch.is_whitespace()` + fail-closed `<think>` >512B + `MAX_SANITIZE_PASSES`, Barrier 3 safe `dest_url` + dynamic backtick/fence escaping, JCS `±(2^53-1)` + unique-key rejection, TGSS `is_valid_spanish_ss`, fail-closed monotonic `RevocationCache`; 3 isolated F1A libFuzzer targets)
 - **Owner Skill:** `nuka-rust-core`
 - **Phase:** `F0` Step 3 (expanded F1A-F4.0)
 - **Requirements:** `RF-01, RF-10, RF-17, RF-27, RLEG-01, RLEG-02, RHW-03`
@@ -28,11 +28,12 @@ Pure domain entities, authorization scopes, monotonic taint and classification l
 - `TaintState::join` is strictly monotonic (`Tainted` absorbs `Clean`); `DataClassification` rejects downgrades; `ConversationTaintModel::fork_clean` inherits zero messages or summaries
 - `LanguageCode::is_pii_ner_verified` fails closed to `es` and `en` only
 - `validate_cloud_byo_allowed` and `validate_cloud_byo_policy` require `Clean` + verified language + `RiskLevel::L3`
-- Barrier 1 strips `<think>...</think>` fail-closed (incl. >512B attributes, nested `<`, unclosed EOF), strips control/bidi characters, escapes nonce delimiter collisions, and caps pathological nesting at `MAX_SANITIZE_PASSES = 256`
+- Barrier 1 strips `<think>...</think>` fail-closed (incl. `is_tag_whitespace` using `ch.is_whitespace()` to close `U+000B` vertical tab and Unicode whitespace bypasses, >512B attributes, nested `<`, unclosed EOF), strips control/bidi characters, escapes nonce delimiter collisions, and caps pathological nesting at `MAX_SANITIZE_PASSES = 256`
 - Barrier 3 (`markdown_ast.rs`) escapes link `dest_url` delimiters, computes dynamic inline-code/fenced-block backtick runs, and sanitizes fenced language tags to preserve second-order idempotency
 - JCS (RFC 8785) strictly rejects floating-point numbers, integers outside RFC 7493 `-(2^53 - 1)..=(2^53 - 1)`, and duplicate JSON object keys
 - L3 actions enforce `30..=300s` lease bounds and never auto-retry on `UNKNOWN_EXTERNAL_OUTCOME`
 
 ## Tests & Gates
 - Unit/proptest: `core/nuka-domain/src/lib.rs`, `core/nuka-domain/tests/step3_domain_tdd.rs` (plus `step3_domain_tdd.proptest-regressions`)
+- Fuzzing (isolated `fuzz/` workspace, `libfuzzer-sys 0.4.13`, dev-only outside commercial SBOM; 30 seeds in `evals/fuzz_corpus/`): `fuzz/fuzz_targets/fuzz_jcs_canonicalizer.rs`, `fuzz/fuzz_targets/fuzz_barrier1_unicode.rs`, `fuzz/fuzz_targets/fuzz_markdown_ast.rs` (`265,559` post-hardening + `73,034` Gate 4 runs, `0` crashes)
 - Test count & measured coverage: `48` tests passing (target `>= 85%`)

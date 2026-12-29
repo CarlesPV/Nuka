@@ -1,0 +1,40 @@
+[package]
+name = "nuka-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "PolyForm-Noncommercial-1.0.0"
+
+# Isolated workspace so the root 15-crate hexagonal Cargo workspace stays exact (15/15).
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+nuka-domain = { path = "../core/nuka-domain" }
+pulldown-cmark = { version = "0.13.6", default-features = false }
+regex = "1.13.2"
+serde_json = "1"
+
+[[bin]]
+name = "fuzz_jcs_canonicalizer"
+path = "fuzz_targets/fuzz_jcs_canonicalizer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_barrier1_unicode"
+path = "fuzz_targets/fuzz_barrier1_unicode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_markdown_ast"
+path = "fuzz_targets/fuzz_markdown_ast.rs"
+test = false
+doc = false
+bench = false
