@@ -2,6 +2,27 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-29 - Rust Build Profiles, CI Compose Validation & Dev Disk Hygiene (`feat/build-compose-hygiene`)
+
+- **Requirements:** `RNF-05`, `RNF-08`, `RNF-10`, `RNF-13`, `RNF-14`, `RNF-15`, `RNF-16`, `RHW-01`, `RHW-02`, `RHW-04`
+- **Summary:**
+  - Branched `feat/build-compose-hygiene` from `develop` @ `32fff62`. Zero new external dependencies (`Cargo.lock`, `.cargo/config.toml`, `deny.toml`, `NOTICE` untouched).
+  - `Cargo.toml`: added `[profile.dev]` (`debug = "line-tables-only"`), `[profile.dev.package."*"]` (`debug = false`), and `[profile.release]` (`opt-level = 3`, `lto = "thin"`, `codegen-units = 1`, `strip = "symbols"`, explicitly omitting `panic = "abort"` due to `core/nuka-domain/src/revocation.rs` `catch_unwind` and Tokio/Axum task isolation).
+  - `.github/workflows/ci.yml`: added `CARGO_INCREMENTAL: "0"` to top-level `env`, added `compose` path filter (`^docker-compose\.yml$`) in `changes`, and added lightweight `compose-config` job (`docker compose config --quiet` + `--profile byo-push --profile byo-search config --quiet`).
+  - `docker-compose.yml`: added `init: true` and `logging` (`driver: json-file`, `max-size: "10m"`, `max-file: "3"`) on `ntfy`, `valkey`, and `searxng` (all pinned `tag@sha256` digests and container security hardening preserved; live `healthcheck`/`user:`/`/etc/searxng` deferred to F1B/F2 Docker testing).
+  - `justfile`: exported `CARGO_INCREMENTAL := env_var_or_default("CARGO_INCREMENTAL", "0")` (enabling `sccache` caching of workspace crates), added `check-compose` (WSL2+Linux compatible via `WSLENV`) and fail-closed `clean-cov` recipes.
+  - `scripts/setup_wsl2_dev.sh`: added non-destructive `~/.bashrc` recommendation for `CARGO_TARGET_DIR="$HOME/.cache/nuka-target"`, `RUSTC_WRAPPER="sccache"`, and `CARGO_INCREMENTAL=0`.
+  - `docs/guides/dev_disk_and_build_hygiene.md`: added manual-only disk/Docker/VHDX/WSL2/Rust target hygiene guide (`Optimize-VHD` + `diskpart` fallback, `ntfy_state` `--volumes` warning, `.wslconfig`, NTFS `./target/` migration, `cargo sweep --time 14` caveat, `llvm-cov`/`fuzz`/`mutants` cleanup, deferred F1B/F2 Compose notes).
+  - Empirical clean ext4 benchmark (`rustc 1.100.1`, `CARGO_INCREMENTAL=0`, no `sccache`):
+    - Release `nuka-server` binary: `23,167,176 B` (`22.09 MiB`) -> `17,013,232 B` (`16.23 MiB`, `-26.6%`)
+    - Release `nuka-server` idle `VmRSS`: `18,984 KiB` (`18.54 MiB`) -> `18,516 KiB` (`18.08 MiB` scratch / `18.24 MiB` `just check-server-rss`, `<= 192 MiB`)
+    - Release `target/`: `754,724 KiB` (`737.04 MiB`) -> `723,660 KiB` (`706.70 MiB`, `-4.1%`)
+    - Release clean build time: `106 s` -> `193 s` (`+87 s`, expected for `lto = "thin"` + `codegen-units = 1`)
+    - Dev test (`nuka-server`) `target/`: `2,453,860 KiB` (`2.34 GiB`) -> `1,044,912 KiB` (`1.00 GiB`, `-57.4%`)
+    - Single dev `nuka-server` executable: `198,736,192 B` (`189.53 MiB`) -> `57,401,352 B` (`54.74 MiB`, `-71.1%`)
+- **Gate Status:** Gate 0 `PASS`, Gate 1 `PASS`, Gate 3A (`nuka-cybersecurity`) `PASS` (`LOW-1`/`LOW-2` remediated), Gate 3B (`nuka-compliance-licensing`) `PASS` (`0` findings), Gate 4 (`nuka-qa-testing`) `PASS` (`just check-compose` PASS, `just ci-pre-push` exit `0`, `253/253` workspace Rust + `30` `sku-b2b-f40` + `29` `sku-b2c-f4x` + `29` `eval-harness` + `26` OpenAPI diff + `12` router golden + `18/18` `cargo-deny` + `cargo llvm-cov` core `92.73%`/`87.37%` PASS + `just check-server-rss` `18.24 MiB` PASS + `gitleaks` 0 leaks), Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (build/CI/Compose/dev-hygiene improvements only).
+
 ## 2026-12-29 - Phase 1A Step 2B: Flutter Client, `NukaMascotPainter`, Shiny Greeting Trigger, SPKI Pinning & Safe Markdown (`feat/f1a-step2b-flutter-client`)
 
 - **Requirements:** `RF-05`, `RF-10`, `RF-12`, `RF-23`, `RF-24`, `RNF-08`, `RNF-09`, `RNF-16`, `RLEG-09`, `RLEG-13`, `RHW-03`

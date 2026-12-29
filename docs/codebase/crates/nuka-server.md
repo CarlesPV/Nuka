@@ -1,6 +1,6 @@
 # Module: `nuka-server` (`core/nuka-server`)
 
-- **Status:** `G4-PASS` (`feat/f1a-step2a-chat-backend`; `29` `sku-personal`, `30` `sku-b2b-f40`, `29` `sku-b2c-f4x`, `29` `sku-personal,eval-harness`; `77.30%` line cov; idle `VmRSS = 18.79 MiB <= 192 MiB`)
+- **Status:** `G4-PASS` (`feat/f1a-step2a-chat-backend`; `29` `sku-personal`, `30` `sku-b2b-f40`, `29` `sku-b2c-f4x`, `29` `sku-personal,eval-harness`; `77.30%` line cov; idle `VmRSS = 18.08 MiB <= 192 MiB`; release binary `16.23 MiB`)
 - **Owner Skill:** `nuka-rust-core`
 - **Phase:** `F1A` Step 2A (backend chat REST/WSS, memories, rules, AI-abuse report, eval-harness; awaiting commit review)
 - **Requirements:** `RF-01, RF-03, RF-04, RF-10, RF-12, RF-26, RF-27, RNF-05, RNF-09, RNF-11, RNF-12, RNF-13, RNF-15, RNF-16, RLEG-05, RLEG-09, RLEG-10, RLEG-12`
@@ -25,11 +25,11 @@ Main Axum + WSS backend binary and unified `nuka-server admin` CLI (no separate 
 - Forbidden: `ort`/`ort-sys`, `aws-lc-*`, `pack-domotics` in `sku-b2b-f40`, `eval-harness` in release, unapproved crates in `Cargo.lock`
 
 ## Invariants Enforced
-- Idle RSS budget `<= 192 MiB` (measured `18.79 MiB`), `0 bytes ort`, `0 aws-lc-*`, fail-closed `RLIMIT_CORE = 0`, `RedactingJsonLayer`
+- Idle RSS budget `<= 192 MiB` (measured `18.08 MiB`; stripped thin-LTO release binary `16.23 MiB`, no `panic = "abort"`), `0 bytes ort`, `0 aws-lc-*`, fail-closed `RLIMIT_CORE = 0`, `RedactingJsonLayer`
 - `contracts/openapi.v1.json` frozen zero-drift vs `develop` (37 paths / 49 schemas, zero eval routes, `bearer_paseto` on protected `/api/v1/*`)
 - Loopback-only `serve`, `sku-b2b-f40` excludes `pack-domotics` & enforces `VERIFIED_OFFLINE_CRL`, zero secrets in argv/env, hardened security headers
 
 ## Tests & Gates
 - Suites: `tests/hexagonal_dag.rs`, `tests/step5_admin_and_dr_http_tdd.rs`, `tests/step6_openapi_and_serve_tdd.rs`, `tests/step6_openmetrics_tdd.rs`, unit/route tests in `http/{chat,ws,eval_harness}.rs`
 - Gate 3A/3B: initial `BLOCK` findings remediated -> Re-Audit `PASS` (`0` Critical/High/Medium/Low; `18/18` `cargo-deny` PASS; Release DAST `404` on `/test/agent-turn` and `/v1/chat/completions`)
-- Gate 4: `29` `sku-personal`, `30` `sku-b2b-f40`, `29` `sku-b2c-f4x`, `29` `sku-personal,eval-harness`; `77.30%` line cov; `VmRSS = 18.79 MiB <= 192 MiB`
+- Gate 4: `29` `sku-personal`, `30` `sku-b2b-f40`, `29` `sku-b2c-f4x`, `29` `sku-personal,eval-harness`; `77.30%` line cov; `VmRSS = 18.08 MiB <= 192 MiB`
