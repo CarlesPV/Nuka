@@ -21,9 +21,18 @@ use crate::http::audit::{
     AuditHttpState, handle_get_epochs, handle_post_dr_ack, handle_post_dr_challenge, json_response,
     load_latest_audit_seal, problem_response, security_headers_middleware,
 };
+use crate::http::chat::{
+    handle_cancel_conversation, handle_create_conversation, handle_delete_memory,
+    handle_delete_rule, handle_fork_clean, handle_get_capabilities, handle_list_conversations,
+    handle_list_memories, handle_list_messages, handle_list_rules, handle_post_ai_abuse_report,
+    handle_put_rule, handle_update_memory,
+};
+#[cfg(feature = "eval-harness")]
+use crate::http::eval_harness::{handle_eval_agent_turn, handle_eval_chat_completions};
 use crate::http::metrics::{
     handle_get_metrics, metrics_http_middleware, tag_matched_route_middleware,
 };
+use crate::http::ws::{handle_issue_ws_ticket, handle_ws_upgrade};
 
 const MAX_JSON_BODY_BYTES: usize = 1024 * 1024;
 
@@ -111,15 +120,59 @@ pub fn validate_loopback_bind(addr: SocketAddr) -> Result<SocketAddr, ServerErro
 }
 
 /// Builds the full `nuka-server` HTTP router combining `/healthz`, `/readyz`, `/metrics`,
-/// and `/api/v1/audit/*` with hardened headers, bounded-cardinality metrics, and 1 MiB body cap.
+/// `/api/v1/capabilities`, `/api/v1/conversations*`, `/api/v1/memories`, `/api/v1/rules`,
+/// `/api/v1/reports/ai-abuse`, `/api/v1/ws*`, and `/api/v1/audit/*` (plus `eval-harness` routes
+/// strictly when compiled with `--features eval-harness`).
 pub fn build_server_router(state: Arc<AuditHttpState>) -> Router {
-    Router::new()
+    let router = Router::new()
         .route("/healthz", get(handle_healthz))
         .route("/readyz", get(handle_readyz))
         .route("/metrics", get(handle_get_metrics))
+        .route("/api/v1/capabilities", get(handle_get_capabilities))
+        .route(
+            "/api/v1/conversations",
+            get(handle_list_conversations).post(handle_create_conversation),
+        )
+        .route(
+            "/api/v1/conversations/{id}/messages",
+            get(handle_list_messages),
+        )
+        .route(
+            "/api/v1/conversations/{id}/fork-clean",
+            post(handle_fork_clean),
+        )
+        .route(
+            "/api/v1/conversations/{id}/cancel",
+            post(handle_cancel_conversation),
+        )
+        .route(
+            "/api/v1/memories",
+            get(handle_list_memories)
+                .patch(handle_update_memory)
+                .delete(handle_delete_memory),
+        )
+        .route(
+            "/api/v1/rules",
+            get(handle_list_rules)
+                .put(handle_put_rule)
+                .delete(handle_delete_rule),
+        )
+        .route(
+            "/api/v1/reports/ai-abuse",
+            post(handle_post_ai_abuse_report),
+        )
+        .route("/api/v1/ws/ticket", post(handle_issue_ws_ticket))
+        .route("/api/v1/ws", get(handle_ws_upgrade))
         .route("/api/v1/audit/epochs", get(handle_get_epochs))
         .route("/api/v1/audit/dr-challenge", post(handle_post_dr_challenge))
-        .route("/api/v1/audit/dr-ack", post(handle_post_dr_ack))
+        .route("/api/v1/audit/dr-ack", post(handle_post_dr_ack));
+
+    #[cfg(feature = "eval-harness")]
+    let router = router
+        .route("/v1/chat/completions", post(handle_eval_chat_completions))
+        .route("/test/agent-turn", post(handle_eval_agent_turn));
+
+    router
         .route_layer(middleware::from_fn(tag_matched_route_middleware))
         .layer(DefaultBodyLimit::max(MAX_JSON_BODY_BYTES))
         .layer(middleware::from_fn_with_state(

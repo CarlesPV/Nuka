@@ -108,6 +108,23 @@ pub fn estimate_tokens(text: &str) -> u32 {
     u32::try_from(base.max(dense_weighted)).unwrap_or(u32::MAX)
 }
 
+/// Pluggable token counter port for context budget enforcement.
+/// Defaults to [`HeuristicTokenCounter`] in pure unit tests and can be backed by
+/// exact `llama-server /tokenize` counts in online adapters.
+pub trait TokenCounter: Send + Sync {
+    fn count_tokens(&self, text: &str) -> u32;
+}
+
+/// Default conservative, deterministic, zero-I/O token counter delegating to [`estimate_tokens`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct HeuristicTokenCounter;
+
+impl TokenCounter for HeuristicTokenCounter {
+    fn count_tokens(&self, text: &str) -> u32 {
+        estimate_tokens(text)
+    }
+}
+
 /// Token counts requested for a standard text/tool turn.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TurnBudgetRequest {

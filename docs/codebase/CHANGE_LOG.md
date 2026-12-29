@@ -2,6 +2,27 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-29 - Phase 1A Step 2A: Backend E2E Chat, Memory, Rules, WSS Streaming, AI-Abuse Report & Eval-Harness (`feat/f1a-step2a-chat-backend`)
+
+- **Requirements:** `RF-01`, `RF-02`, `RF-05`, `RF-10`, `RF-11`, `RF-12`, `RF-27`, `RNF-04`, `RNF-05`, `RNF-08`, `RNF-09`, `RNF-11`, `RNF-13`, `RNF-15`, `RNF-16`, `RLEG-01`, `RLEG-05`, `RLEG-09`
+- **Summary:**
+  - Branched `feat/f1a-step2a-chat-backend` from `develop` @ `5e1784e` (uncommitted working tree awaiting user review before commit).
+  - `Cargo.toml` / `Cargo.lock` / `NOTICE`: enabled `axum` `ws` & `matched-path` (`tokio-tungstenite 0.29.0` MIT / `tungstenite 0.29.0` MIT OR Apache-2.0) and `tokio` `time` & `sync`; updated `NOTICE` Section 2; `18/18` `cargo-deny` PASS, 0 copyleft, 0 `aws-lc-*`, 0 `ort` outside `nuka-tts-worker`.
+  - `core/nuka-application/`: added `TokenCounter` + `HeuristicTokenCounter` in `context_budget.rs`, `SlotBoundaryTracker::force_erase_and_reset` / `CascadeRouter::reset_slot_boundary` in `router.rs`, and `chat_service.rs` (`ChatTurnOrchestrator` L0 deterministic turns + L1 routed generation + `<think>` stripping + Barrier 3 `sanitize_markdown_ast` + tainted history nonce-wrapping + `untrusted_context` `ContextBudget` enforcement + `system` history role rejection + `<verified_user_facts>` angle-bracket escaping). Line coverage `95.23%`, `47` tests (`99` across `domain+ports+application`).
+  - `core/nuka-adapters-ai/`: added `LlamaRouterClient::tokenize_count` (`POST /tokenize`, closing `G3-MED-02` alongside `TokenCounter`) and `SyncLlamaProvider` implementing `nuka_ports::LlmProvider`. Line coverage `77.34%`, `24` tests.
+  - `core/nuka-adapters-sqlcipher/`: added `chat_store.rs` (`conversations`, `messages` + 2-phase atomic `TERCEROS` Taint Spillover w/ `72 h` ephemeral chat TTL per Unified Retention Table + `CONFIDENTIAL` vault freeze + chronological vault/ephemeral merge + `fork_clean_conversation` 0 inherited context/title/summary + Layer 2 `user_profile_memories` quarantine `is_tainted = 0` + `user_context_rules` `OWNER`/`ADMIN` corporate floor enforcement & zero caller PK oracle + `record_ai_abuse_report` 0-PII `note_present`/`note_sha256` + closed category allowlist + `trace_id` validation). Line coverage `86.00%`, `53` normal + `2` nightly tests.
+  - `core/nuka-server/`:
+    - `http/chat.rs`: `GET /api/v1/capabilities`, `GET/POST /api/v1/conversations`, `GET /api/v1/conversations/{id}/messages`, `POST /api/v1/conversations/{id}/fork-clean` (fail-closed `erase_slot(0)` -> `503` on failure), `POST /api/v1/conversations/{id}/cancel`, `GET/PATCH/DELETE /api/v1/memories`, `GET/PUT/DELETE /api/v1/rules`, `POST /api/v1/reports/ai-abuse`.
+    - `http/ws.rs`: `POST /api/v1/ws/ticket` (30 s single-use CSPRNG, `429` at cap) and `GET /api/v1/ws` (rejects `?ticket=`/`Sec-WebSocket-Protocol` `401`, 3 s first-frame JSON auth, `> 64 KiB` close `1009`, non-blocking `spawn_blocking` + `select!` for same-socket `chat.cancel`, mid-turn `RevocationCache` re-check before DB write & each delta -> close `1008`, CSPRNG 128-bit `nonce_provider` closing `G3-MED-01`, persistence error propagation, monotonic `seq`).
+    - `http/audit.rs`: cross-route `(method, route)` `IdempotencyKey` isolation + deterministic `Clock`-backed bounded `RateLimiter` (`120/min/session` API, `30/min/device` ws/ticket, `60/min/session` WS turns -> `429` + `Retry-After`).
+    - `http/eval_harness.rs` (`#[cfg(feature = "eval-harness")]`, `404` in release): `POST /v1/chat/completions` (`nuka-default`/`nuka-thinking`, strict loopback `Host`, constant-time token auth, 0 `reasoning_content`, fail-closed unset `eval_token: None`) and `POST /test/agent-turn`.
+    - `http/metrics.rs`: `MatchedPath` route normalization across all new F1A templates (bounded cardinality, 0 PII).
+    - `cli.rs` / `main.rs`: optional `--llama-url`, `--llama-model`, `--llama-api-key-file` on `serve` (default `max_tokens = 938`).
+    - `openapi.rs` + `contracts/openapi.v1.json`: 10 endpoints marked `x-nuka-status: "implemented"` (early pull-forward of `/api/v1/ws`, `/api/v1/ws/ticket` [F1B] and `/api/v1/reports/ai-abuse` [F2]), optional `memory_id`/`rule_id` query params on `DELETE`, zero breaking diff vs `develop`, zero eval routes.
+    - Line coverage `77.30%`, `29` `sku-personal`, `30` `sku-b2b-f40`, `29` `sku-b2c-f4x`, `29` `sku-personal,eval-harness`; empirical release idle `VmRSS = 18.79 MiB <= 192 MiB`; Release DAST `PASS` (`404` on `/test/agent-turn` and `/v1/chat/completions`).
+- **Gate Status:** Gate 3A (`nuka-cybersecurity`) initial `BLOCK` (`6` Medium / `1` grouped Low) remediated -> Re-Audit `PASS` (`0` Critical/High/Medium/Low). Gate 3B (`nuka-compliance-licensing`) initial `BLOCK` (`2` Medium RGPD) remediated -> Re-Audit `PASS` (`0` Critical/High/Medium/Low). Gate 4 (`nuka-qa-testing`) `PASS` (`just ci-pre-push` exit `0`, `253/253` workspace Rust tests + `2/2` nightly + `26` OpenAPI diff + `12` router golden). Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (additive F1A Step 2A endpoints, optional `memory_id`/`rule_id` query params on `DELETE`, optional `serve` `--llama-*` flags; zero breaking OpenAPI diff vs `develop`).
+
 ## 2026-12-28 - Post-Audit Targeted Security, License & Guardrail Hardening (Pre-F1A Step 2)
 
 - **Requirements:** `RF-10`, `RNF-08`, `RNF-09`, `RNF-13`, `RNF-15`, `RNF-16`, `RLEG-01`, `RLEG-10`

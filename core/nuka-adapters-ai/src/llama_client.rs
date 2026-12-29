@@ -12,7 +12,9 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::Arc;
 use std::time::Duration;
 
+use nuka_domain::DomainError;
 use nuka_domain::barrier1::{sanitize_untrusted_text, strip_thinking_blocks};
+use nuka_ports::LlmProvider;
 use reqwest::{Client, Response, StatusCode, redirect};
 use rustls::{ClientConfig, RootCertStore};
 use serde::de::DeserializeOwned;
@@ -101,6 +103,11 @@ struct RawUsage {
     prompt_tokens: u32,
     #[serde(default)]
     completion_tokens: u32,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawTokenizeResponse {
+    tokens: Vec<serde_json::Value>,
 }
 
 /// HTTP client bound exclusively to loopback `llama-server` Router Mode.
@@ -288,6 +295,40 @@ impl LlamaRouterClient {
         })
     }
 
+    /// Returns the configured model identifier.
+    pub fn model_id(&self) -> &str {
+        &self.model_id
+    }
+
+    /// Calls `POST /tokenize` with `{"content": text}` and returns the exact token count.
+    /// Fails closed on non-200 HTTP status, transport error, oversized body, or malformed JSON.
+    pub async fn tokenize_count(&self, text: &str) -> Result<u32, AiAdapterError> {
+        let url = format!("{}/tokenize", self.base_url);
+        let payload = serde_json::json!({ "content": text });
+
+        let resp = self
+            .http
+            .post(&url)
+            .bearer_auth(self.api_key.as_str())
+            .json(&payload)
+            .send()
+            .await
+            .map_err(|err| AiAdapterError::Transport(err.without_url().to_string()))?;
+
+        let status = resp.status();
+        if status != StatusCode::OK {
+            return Err(AiAdapterError::HttpStatus {
+                status: status.as_u16(),
+                reason: "tokenize request rejected by llama-server".to_owned(),
+            });
+        }
+
+        let raw: RawTokenizeResponse = read_bounded_json(resp, MAX_LLM_RESPONSE_BYTES).await?;
+        u32::try_from(raw.tokens.len()).map_err(|_| {
+            AiAdapterError::ResponseDecode("tokenize response length exceeds u32::MAX".to_owned())
+        })
+    }
+
     /// Calls `POST /v1/chat/completions`, strips `<think>...</think>`, and drops `reasoning_content`.
     pub async fn chat_complete(
         &self,
@@ -441,6 +482,86 @@ impl LlamaRouterClient {
         Ok(sanitize_untrusted_text(&strip_thinking_blocks(
             &raw_content,
         )))
+    }
+}
+
+/// Synchronous [`nuka_ports::LlmProvider`] bridge backed by an async [`LlamaRouterClient`].
+///
+/// Safe to invoke from outside Tokio, from a multi-thread Tokio runtime (`block_in_place`),
+/// or from a current-thread Tokio runtime (scoped worker thread) without panicking.
+pub struct SyncLlamaProvider {
+    client: Arc<LlamaRouterClient>,
+    runtime: tokio::runtime::Handle,
+    slot_id: u32,
+    max_tokens: u32,
+}
+
+impl SyncLlamaProvider {
+    /// Creates a new synchronous bridge bound to `slot_id` and `max_tokens`.
+    pub fn new(
+        client: Arc<LlamaRouterClient>,
+        runtime: tokio::runtime::Handle,
+        slot_id: u32,
+        max_tokens: u32,
+    ) -> Self {
+        Self {
+            client,
+            runtime,
+            slot_id,
+            max_tokens,
+        }
+    }
+
+    fn run_blocking<F, T>(&self, fut: F) -> Result<T, AiAdapterError>
+    where
+        F: std::future::Future<Output = Result<T, AiAdapterError>> + Send,
+        T: Send,
+    {
+        match tokio::runtime::Handle::try_current() {
+            Ok(current)
+                if current.runtime_flavor() == tokio::runtime::RuntimeFlavor::MultiThread =>
+            {
+                tokio::task::block_in_place(|| self.runtime.block_on(fut))
+            }
+            Ok(_) => {
+                let handle = self.runtime.clone();
+                std::thread::scope(|scope| {
+                    let join = scope.spawn(move || handle.block_on(fut));
+                    join.join().map_err(|_| {
+                        AiAdapterError::Transport("sync llama bridge worker panicked".to_owned())
+                    })?
+                })
+            }
+            Err(_) => self.runtime.block_on(fut),
+        }
+    }
+}
+
+impl LlmProvider for SyncLlamaProvider {
+    fn model_id(&self) -> &str {
+        self.client.model_id()
+    }
+
+    fn complete(&self, prompt: &str, enable_thinking: bool) -> Result<String, DomainError> {
+        let req = ChatCompletionRequest {
+            slot_id: self.slot_id,
+            messages: vec![ChatMessage {
+                role: "user".to_owned(),
+                content: prompt.to_owned(),
+            }],
+            enable_thinking,
+            max_tokens: self.max_tokens,
+            json_schema: None,
+        };
+        let resp = self
+            .run_blocking(self.client.chat_complete(&req))
+            .map_err(|err| DomainError::PortFailure(err.to_string()))?;
+        Ok(resp.content)
+    }
+
+    fn erase_slot(&self, slot_id: u32) -> Result<(), DomainError> {
+        self.run_blocking(self.client.erase_slot_fail_closed(slot_id))
+            .map_err(|err| DomainError::PortFailure(err.to_string()))
     }
 }
 

@@ -24,11 +24,15 @@ fn init_tracing(clock: Arc<SystemClock>) {
     let _ = tracing_subscriber::registry().with(layer).try_init();
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_serve(
     data_dir: PathBuf,
     tenant_id: String,
     bind: SocketAddr,
     seed_file: Option<PathBuf>,
+    llama_url: Option<String>,
+    llama_model: String,
+    llama_api_key_file: Option<PathBuf>,
     clock: Arc<SystemClock>,
 ) -> Result<(), ServerError> {
     let valid_bind = validate_loopback_bind(bind)?;
@@ -57,18 +61,46 @@ fn run_serve(
     // Preload cross-DB revocation cache BEFORE binding the TCP listener.
     let revocation_cache = Arc::new(load_revocation_cache(&pool, &tenant_id)?);
 
-    let state = Arc::new(AuditHttpState::new_zeroizing(
-        pool,
-        revocation_cache,
-        clock,
-        tenant_id,
-        seed,
-    ));
-
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
-    rt.block_on(serve_loopback(valid_bind, state))
+
+    let mut state = AuditHttpState::new_zeroizing(pool, revocation_cache, clock, tenant_id, seed);
+
+    match (llama_url, llama_api_key_file) {
+        (Some(url), Some(key_path)) => {
+            let api_key = nuka_adapters_ai::api_key::load_api_key_file(&key_path)
+                .map_err(|err| ServerError::InvalidInput(err.to_string()))?;
+            let client = Arc::new(
+                nuka_adapters_ai::llama_client::LlamaRouterClient::new(
+                    nuka_adapters_ai::llama_client::LlamaRouterConfig {
+                        base_url: url,
+                        model_id: llama_model,
+                        api_key,
+                        timeout_ms: 60_000,
+                    },
+                )
+                .map_err(|err| ServerError::InvalidInput(err.to_string()))?,
+            );
+            let provider = Arc::new(nuka_adapters_ai::llama_client::SyncLlamaProvider::new(
+                client,
+                rt.handle().clone(),
+                0,
+                nuka_application::context_budget::ContextWindowProfile::Ctx4096
+                    .limits()
+                    .output_and_reasoning_max,
+            ));
+            state = state.with_llm(provider);
+        }
+        (Some(_), None) | (None, Some(_)) => {
+            return Err(ServerError::InvalidInput(
+                "--llama-url and --llama-api-key-file must be supplied together".to_owned(),
+            ));
+        }
+        (None, None) => {}
+    }
+
+    rt.block_on(serve_loopback(valid_bind, Arc::new(state)))
 }
 
 fn main() {
@@ -107,8 +139,20 @@ fn main() {
             tenant_id,
             bind,
             seed_file,
+            llama_url,
+            llama_model,
+            llama_api_key_file,
         }) => {
-            if let Err(err) = run_serve(data_dir, tenant_id, bind, seed_file, clock) {
+            if let Err(err) = run_serve(
+                data_dir,
+                tenant_id,
+                bind,
+                seed_file,
+                llama_url,
+                llama_model,
+                llama_api_key_file,
+                clock,
+            ) {
                 eprintln!("error: {err}");
                 std::process::exit(1);
             }

@@ -3,6 +3,7 @@
 //! Application orchestration services for Nuka v5.4.0.
 //! Depends exclusively on `nuka-domain` and `nuka-ports`.
 
+pub mod chat_service;
 pub mod context_budget;
 pub mod router;
 

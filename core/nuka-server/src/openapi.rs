@@ -563,6 +563,20 @@ fn path_param(name: &str, desc: &str) -> utoipa::openapi::path::Parameter {
         .build()
 }
 
+fn optional_query_param(name: &str, desc: &str) -> utoipa::openapi::path::Parameter {
+    ParameterBuilder::new()
+        .name(name)
+        .parameter_in(ParameterIn::Query)
+        .required(utoipa::openapi::Required::False)
+        .description(Some(desc))
+        .schema(Some(
+            utoipa::openapi::ObjectBuilder::new()
+                .schema_type(utoipa::openapi::schema::Type::String)
+                .build(),
+        ))
+        .build()
+}
+
 fn query_cursor_param() -> utoipa::openapi::path::Parameter {
     ParameterBuilder::new()
         .name("cursor")
@@ -947,7 +961,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "Issue single-use 30s WebSocket authentication ticket",
                 "ws",
                 "F1B",
-                "planned",
+                "implemented",
                 true,
                 vec![],
                 None,
@@ -964,7 +978,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 .operation_id(Some("connect_ws"))
                 .summary(Some("Duplex WebSocket channel (first-frame ticket auth)"))
                 .tag("ws")
-                .extensions(Some(op_extensions("F1B", "planned")))
+                .extensions(Some(op_extensions("F1B", "implemented")))
                 .responses(
                     ResponsesBuilder::new()
                         .response(
@@ -990,7 +1004,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "Discover compiled packs and supported languages",
                 "capabilities",
                 "F1A",
-                "planned",
+                "implemented",
                 true,
                 vec![],
                 None,
@@ -1007,7 +1021,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "List conversations (cursor pagination)",
                 "conversations",
                 "F1A",
-                "planned",
+                "implemented",
                 true,
                 vec![query_cursor_param(), query_limit_param()],
                 None,
@@ -1020,7 +1034,7 @@ fn build_paths() -> utoipa::openapi::Paths {
             "Create a clean conversation",
             "conversations",
             "F1A",
-            "planned",
+            "implemented",
             true,
             vec![idempotency_header_param()],
             Some(json_body("ConversationCreateRequest")),
@@ -1038,7 +1052,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "List chronological messages for a conversation",
                 "conversations",
                 "F1A",
-                "planned",
+                "implemented",
                 true,
                 vec![
                     path_param("id", "Conversation identifier"),
@@ -1060,7 +1074,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "Fork an untainted conversation with zero inherited context",
                 "conversations",
                 "F1A",
-                "planned",
+                "implemented",
                 true,
                 vec![
                     path_param("id", "Conversation identifier"),
@@ -1081,7 +1095,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "Cancel active generation / barge-in (<250 ms)",
                 "conversations",
                 "F1A",
-                "planned",
+                "implemented",
                 true,
                 vec![path_param("id", "Conversation identifier")],
                 None,
@@ -1098,7 +1112,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "List user memories (cursor pagination)",
                 "memories",
                 "F1A",
-                "planned",
+                "implemented",
                 true,
                 vec![query_cursor_param(), query_limit_param()],
                 None,
@@ -1111,7 +1125,7 @@ fn build_paths() -> utoipa::openapi::Paths {
             "Update or confirm a user memory item",
             "memories",
             "F1A",
-            "planned",
+            "implemented",
             true,
             vec![idempotency_header_param()],
             Some(json_body("MemoryUpdateRequest")),
@@ -1123,9 +1137,9 @@ fn build_paths() -> utoipa::openapi::Paths {
             "Delete a user memory item (<=500 ms)",
             "memories",
             "F1A",
-            "planned",
+            "implemented",
             true,
-            vec![],
+            vec![optional_query_param("memory_id", "Memory identifier")],
             None,
             "GenericOkResponse",
             true,
@@ -1140,7 +1154,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "List context rules",
                 "rules",
                 "F1A",
-                "planned",
+                "implemented",
                 true,
                 vec![query_cursor_param(), query_limit_param()],
                 None,
@@ -1153,7 +1167,7 @@ fn build_paths() -> utoipa::openapi::Paths {
             "Create or update a context rule",
             "rules",
             "F1A",
-            "planned",
+            "implemented",
             true,
             vec![idempotency_header_param()],
             Some(json_body("RulePutRequest")),
@@ -1165,9 +1179,9 @@ fn build_paths() -> utoipa::openapi::Paths {
             "Delete a user-owned context rule",
             "rules",
             "F1A",
-            "planned",
+            "implemented",
             true,
-            vec![],
+            vec![optional_query_param("rule_id", "Rule identifier")],
             None,
             "GenericOkResponse",
             true,
@@ -1463,7 +1477,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "Submit 0-PII AI abuse report (Google Play policy)",
                 "reports",
                 "F2",
-                "planned",
+                "implemented",
                 true,
                 vec![idempotency_header_param()],
                 Some(json_body("AiAbuseReportRequest")),
