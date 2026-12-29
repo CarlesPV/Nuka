@@ -283,19 +283,78 @@
   });
   nukaCard.addEventListener('blur', stopPetting);
 
-  // Frase exacta alineada 1:1 con nuka_mascot_state_machine.json: "Hola, Shiny" / "Hola Shiny"
-  // Tolerando puntuacion inicial/final (ej. "¡Hola, Shiny!") y espacios colapsados; 0 falsos positivos en "shiny" aislado
+  // Regla alineada 1:1 con nuka_mascot_state_machine.json: "Shiny" solo o saludo ES/EN + "Shiny"
+  // Longitud acotada (<=120), 0 ReDoS, tolerando signos iniciales/finales, tildes y espacios; 0 falsos positivos en frases sueltas
+  const MAX_SHINY_INPUT_LENGTH = 120;
+  const SHINY_GREETING_PREFIXES = new Set([
+    // Spanish greetings
+    'hola',
+    'holi',
+    'holaa',
+    'buenas',
+    'buen dia',
+    'buenos dias',
+    'buenas tardes',
+    'buenas noches',
+    'saludos',
+    'que tal',
+    'que pasa',
+    'ey',
+    'hey',
+    'epa',
+    'holis',
+    'hola que tal',
+    // English greetings
+    'hi',
+    'hello',
+    'howdy',
+    'greetings',
+    'yo',
+    'good morning',
+    'good afternoon',
+    'good evening',
+    'good night',
+    'whats up',
+    "what's up",
+    'sup',
+    'hiya'
+  ]);
+
   function normalizeShinyPhrase(raw) {
-    return raw
-      .trim()
-      .toLowerCase()
-      .replace(/^[¡!¿?.,;:\s]+|[¡!¿?.,;:\s]+$/g, '')
+    const str = String(raw || '').trim().toLowerCase();
+    const edgeChars = '¡!¿?.,;:- \t\n\r';
+    let start = 0;
+    let end = str.length;
+    while (start < end && edgeChars.includes(str[start])) start += 1;
+    while (end > start && edgeChars.includes(str[end - 1])) end -= 1;
+    return str
+      .slice(start, end)
+      .replace(/á/g, 'a')
+      .replace(/é/g, 'e')
+      .replace(/í/g, 'i')
+      .replace(/ó/g, 'o')
+      .replace(/ú/g, 'u')
+      .replace(/ü/g, 'u')
       .replace(/\s+/g, ' ');
   }
 
+  function isShinyTrigger(raw) {
+    const input = String(raw || '');
+    if (input.length > MAX_SHINY_INPUT_LENGTH) return false;
+    const val = normalizeShinyPhrase(input);
+    if (!val) return false;
+    if (val === 'shiny') return true;
+    if (!val.endsWith('shiny')) return false;
+    const prefixRaw = val.slice(0, val.length - 5);
+    const separators = ',:- ';
+    let sepStart = prefixRaw.length;
+    while (sepStart > 0 && separators.includes(prefixRaw[sepStart - 1])) sepStart -= 1;
+    if (sepStart === prefixRaw.length) return false;
+    return SHINY_GREETING_PREFIXES.has(prefixRaw.slice(0, sepStart));
+  }
+
   cmdInput.addEventListener('input', (e) => {
-    const val = normalizeShinyPhrase(e.target.value);
-    if (val === 'hola, shiny' || val === 'hola shiny') {
+    if (isShinyTrigger(e.target.value)) {
       triggerShinyEasterEgg();
       e.target.value = '';
     }

@@ -334,6 +334,150 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Hola, Shiny'**
   String get mascotShiny;
+
+  /// No description provided for @sendAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Enviar'**
+  String get sendAction;
+
+  /// No description provided for @saveAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar'**
+  String get saveAction;
+
+  /// No description provided for @cancelAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Cancelar'**
+  String get cancelAction;
+
+  /// No description provided for @editAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar'**
+  String get editAction;
+
+  /// No description provided for @deleteAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Borrar'**
+  String get deleteAction;
+
+  /// No description provided for @reportDialogTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Reportar respuesta de IA'**
+  String get reportDialogTitle;
+
+  /// No description provided for @reportZeroPiiNotice.
+  ///
+  /// In es, this message translates to:
+  /// **'Este reporte no guarda datos personales. Describe el problema sin incluir nombres ni datos privados.'**
+  String get reportZeroPiiNotice;
+
+  /// No description provided for @reportCategoryLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Motivo'**
+  String get reportCategoryLabel;
+
+  /// No description provided for @reportCategoryHarmful.
+  ///
+  /// In es, this message translates to:
+  /// **'Contenido dañino'**
+  String get reportCategoryHarmful;
+
+  /// No description provided for @reportCategoryPiiLeak.
+  ///
+  /// In es, this message translates to:
+  /// **'Posible fuga de datos privados'**
+  String get reportCategoryPiiLeak;
+
+  /// No description provided for @reportCategoryPromptInjection.
+  ///
+  /// In es, this message translates to:
+  /// **'Instrucción maliciosa externa'**
+  String get reportCategoryPromptInjection;
+
+  /// No description provided for @reportCategoryBias.
+  ///
+  /// In es, this message translates to:
+  /// **'Sesgo o trato ofensivo'**
+  String get reportCategoryBias;
+
+  /// No description provided for @reportCategoryImpersonation.
+  ///
+  /// In es, this message translates to:
+  /// **'Suplantación'**
+  String get reportCategoryImpersonation;
+
+  /// No description provided for @reportCategoryOther.
+  ///
+  /// In es, this message translates to:
+  /// **'Otro'**
+  String get reportCategoryOther;
+
+  /// No description provided for @reportNoteHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Nota opcional sin datos personales'**
+  String get reportNoteHint;
+
+  /// No description provided for @reportSubmittedSuccess.
+  ///
+  /// In es, this message translates to:
+  /// **'Reporte enviado de forma segura.'**
+  String get reportSubmittedSuccess;
+
+  /// No description provided for @memoryVerifiedBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'Verificado'**
+  String get memoryVerifiedBadge;
+
+  /// No description provided for @memoryQuarantinedBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'Pendiente de revisar (cuarentena)'**
+  String get memoryQuarantinedBadge;
+
+  /// No description provided for @memoryEditDialogTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar y confirmar recuerdo'**
+  String get memoryEditDialogTitle;
+
+  /// No description provided for @rulesSectionTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Reglas de contexto'**
+  String get rulesSectionTitle;
+
+  /// No description provided for @rulesEmptySubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin reglas configuradas.'**
+  String get rulesEmptySubtitle;
+
+  /// No description provided for @ruleDeleteAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar regla'**
+  String get ruleDeleteAction;
+
+  /// No description provided for @connectionLocalLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Modo local'**
+  String get connectionLocalLabel;
+
+  /// No description provided for @connectionOnlineLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Conectado'**
+  String get connectionOnlineLabel;
 }
 
 class _AppLocalizationsDelegate

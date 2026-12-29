@@ -2,6 +2,25 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-29 - Phase 1A Step 2B: Flutter Client, `NukaMascotPainter`, Shiny Greeting Trigger, SPKI Pinning & Safe Markdown (`feat/f1a-step2b-flutter-client`)
+
+- **Requirements:** `RF-05`, `RF-10`, `RF-12`, `RF-23`, `RF-24`, `RNF-08`, `RNF-09`, `RNF-16`, `RLEG-09`, `RLEG-13`, `RHW-03`
+- **Summary:**
+  - Branched `feat/f1a-step2b-flutter-client` from `develop` @ `80d769f` (already includes `F1A Step 2A` `526fdec` and `feat/mascot-husky-redesign` `80d769f`). Zero new dependencies added to `client_flutter/pubspec.yaml`.
+  - `client_flutter/lib/core/`:
+    - Added `core/security/sha256.dart` (`NukaSha256`), `core/security/spki_pinning.dart` (`SpkiPinVerifier` initializing `SecurityContext(withTrustedRoots: false)`), and `core/security/session_config.dart`.
+    - Added `core/api/nuka_api_client.dart` (`HttpNukaApiClient`: 1 MiB body cap, HTTP redirects disabled, zero raw server error reflection, WS first-frame JSON auth, 64 KiB frame cap, monotonic `seq`) and `core/api/nuka_api_repository.dart`.
+    - Added `core/markdown/safe_markdown.dart` (`SafeMarkdownView`: `O(N)` parser, nested/fullwidth/unclosed `<think>` fail-closed stripping, explicit URI allowlist).
+    - Updated `lib/app.dart` to enforce `FLAG_SECURE` on initial mount and across tab switches.
+  - `client_flutter/lib/features/nuka_mascot/`:
+    - Implemented `nuka_mascot_painter.dart` (`NukaMascotPainter` 1:1 Canela suave husky geometry & palette `#84604E` / `#A8836F` / `#50372B`), `nuka_mascot_widget.dart` (`reducedMotion` aware), `nuka_shiny_overlay.dart` (`NukaShinyOverlay`), and `mascot_controller.dart` (standalone/greeting Shiny trigger).
+  - `client_flutter/lib/features/assistant_chat/` & `memory_manager/`:
+    - Implemented `assistant_chat_page.dart` (`AssistantChatPage`: EU AI Act Art. 50 disclosure, taint banner, fork-clean, cancel, `SafeMarkdownView`), `chat_controller.dart`, and `ai_abuse_report_dialog.dart` (0-PII `POST /api/v1/reports/ai-abuse`).
+    - Implemented `memory_manager_card.dart` (`MemoryManagerCard`: Layer-2 quarantine vs verified distinction + user context rules UI) and `memory_controller.dart`.
+  - `client_flutter/test/`: added `f1a_step2b_api_and_ws_test.dart`, `f1a_step2b_chat_and_memory_ui_test.dart`, `f1a_step2b_mascot_painter_test.dart`, and `f1a_step2b_security_and_markdown_test.dart` (`64/64` total Flutter tests).
+- **Gate Status:** Gate 3A (`nuka-cybersecurity`) `9` findings remediated -> Re-Audit `PASS`. Gate 3B (`nuka-compliance-licensing`) `1` finding (`G3B-01`) remediated -> Re-Audit `PASS`. Gate 4 (`nuka-qa-testing`) `PASS` (`64/64` Flutter tests, `89.90%` overall / `88.77%` `lib/core/` line coverage, `0` analyzer issues, `0` new deps, all verification scripts `PASS`). Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (additive Flutter Step 2B implementation; awaiting user review before commit).
+
 ## 2026-12-29 - Mascot & Logo Husky Redesign (`feat/mascot-husky-redesign`)
 
 - **Requirements:** `RF-24`

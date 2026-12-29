@@ -1,15 +1,15 @@
 # Nuka v5.4.0 Codebase Index
 
-Single-screen AI-first map of the live Phase 1A monorepo on `feat/f1a-step2a-chat-backend` (branched from `develop` @ `5e1784e`, Gates 0-5 PASS, awaiting user review before commit).
+Single-screen AI-first map of the live Phase 1A monorepo on `feat/f1a-step2b-flutter-client` (branched from `develop` @ `80d769f`, which already includes `F1A Step 2A` `526fdec` and `feat/mascot-husky-redesign` `80d769f`; Gates 0-5 PASS, awaiting user review before commit).
 Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.md`, `docs/03_Documento_de_Arquitectura.md`, `docs/04_Ingenieria_Seguridad_y_QA.md`.
 
 ## Phase & Spike Summary
 
 - **Spec Version:** `v5.4.0` (62 requirements: 27 `RF`, 18 `RNF`, 13 `RLEG`, 4 `RHW`)
-- **Current Phase:** `F1A` Step 2A (backend E2E chat, memory, rules, WSS streaming, AI-abuse report, eval-harness) on `feat/f1a-step2a-chat-backend` (from `develop` @ `5e1784e`, Gates 0-5 PASS, awaiting commit review); `F1A` Step 1 + pre-Step-2 hardening merged on `develop` (`b82c7bc`); Day-1 Spike 5/5 gates `PASS`
+- **Current Phase:** `F1A` Step 2B (Flutter client, `NukaMascotPainter`, Shiny greeting trigger, SPKI pinning, Safe Markdown, Chat/Memory UI) on `feat/f1a-step2b-flutter-client` (from `develop` @ `80d769f`, Gates 0-5 PASS, awaiting user review before commit); `F1A` Step 2A (`526fdec`) and `feat/mascot-husky-redesign` (`80d769f`) merged on `develop`; Day-1 Spike 5/5 gates `PASS`
 - **Toolchain:** Rust `1.100.1` (`edition = "2024"`, MSRV `1.92`, `global-min-publish-age = "7 days"`), CPython `3.14.4` (`uv`), Flutter `3.50.4` (CI pinned) / Dart `3.14.4` / `flutter_riverpod ^3.5.0`
 - **Day-1 Spike Status:** SQLCipher+`sqlite-vec` `PASS` (upstream CVE note), LLM/SSM Canary `PASS` (`Qwen3.5-4B` CUDA `4137 MiB` `-c 4096` / `4253 MiB` `-c 8192`, `canary_leaked=false`, `erase_ok_mode=body_model`), `docling-slim` `FALLBACK_ACTIVATED`, `models.lock.json` `PASS_SPIKE_PINNED` (`28` entries w/ `8` pinned incl. `5` `prompts/*.txt`), WSL2 Sandbox `PASS` -> see [SPIKE_LOG.md](./SPIKE_LOG.md)
-- **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `utoipa 6.0.0` `MIT OR Apache-2.0`, `contracts/openapi.v1.json` frozen w/ 10 F1A Step 2A endpoints `x-nuka-status: "implemented"`, release `nuka-server` idle `VmRSS = 18.79 MiB <= 192 MiB`, `253/253` workspace Rust tests + `2/2` nightly + `26` OpenAPI diff tests + `12` router golden validator tests + `37` Python worker tests (`28` + `5` + `4`) + `23` Flutter tests + `8` operational memory tests, `0 aws-lc-*`, `0` leaks via `gitleaks`). Android Gradle/NDK and Windows CMake scaffolds remain pending the client build milestone.
+- **CI 4-Tier Setup:** `.github/workflows/ci.yml` + `justfile` + `deny.toml` (`18/18` `cargo-deny 0.22.3` PASS, `utoipa 6.0.0` `MIT OR Apache-2.0`, `contracts/openapi.v1.json` frozen w/ 10 F1A Step 2A endpoints `x-nuka-status: "implemented"`, release `nuka-server` idle `VmRSS = 18.79 MiB <= 192 MiB`, `253/253` workspace Rust tests + `2/2` nightly + `26` OpenAPI diff tests + `12` router golden validator tests + `37` Python worker tests (`28` + `5` + `4`) + **`64/64` Flutter tests** (`89.90%` overall / `88.77%` `lib/core/` line coverage, `0` analyzer issues, `0` new deps in `pubspec.yaml`) + `8` operational memory tests, `0 aws-lc-*`, `0` leaks via `gitleaks`). Android Gradle/NDK and Windows CMake scaffolds remain pending the client build milestone.
 - **Operational Memory (Tier-2):** Live local coordination state in gitignored `.agents/state/` (`STATUS.md`, `state.json`, `events.jsonl`) managed by `.agents/scripts/project_memory.py` (`8/8` tests) + `SessionStart`/`PostToolUse`/`Stop` hooks (`nuka-project-memory` skill)
 
 ## Core Registry Docs
@@ -55,10 +55,10 @@ Source of truth: `docs/01_Documento_Base.md`, `docs/02_Documento_de_Requisitos.m
 
 | Unit | Path | Status | Card |
 |---|---|---|---|
-| `core` | `client_flutter/lib/core/` | `IMPL` (Flutter `3.50.4`/`Dart 3.14.4`/`flutter_riverpod 3.5.0`, WCAG 2.2 AA/AAA Palette A "Hielo" + `controlBorder` + high-contrast themes, adaptive M3 `NukaShell`, `FLAG_SECURE`, `api_v1_models.dart`, 23 Flutter tests) | [flutter/core.md](./flutter/core.md) |
-| `nuka_mascot` | `client_flutter/lib/features/nuka_mascot/` | `PRE-CODE` (UI scaffold) | [flutter/nuka_mascot.md](./flutter/nuka_mascot.md) |
-| `assistant_chat` | `client_flutter/lib/features/assistant_chat/` | `PRE-CODE` (UI scaffold) | [flutter/assistant_chat.md](./flutter/assistant_chat.md) |
+| `core` | `client_flutter/lib/core/` | `G4-PASS` (Flutter `3.50.4`/`Dart 3.14.4`/`flutter_riverpod 3.5.0`, Palette A "Hielo", adaptive M3 `NukaShell`, `FLAG_SECURE` on mount & tab switches, `NukaSha256`, `SpkiPinVerifier`, `HttpNukaApiClient` REST/WS, `SafeMarkdownView`, `api_v1_models.dart`; `88.77%` `lib/core/` cov) | [flutter/core.md](./flutter/core.md) |
+| `nuka_mascot` | `client_flutter/lib/features/nuka_mascot/` | `G4-PASS` (`NukaMascotPainter` 1:1 Canela suave husky, `NukaMascotWidget`, standalone/greeting Shiny trigger, `NukaShinyOverlay`, `MascotController`) | [flutter/nuka_mascot.md](./flutter/nuka_mascot.md) |
+| `assistant_chat` | `client_flutter/lib/features/assistant_chat/` | `G4-PASS` (`AssistantChatPage`, `ChatController`, `AiAbuseReportDialog`, Art. 50 disclosure, 0-PII abuse report, taint banner, fork-clean, cancel, `SafeMarkdownView`) | [flutter/assistant_chat.md](./flutter/assistant_chat.md) |
 | `approvals_inbox` | `client_flutter/lib/features/approvals_inbox/` | `PRE-CODE` (UI scaffold) | [flutter/approvals_inbox.md](./flutter/approvals_inbox.md) |
-| `memory_manager` | `client_flutter/lib/features/memory_manager/` | `PRE-CODE` (UI scaffold) | [flutter/memory_manager.md](./flutter/memory_manager.md) |
+| `memory_manager` | `client_flutter/lib/features/memory_manager/` | `G4-PASS` (`MemoryManagerCard`, `MemoryController`, Layer-2 quarantine vs verified memories, user context rules CRUD) | [flutter/memory_manager.md](./flutter/memory_manager.md) |
 | `modular_packs` | `client_flutter/lib/features/modular_packs/` | `PRE-CODE` (UI scaffold) | [flutter/modular_packs.md](./flutter/modular_packs.md) |
 | `system_audit` | `client_flutter/lib/features/system_audit/` | `PRE-CODE` (UI scaffold) | [flutter/system_audit.md](./flutter/system_audit.md) |

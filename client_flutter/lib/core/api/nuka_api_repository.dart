@@ -1,0 +1,596 @@
+// Repository abstraction over Nuka API v1 / WSS with HTTP and deterministic
+// in-memory implementations for offline development and widget testing.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nuka_client/core/api/api_v1_models.dart';
+import 'package:nuka_client/core/api/nuka_api_client.dart';
+import 'package:nuka_client/core/security/session_config.dart';
+
+abstract interface class NukaApiRepository {
+  Future<CapabilitiesResponseDto> getCapabilities();
+  Future<ConversationSummaryDto> createConversation({String? title});
+  Future<ConversationListResponseDto> listConversations({
+    String? cursor,
+    int? limit,
+  });
+  Future<MessageListResponseDto> listMessages(
+    String conversationId, {
+    String? cursor,
+    int? limit,
+  });
+  Future<ConversationSummaryDto> forkCleanConversation(String conversationId);
+  Future<GenericOkResponseDto> cancelConversation(String conversationId);
+  Future<MemoryListResponseDto> listMemories({String? cursor, int? limit});
+  Future<MemorySummaryDto> updateMemory(String memoryId, String content);
+  Future<GenericOkResponseDto> deleteMemory(String memoryId);
+  Future<RuleListResponseDto> listRules({String? cursor, int? limit});
+  Future<GenericOkResponseDto> putRule({
+    String? ruleId,
+    required String maxAutonomyLevel,
+    String? quietHoursJson,
+  });
+  Future<GenericOkResponseDto> deleteRule(String ruleId);
+  Future<AiAbuseReportResponseDto> submitAiAbuseReport({
+    required String category,
+    String? note0Pii,
+    String? traceIdRef,
+  });
+  Future<NukaChatWebSocketSession> openChatWebSocket();
+  Stream<Map<String, dynamic>> streamChat({
+    required String conversationId,
+    required String text,
+    String? language,
+  });
+  void dispose();
+}
+
+class HttpNukaApiRepository implements NukaApiRepository {
+  HttpNukaApiRepository(this._client);
+
+  final HttpNukaApiClient _client;
+  NukaChatWebSocketSession? _activeSession;
+
+  @override
+  Future<CapabilitiesResponseDto> getCapabilities() =>
+      _client.getCapabilities();
+
+  @override
+  Future<ConversationSummaryDto> createConversation({String? title}) =>
+      _client.createConversation(title: title);
+
+  @override
+  Future<ConversationListResponseDto> listConversations({
+    String? cursor,
+    int? limit,
+  }) =>
+      _client.listConversations(cursor: cursor, limit: limit);
+
+  @override
+  Future<MessageListResponseDto> listMessages(
+    String conversationId, {
+    String? cursor,
+    int? limit,
+  }) =>
+      _client.listMessages(conversationId, cursor: cursor, limit: limit);
+
+  @override
+  Future<ConversationSummaryDto> forkCleanConversation(String conversationId) =>
+      _client.forkCleanConversation(conversationId);
+
+  @override
+  Future<GenericOkResponseDto> cancelConversation(String conversationId) async {
+    final session = _activeSession;
+    if (session != null) {
+      unawaited(session.sendCancel(conversationId: conversationId));
+    }
+    return _client.cancelConversation(conversationId);
+  }
+
+  @override
+  Future<MemoryListResponseDto> listMemories({String? cursor, int? limit}) =>
+      _client.listMemories(cursor: cursor, limit: limit);
+
+  @override
+  Future<MemorySummaryDto> updateMemory(String memoryId, String content) =>
+      _client.updateMemory(memoryId, content);
+
+  @override
+  Future<GenericOkResponseDto> deleteMemory(String memoryId) =>
+      _client.deleteMemory(memoryId);
+
+  @override
+  Future<RuleListResponseDto> listRules({String? cursor, int? limit}) =>
+      _client.listRules(cursor: cursor, limit: limit);
+
+  @override
+  Future<GenericOkResponseDto> putRule({
+    String? ruleId,
+    required String maxAutonomyLevel,
+    String? quietHoursJson,
+  }) =>
+      _client.putRule(
+        ruleId: ruleId,
+        maxAutonomyLevel: maxAutonomyLevel,
+        quietHoursJson: quietHoursJson,
+      );
+
+  @override
+  Future<GenericOkResponseDto> deleteRule(String ruleId) =>
+      _client.deleteRule(ruleId);
+
+  @override
+  Future<AiAbuseReportResponseDto> submitAiAbuseReport({
+    required String category,
+    String? note0Pii,
+    String? traceIdRef,
+  }) =>
+      _client.submitAiAbuseReport(
+        category: category,
+        note0Pii: note0Pii,
+        traceIdRef: traceIdRef,
+      );
+
+  @override
+  Future<NukaChatWebSocketSession> openChatWebSocket() =>
+      _client.openChatWebSocket();
+
+  @override
+  Stream<Map<String, dynamic>> streamChat({
+    required String conversationId,
+    required String text,
+    String? language,
+  }) async* {
+    final session = await _client.openChatWebSocket();
+    _activeSession = session;
+    try {
+      await session.sendChat(
+        conversationId: conversationId,
+        text: text,
+        language: language,
+      );
+      await for (final event in session.events) {
+        yield event;
+        final type = event['type'];
+        if (type == 'chat.done' ||
+            type == 'chat.cancelled' ||
+            type == 'error') {
+          break;
+        }
+      }
+    } finally {
+      if (identical(_activeSession, session)) {
+        _activeSession = null;
+      }
+      await session.close();
+    }
+  }
+
+  @override
+  void dispose() {
+    final session = _activeSession;
+    _activeSession = null;
+    if (session != null) {
+      unawaited(session.close());
+    }
+    _client.dispose();
+  }
+}
+
+/// Deterministic in-memory repository for offline previews and widget tests.
+class InMemoryNukaApiRepository implements NukaApiRepository {
+  InMemoryNukaApiRepository({
+    this.cannedAssistantResponse =
+        'Hola, soy Nuka. Estoy lista para ayudarte en local.',
+    this.holdStreamOpen = false,
+    List<ConversationSummaryDto>? initialConversations,
+    Map<String, List<MessageDto>>? initialMessages,
+    List<MemorySummaryDto>? initialMemories,
+    List<String>? initialRules,
+  })  : _conversations = List<ConversationSummaryDto>.from(
+          initialConversations ?? const <ConversationSummaryDto>[],
+        ),
+        _messages = <String, List<MessageDto>>{
+          if (initialMessages != null)
+            for (final entry in initialMessages.entries)
+              entry.key: List<MessageDto>.from(entry.value),
+        },
+        _memories = List<MemorySummaryDto>.from(
+          initialMemories ?? const <MemorySummaryDto>[],
+        ),
+        _rules = List<String>.from(initialRules ?? const <String>[]);
+
+  final String cannedAssistantResponse;
+  final bool holdStreamOpen;
+
+  final List<ConversationSummaryDto> _conversations;
+  final Map<String, List<MessageDto>> _messages;
+  final List<MemorySummaryDto> _memories;
+  final List<String> _rules;
+
+  final List<AiAbuseReportRequestDto> submittedReports =
+      <AiAbuseReportRequestDto>[];
+  final List<String> sentUserMessages = <String>[];
+  final List<String> deletedMemoryIds = <String>[];
+  final Map<String, Completer<void>> _cancelCompleters =
+      <String, Completer<void>>{};
+
+  int cancelledCount = 0;
+  int forkCleanCount = 0;
+  int _nextId = 1;
+  int _seq = 1;
+
+  int _nextSeq() => _seq++;
+
+  String _isoStamp() => '2026-12-29T12:00:00Z';
+
+  @override
+  Future<CapabilitiesResponseDto> getCapabilities() async {
+    return const CapabilitiesResponseDto(
+      v: 1,
+      sku: 'sku-personal',
+      activePacks: <String>['core'],
+      supportedLanguages: <SupportedLanguageDto>[
+        SupportedLanguageDto(
+          code: 'es',
+          sttSla: 'tier1',
+          ttsNative: true,
+          piiNerVerified: true,
+        ),
+        SupportedLanguageDto(
+          code: 'en',
+          sttSla: 'tier1',
+          ttsNative: true,
+          piiNerVerified: true,
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<ConversationSummaryDto> createConversation({String? title}) async {
+    final conv = ConversationSummaryDto(
+      conversationId: 'conv_${_nextId++}',
+      isTainted: false,
+      createdAt: _isoStamp(),
+    );
+    _conversations.insert(0, conv);
+    _messages[conv.conversationId] = <MessageDto>[];
+    return conv;
+  }
+
+  @override
+  Future<ConversationListResponseDto> listConversations({
+    String? cursor,
+    int? limit,
+  }) async {
+    return ConversationListResponseDto(
+      v: 1,
+      conversations: List<ConversationSummaryDto>.unmodifiable(_conversations),
+    );
+  }
+
+  @override
+  Future<MessageListResponseDto> listMessages(
+    String conversationId, {
+    String? cursor,
+    int? limit,
+  }) async {
+    final list = _messages[conversationId] ?? const <MessageDto>[];
+    return MessageListResponseDto(
+      v: 1,
+      messages: List<MessageDto>.unmodifiable(list),
+    );
+  }
+
+  @override
+  Future<ConversationSummaryDto> forkCleanConversation(
+    String conversationId,
+  ) async {
+    forkCleanCount++;
+    return createConversation(title: 'Clean fork');
+  }
+
+  @override
+  Future<GenericOkResponseDto> cancelConversation(String conversationId) async {
+    cancelledCount++;
+    final completer = _cancelCompleters.remove(conversationId);
+    if (completer != null && !completer.isCompleted) {
+      completer.complete();
+    }
+    return const GenericOkResponseDto(v: 1, status: 'ok');
+  }
+
+  @override
+  Future<MemoryListResponseDto> listMemories({
+    String? cursor,
+    int? limit,
+  }) async {
+    return MemoryListResponseDto(
+      v: 1,
+      memories: List<MemorySummaryDto>.unmodifiable(_memories),
+    );
+  }
+
+  @override
+  Future<MemorySummaryDto> updateMemory(String memoryId, String content) async {
+    final idx = _memories.indexWhere((m) => m.memoryId == memoryId);
+    final updated = MemorySummaryDto(
+      memoryId: memoryId,
+      content: content,
+      confirmed: true,
+      updatedAt: _isoStamp(),
+    );
+    if (idx >= 0) {
+      _memories[idx] = updated;
+    } else {
+      _memories.add(updated);
+    }
+    return updated;
+  }
+
+  @override
+  Future<GenericOkResponseDto> deleteMemory(String memoryId) async {
+    deletedMemoryIds.add(memoryId);
+    _memories.removeWhere((m) => m.memoryId == memoryId);
+    return const GenericOkResponseDto(v: 1, status: 'ok');
+  }
+
+  @override
+  Future<RuleListResponseDto> listRules({String? cursor, int? limit}) async {
+    return RuleListResponseDto(
+      v: 1,
+      rulesJson: List<String>.unmodifiable(_rules),
+    );
+  }
+
+  @override
+  Future<GenericOkResponseDto> putRule({
+    String? ruleId,
+    required String maxAutonomyLevel,
+    String? quietHoursJson,
+  }) async {
+    final effectiveId = ruleId ?? 'rule_${_nextId++}';
+    final encoded = jsonEncode(<String, dynamic>{
+      'rule_id': effectiveId,
+      'max_autonomy_level': maxAutonomyLevel,
+      'quiet_hours_json': quietHoursJson,
+    });
+    final idx = _rules.indexWhere((raw) {
+      try {
+        final decoded = jsonDecode(raw);
+        return decoded is Map<String, dynamic> &&
+            decoded['rule_id'] == effectiveId;
+      } on Object {
+        return false;
+      }
+    });
+    if (idx >= 0) {
+      _rules[idx] = encoded;
+    } else {
+      _rules.add(encoded);
+    }
+    return const GenericOkResponseDto(v: 1, status: 'ok');
+  }
+
+  @override
+  Future<GenericOkResponseDto> deleteRule(String ruleId) async {
+    _rules.removeWhere((raw) {
+      try {
+        final decoded = jsonDecode(raw);
+        return decoded is Map<String, dynamic> && decoded['rule_id'] == ruleId;
+      } on Object {
+        return false;
+      }
+    });
+    return const GenericOkResponseDto(v: 1, status: 'ok');
+  }
+
+  @override
+  Future<AiAbuseReportResponseDto> submitAiAbuseReport({
+    required String category,
+    String? note0Pii,
+    String? traceIdRef,
+  }) async {
+    submittedReports.add(
+      AiAbuseReportRequestDto(
+        v: 1,
+        category: category,
+        note0Pii: note0Pii,
+        traceIdRef: traceIdRef,
+      ),
+    );
+    return AiAbuseReportResponseDto(
+      v: 1,
+      reportId: 'rep_${_nextId++}',
+      status: 'accepted',
+    );
+  }
+
+  @override
+  Future<NukaChatWebSocketSession> openChatWebSocket() async {
+    return _InMemoryChatWebSocketSession(this);
+  }
+
+  @override
+  Stream<Map<String, dynamic>> streamChat({
+    required String conversationId,
+    required String text,
+    String? language,
+  }) async* {
+    sentUserMessages.add(text);
+    final history = _messages.putIfAbsent(conversationId, () => <MessageDto>[]);
+    history.add(
+      MessageDto(
+        messageId: 'msg_${_nextId++}',
+        role: 'user',
+        content: text,
+        isTainted: false,
+        createdAt: _isoStamp(),
+      ),
+    );
+
+    yield <String, dynamic>{
+      'v': 1,
+      'type': 'ASSISTANT_STATE_CHANGED',
+      'event': 'ASSISTANT_STATE_CHANGED',
+      'state': 'thinking',
+      'conversation_id': conversationId,
+      'seq': _seq++,
+    };
+
+    if (holdStreamOpen) {
+      final completer = Completer<void>();
+      _cancelCompleters[conversationId] = completer;
+      await completer.future;
+      yield <String, dynamic>{
+        'v': 1,
+        'type': 'ASSISTANT_STATE_CHANGED',
+        'event': 'ASSISTANT_STATE_CHANGED',
+        'state': 'idle',
+        'conversation_id': conversationId,
+        'seq': _seq++,
+      };
+      yield <String, dynamic>{
+        'v': 1,
+        'type': 'chat.cancelled',
+        'conversation_id': conversationId,
+        'seq': _seq++,
+      };
+      return;
+    }
+
+    yield <String, dynamic>{
+      'v': 1,
+      'type': 'chat.delta',
+      'conversation_id': conversationId,
+      'delta': cannedAssistantResponse,
+      'seq': _seq++,
+    };
+
+    history.add(
+      MessageDto(
+        messageId: 'msg_${_nextId++}',
+        role: 'assistant',
+        content: cannedAssistantResponse,
+        isTainted: false,
+        createdAt: _isoStamp(),
+      ),
+    );
+
+    yield <String, dynamic>{
+      'v': 1,
+      'type': 'ASSISTANT_STATE_CHANGED',
+      'event': 'ASSISTANT_STATE_CHANGED',
+      'state': 'idle',
+      'conversation_id': conversationId,
+      'seq': _seq++,
+    };
+
+    yield <String, dynamic>{
+      'v': 1,
+      'type': 'chat.done',
+      'conversation_id': conversationId,
+      'route': 'local',
+      'level': 'L0',
+      'language': language ?? 'es',
+      'is_tainted': false,
+      'seq': _seq++,
+    };
+  }
+
+  @override
+  void dispose() {
+    for (final completer in _cancelCompleters.values) {
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+    }
+    _cancelCompleters.clear();
+  }
+}
+
+final nukaApiRepositoryProvider = Provider<NukaApiRepository>((ref) {
+  final config = ref.watch(sessionConfigProvider);
+  final NukaApiRepository repo = config != null
+      ? HttpNukaApiRepository(HttpNukaApiClient(config))
+      : InMemoryNukaApiRepository();
+  ref.onDispose(repo.dispose);
+  return repo;
+});
+
+class _InMemoryChatWebSocketSession implements NukaChatWebSocketSession {
+  _InMemoryChatWebSocketSession(this._repo);
+
+  final InMemoryNukaApiRepository _repo;
+  final StreamController<Map<String, dynamic>> _controller =
+      StreamController<Map<String, dynamic>>.broadcast();
+  StreamSubscription<Map<String, dynamic>>? _activeSub;
+  bool _closed = false;
+
+  @override
+  Stream<Map<String, dynamic>> get events => _controller.stream;
+
+  @override
+  Future<void> sendChat({
+    required String conversationId,
+    required String text,
+    String? language = 'es',
+    String? idempotencyKey,
+  }) async {
+    if (_closed || _controller.isClosed) {
+      return;
+    }
+    await _activeSub?.cancel();
+    _activeSub = _repo
+        .streamChat(
+          conversationId: conversationId,
+          text: text,
+          language: language ?? 'es',
+        )
+        .listen(
+          (event) {
+            if (!_closed && !_controller.isClosed) {
+              _controller.add(event);
+            }
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (!_closed && !_controller.isClosed) {
+              _controller.addError(error, stackTrace);
+            }
+          },
+        );
+  }
+
+  @override
+  Future<void> sendCancel({required String conversationId}) async {
+    await _repo.cancelConversation(conversationId);
+  }
+
+  @override
+  Future<void> sendPing() async {
+    if (_closed || _controller.isClosed) {
+      return;
+    }
+    _controller.add(<String, dynamic>{
+      'v': 1,
+      'type': 'pong',
+      'seq': _repo._nextSeq(),
+    });
+  }
+
+  @override
+  Future<void> close() async {
+    if (_closed) {
+      return;
+    }
+    _closed = true;
+    final sub = _activeSub;
+    _activeSub = null;
+    await sub?.cancel();
+    if (!_controller.isClosed) {
+      await _controller.close();
+    }
+  }
+}

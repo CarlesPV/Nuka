@@ -187,22 +187,101 @@ abstract final class NukaMascotStateMachine {
     NukaMascotVisualState.idle,
   ];
 
+  static const int maxShinyInputLength = 120;
+
   static const Set<String> shinyExactPhrases = {
     'hola shiny',
     'hola, shiny',
   };
 
-  /// Normalizes user text/PTT input and checks exact Shiny trigger phrases.
-  /// Does NOT match loose occurrences of "shiny" inside longer sentences.
-  static bool isShinyTriggerPhrase(String input) {
+  static const Set<String> shinyGreetingPrefixes = {
+    // Spanish greetings
+    'hola',
+    'holi',
+    'holaa',
+    'buenas',
+    'buen dia',
+    'buenos dias',
+    'buenas tardes',
+    'buenas noches',
+    'saludos',
+    'que tal',
+    'que pasa',
+    'ey',
+    'hey',
+    'epa',
+    'holis',
+    'hola que tal',
+    // English greetings
+    'hi',
+    'hello',
+    'howdy',
+    'greetings',
+    'yo',
+    'good morning',
+    'good afternoon',
+    'good evening',
+    'good night',
+    'whats up',
+    "what's up",
+    'sup',
+    'hiya',
+  };
+
+  static String _normalizeShinyInput(String input) {
     var normalized = input.trim().toLowerCase();
-    // Strip leading/trailing punctuation characters (Spanish/English).
-    normalized = normalized.replaceAll(
-      RegExp(r'^[¡!¿?.,;:\s]+|[¡!¿?.,;:\s]+$'),
-      '',
-    );
-    normalized = normalized.replaceAll(RegExp(r'\s+'), ' ');
-    return shinyExactPhrases.contains(normalized);
+    // Strip leading/trailing punctuation and whitespace in O(n).
+    var start = 0;
+    var end = normalized.length;
+    const edgeChars = '¡!¿?.,;:- \t\n\r';
+    while (start < end && edgeChars.contains(normalized[start])) {
+      start++;
+    }
+    while (end > start && edgeChars.contains(normalized[end - 1])) {
+      end--;
+    }
+    normalized = normalized.substring(start, end);
+    // Strip Spanish diacritics.
+    normalized = normalized
+        .replaceAll('á', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u')
+        .replaceAll('ü', 'u');
+    // Collapse internal whitespace.
+    return normalized.replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  /// Normalizes user text/PTT input and matches standalone "Shiny" or an
+  /// allowed ES/EN greeting followed by "Shiny" (bounded length, zero ReDoS).
+  /// Rejects loose occurrences of "shiny" inside longer sentences.
+  static bool isShinyTriggerPhrase(String input) {
+    if (input.length > maxShinyInputLength) {
+      return false;
+    }
+    final normalized = _normalizeShinyInput(input);
+    if (normalized.isEmpty) {
+      return false;
+    }
+    if (normalized == 'shiny') {
+      return true;
+    }
+    if (!normalized.endsWith('shiny')) {
+      return false;
+    }
+    final prefixRaw = normalized.substring(0, normalized.length - 5);
+    const separators = ',:- ';
+    var sepStart = prefixRaw.length;
+    while (sepStart > 0 && separators.contains(prefixRaw[sepStart - 1])) {
+      sepStart--;
+    }
+    // Require at least one separator character between greeting and "shiny".
+    if (sepStart == prefixRaw.length) {
+      return false;
+    }
+    final greeting = prefixRaw.substring(0, sepStart);
+    return shinyGreetingPrefixes.contains(greeting);
   }
 
   static NukaMascotSnapshot startPetting(NukaMascotSnapshot current) {

@@ -1,15 +1,21 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'dart:async';
+
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/security/flag_secure_channel.dart';
 import 'core/theme/nuka_theme.dart';
 import 'features/approvals_inbox/approvals_inbox_page.dart';
 import 'features/assistant_chat/assistant_chat_page.dart';
 import 'features/memory_manager/memory_manager_card.dart';
 import 'features/modular_packs/modular_packs_card.dart';
 import 'features/nuka_mascot/nuka_mascot_home_page.dart';
+import 'features/nuka_mascot/nuka_shiny_overlay.dart';
 import 'features/system_audit/system_audit_card.dart';
 import 'l10n/app_localizations.dart';
 
@@ -69,10 +75,9 @@ class ReducedMotionNotifier extends Notifier<bool?> {
   void resetToSystem() => state = null;
 }
 
-final reducedMotionProvider =
-    NotifierProvider<ReducedMotionNotifier, bool?>(
-      ReducedMotionNotifier.new,
-    );
+final reducedMotionProvider = NotifierProvider<ReducedMotionNotifier, bool?>(
+  ReducedMotionNotifier.new,
+);
 
 /// Resolves effective reduced-motion state honoring OS accessibility preferences.
 bool effectiveReducedMotion(BuildContext context, WidgetRef ref) {
@@ -85,10 +90,7 @@ bool effectiveReducedMotion(BuildContext context, WidgetRef ref) {
 /// Honors OS locale (`es`/`en` with fallback to `es`), OS high-contrast mode,
 /// OS reduced-motion setting, and dynamic text scaling up to 200%+.
 class NukaApp extends ConsumerWidget {
-  const NukaApp({
-    this.locale,
-    super.key,
-  });
+  const NukaApp({this.locale, super.key});
 
   final Locale? locale;
 
@@ -119,10 +121,7 @@ class NukaApp extends ConsumerWidget {
       highContrastDarkTheme: NukaTheme.highContrastDark(),
       themeMode: themeMode,
       locale: locale,
-      supportedLocales: const [
-        Locale('es'),
-        Locale('en'),
-      ],
+      supportedLocales: const [Locale('es'), Locale('en')],
       localeResolutionCallback: resolveSupportedLocale,
       localizationsDelegates: const [
         AppLocalizations.delegate,
@@ -144,8 +143,15 @@ class NukaApp extends ConsumerWidget {
 /// Adapts across Material 3 breakpoints (`Compact` -> `NavigationBar`,
 /// `Medium` -> `NavigationRail`, `Large` -> permanent `NavigationDrawer`) and
 /// provides desktop keyboard shortcuts (`Ctrl+1`..`Ctrl+4`).
-class NukaShell extends ConsumerWidget {
+class NukaShell extends ConsumerStatefulWidget {
   const NukaShell({super.key});
+
+  @override
+  ConsumerState<NukaShell> createState() => _NukaShellState();
+}
+
+class _NukaShellState extends ConsumerState<NukaShell> {
+  static const FlagSecureChannel _flagSecure = FlagSecureChannel();
 
   static const List<Widget> _pages = [
     NukaMascotHomePage(),
@@ -155,10 +161,21 @@ class NukaShell extends ConsumerWidget {
   ];
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    final initialTab = ref.read(selectedTabProvider);
+    unawaited(_flagSecure.setSecure(initialTab == 2 || initialTab == 3));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final selectedIndex = ref.watch(selectedTabProvider);
     final selectTab = ref.read(selectedTabProvider.notifier).select;
+
+    ref.listen<int>(selectedTabProvider, (previous, next) {
+      unawaited(_flagSecure.setSecure(next == 2 || next == 3));
+    });
 
     final labels = [
       l10n.tabHome,
@@ -179,69 +196,109 @@ class NukaShell extends ConsumerWidget {
       Icons.tune,
     ];
 
-    return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
-            selectTab(0),
-        const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
-            selectTab(1),
-        const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
-            selectTab(2),
-        const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
-            selectTab(3),
-      },
-      child: Focus(
-        autofocus: true,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final windowClass = windowClassForWidth(constraints.maxWidth);
-            final currentPage = _pages[selectedIndex];
+    return NukaShinyOverlay(
+      child: CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+              selectTab(0),
+          const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+              selectTab(1),
+          const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+              selectTab(2),
+          const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
+              selectTab(3),
+        },
+        child: Focus(
+          autofocus: true,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final windowClass = windowClassForWidth(constraints.maxWidth);
+              final currentPage = _pages[selectedIndex];
 
-            if (windowClass == NukaWindowClass.compact) {
-              return Scaffold(
-                appBar: AppBar(
-                  title: Semantics(
-                    header: true,
-                    child: Text(l10n.appTitle),
+              if (windowClass == NukaWindowClass.compact) {
+                return Scaffold(
+                  appBar: AppBar(
+                    title: Semantics(header: true, child: Text(l10n.appTitle)),
                   ),
-                ),
-                body: currentPage,
-                bottomNavigationBar: NavigationBar(
-                  selectedIndex: selectedIndex,
-                  onDestinationSelected: selectTab,
-                  destinations: List.generate(
-                    4,
-                    (i) => NavigationDestination(
-                      icon: Icon(icons[i]),
-                      selectedIcon: Icon(selectedIcons[i]),
-                      label: labels[i],
+                  body: currentPage,
+                  bottomNavigationBar: NavigationBar(
+                    selectedIndex: selectedIndex,
+                    onDestinationSelected: selectTab,
+                    destinations: List.generate(
+                      4,
+                      (i) => NavigationDestination(
+                        icon: Icon(icons[i]),
+                        selectedIcon: Icon(selectedIcons[i]),
+                        label: labels[i],
+                      ),
                     ),
                   ),
-                ),
-              );
-            }
+                );
+              }
 
-            if (windowClass == NukaWindowClass.medium) {
-              return Scaffold(
-                appBar: AppBar(
-                  title: Semantics(
-                    header: true,
-                    child: Text(l10n.appTitle),
+              if (windowClass == NukaWindowClass.medium) {
+                return Scaffold(
+                  appBar: AppBar(
+                    title: Semantics(header: true, child: Text(l10n.appTitle)),
                   ),
-                ),
+                  body: Row(
+                    children: [
+                      NavigationRail(
+                        selectedIndex: selectedIndex,
+                        onDestinationSelected: selectTab,
+                        labelType: NavigationRailLabelType.all,
+                        destinations: List.generate(
+                          4,
+                          (i) => NavigationRailDestination(
+                            icon: Icon(icons[i]),
+                            selectedIcon: Icon(selectedIcons[i]),
+                            label: Text(labels[i]),
+                          ),
+                        ),
+                      ),
+                      const VerticalDivider(width: 1, thickness: 1),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 960),
+                            child: currentPage,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+              return Scaffold(
                 body: Row(
                   children: [
-                    NavigationRail(
-                      selectedIndex: selectedIndex,
-                      onDestinationSelected: selectTab,
-                      labelType: NavigationRailLabelType.all,
-                      destinations: List.generate(
-                        4,
-                        (i) => NavigationRailDestination(
-                          icon: Icon(icons[i]),
-                          selectedIcon: Icon(selectedIcons[i]),
-                          label: Text(labels[i]),
-                        ),
+                    SizedBox(
+                      width: 280,
+                      child: NavigationDrawer(
+                        selectedIndex: selectedIndex,
+                        onDestinationSelected: selectTab,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                l10n.appTitle,
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                            ),
+                          ),
+                          ...List.generate(
+                            4,
+                            (i) => NavigationDrawerDestination(
+                              icon: Icon(icons[i]),
+                              selectedIcon: Icon(selectedIcons[i]),
+                              label: Text(labels[i]),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const VerticalDivider(width: 1, thickness: 1),
@@ -249,7 +306,7 @@ class NukaShell extends ConsumerWidget {
                       child: Align(
                         alignment: Alignment.topCenter,
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 960),
+                          constraints: const BoxConstraints(maxWidth: 1040),
                           child: currentPage,
                         ),
                       ),
@@ -257,52 +314,8 @@ class NukaShell extends ConsumerWidget {
                   ],
                 ),
               );
-            }
-
-            return Scaffold(
-              body: Row(
-                children: [
-                  SizedBox(
-                    width: 280,
-                    child: NavigationDrawer(
-                      selectedIndex: selectedIndex,
-                      onDestinationSelected: selectTab,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              l10n.appTitle,
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                          ),
-                        ),
-                        ...List.generate(
-                          4,
-                          (i) => NavigationDrawerDestination(
-                            icon: Icon(icons[i]),
-                            selectedIcon: Icon(selectedIcons[i]),
-                            label: Text(labels[i]),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const VerticalDivider(width: 1, thickness: 1),
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1040),
-                        child: currentPage,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
+            },
+          ),
         ),
       ),
     );

@@ -5,6 +5,23 @@ import 'package:nuka_client/app.dart';
 import 'package:nuka_client/core/theme/nuka_theme.dart';
 import 'package:nuka_client/core/theme/nuka_tokens.dart';
 
+Future<void> _pumpFrames(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+}
+
+Finder _navTabFinder(String label) {
+  final navBar = find.byType(NavigationBar);
+  if (navBar.evaluate().isNotEmpty) {
+    return find.descendant(of: navBar, matching: find.text(label));
+  }
+  final navRail = find.byType(NavigationRail);
+  if (navRail.evaluate().isNotEmpty) {
+    return find.descendant(of: navRail, matching: find.text(label));
+  }
+  return find.descendant(of: find.byType(NavigationDrawer), matching: find.text(label));
+}
+
 void main() {
   testWidgets('NukaApp defaults to light theme and renders all 4 canonical tabs (ES)', (
     tester,
@@ -14,7 +31,7 @@ void main() {
         child: NukaApp(locale: Locale('es')),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
 
     final materialApp = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(materialApp.themeMode, equals(ThemeMode.light));
@@ -27,21 +44,21 @@ void main() {
     expect(materialApp.highContrastDarkTheme, isNotNull);
 
     expect(find.text('Inicio'), findsOneWidget);
-    expect(find.text('Chat'), findsOneWidget);
+    expect(_navTabFinder('Chat'), findsOneWidget);
     expect(find.text('Pendientes'), findsOneWidget);
     expect(find.text('Ajustes'), findsOneWidget);
 
     // Navigate across all 4 tabs and verify the 6 canonical modules surface cleanly.
-    await tester.tap(find.text('Chat'));
-    await tester.pumpAndSettle();
+    await tester.tap(_navTabFinder('Chat'));
+    await _pumpFrames(tester);
     expect(find.text('Mantener para hablar'), findsOneWidget);
 
-    await tester.tap(find.text('Pendientes'));
-    await tester.pumpAndSettle();
+    await tester.tap(_navTabFinder('Pendientes'));
+    await _pumpFrames(tester);
     expect(find.text('No tienes acciones pendientes'), findsOneWidget);
 
-    await tester.tap(find.text('Ajustes'));
-    await tester.pumpAndSettle();
+    await tester.tap(_navTabFinder('Ajustes'));
+    await _pumpFrames(tester);
     expect(find.text('Módulos e idiomas'), findsOneWidget);
     expect(find.text('Qué recuerda Nuka'), findsOneWidget);
     expect(find.text('Estado de tu servidor'), findsOneWidget);
@@ -55,10 +72,10 @@ void main() {
         child: NukaApp(locale: Locale('en')),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
 
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Chat'), findsOneWidget);
+    expect(_navTabFinder('Chat'), findsOneWidget);
     expect(find.text('Pending'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
   });

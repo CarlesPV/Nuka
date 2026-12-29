@@ -124,13 +124,51 @@ void main() {
     );
   });
 
-  test('shiny trigger phrase normalization matches exact phrases only', () {
-    expect(NukaMascotStateMachine.isShinyTriggerPhrase('Hola, Shiny'), isTrue);
-    expect(NukaMascotStateMachine.isShinyTriggerPhrase('hola shiny'), isTrue);
-    expect(NukaMascotStateMachine.isShinyTriggerPhrase('¡Hola, Shiny!'), isTrue);
-    expect(NukaMascotStateMachine.isShinyTriggerPhrase('  hola   shiny  '), isTrue);
-    expect(NukaMascotStateMachine.isShinyTriggerPhrase('my shiny new phone'), isFalse);
-    expect(NukaMascotStateMachine.isShinyTriggerPhrase('shiny'), isFalse);
+  test('shiny trigger phrase normalization matches standalone Shiny or ES/EN greeting + Shiny', () {
+    const shouldMatch = <String>[
+      'Shiny',
+      'shiny',
+      '¡Shiny!',
+      'Hola, Shiny',
+      'hola shiny',
+      '¡Hola, Shiny!',
+      '  hola   shiny  ',
+      'Buenas, Shiny',
+      'Buenos días Shiny',
+      'buenos dias, shiny!',
+      'Buenas tardes Shiny',
+      'Qué tal, Shiny?',
+      'Hi Shiny',
+      'Hey, Shiny!',
+      'Hello Shiny',
+      'Good morning, Shiny',
+      'Good evening Shiny',
+    ];
+    for (final phrase in shouldMatch) {
+      expect(
+        NukaMascotStateMachine.isShinyTriggerPhrase(phrase),
+        isTrue,
+        reason: 'Expected Shiny trigger to match "$phrase"',
+      );
+    }
+
+    final shouldNotMatch = <String>[
+      'my shiny new phone',
+      'el coche es shiny',
+      'is this shiny?',
+      'tell me about shiny',
+      'shiny object',
+      '',
+      'hola',
+      '${'a' * 200} shiny',
+    ];
+    for (final phrase in shouldNotMatch) {
+      expect(
+        NukaMascotStateMachine.isShinyTriggerPhrase(phrase),
+        isFalse,
+        reason: 'Expected Shiny trigger NOT to match "$phrase"',
+      );
+    }
   });
 
   test('reducedMotion disables continuous animation flag', () {

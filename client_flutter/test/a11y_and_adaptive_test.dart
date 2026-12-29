@@ -4,6 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nuka_client/app.dart';
 
+Future<void> _pumpFrames(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+}
+
 void main() {
   testWidgets('NukaShell adapts across Compact, Medium, and Large Material 3 breakpoints', (
     tester,
@@ -16,24 +21,24 @@ void main() {
     await tester.pumpWidget(
       const ProviderScope(child: NukaApp(locale: Locale('es'))),
     );
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
     expect(find.byType(NavigationDrawer), findsNothing);
 
     // Medium (600 - 1199 dp): tablet NavigationRail with always-visible labels
     tester.view.physicalSize = const Size(800, 600);
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text('Inicio'), findsOneWidget);
-    expect(find.text('Chat'), findsOneWidget);
+    expect(find.descendant(of: find.byType(NavigationRail), matching: find.text('Chat')), findsOneWidget);
     expect(find.text('Pendientes'), findsOneWidget);
     expect(find.text('Ajustes'), findsOneWidget);
 
     // Large (>= 1200 dp): Windows 11 desktop permanent NavigationDrawer
     tester.view.physicalSize = const Size(1280, 800);
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(find.byType(NavigationDrawer), findsOneWidget);
     expect(find.byType(NavigationRail), findsNothing);
     expect(find.byType(NavigationBar), findsNothing);
@@ -49,18 +54,18 @@ void main() {
     await tester.pumpWidget(
       const ProviderScope(child: NukaApp(locale: Locale('es'))),
     );
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(find.text('Mantener para hablar'), findsOneWidget);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
     expect(find.text('No tienes acciones pendientes'), findsOneWidget);
   });
 
@@ -82,11 +87,13 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpFrames(tester);
 
     for (final tab in const ['Chat', 'Pendientes', 'Ajustes', 'Inicio']) {
-      await tester.tap(find.text(tab));
-      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)),
+      );
+      await _pumpFrames(tester);
       expect(tester.takeException(), isNull, reason: 'Overflow on tab $tab at 200% text scale');
     }
   });
@@ -125,25 +132,27 @@ void main() {
       await tester.pumpWidget(
         const ProviderScope(child: NukaApp(locale: Locale('es'))),
       );
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
 
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
 
-      await tester.tap(find.text('Chat'));
-      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: find.byType(NavigationBar), matching: find.text('Chat')),
+      );
+      await _pumpFrames(tester);
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
 
       await tester.tap(find.text('Ajustes'));
-      await tester.pumpAndSettle();
+      await _pumpFrames(tester);
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));
 
-      // Switch to Dark theme and verify guidelines again.
+      // Switch to Dark theme and let AnimatedTheme cross-fade finish completely.
       await tester.tap(find.text('Oscuro'));
       await tester.pumpAndSettle();
       await expectLater(tester, meetsGuideline(textContrastGuideline));
