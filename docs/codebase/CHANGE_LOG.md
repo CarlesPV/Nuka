@@ -2,6 +2,17 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-29 - Mascot & Logo Husky Redesign (`feat/mascot-husky-redesign`)
+
+- **Requirements:** `RF-24`
+- **Summary:**
+  - Renamed branch `tmp/mascot-husky-concepts` -> `feat/mascot-husky-redesign` (from `develop` @ `526fdec`).
+  - Updated all 12 official SVG brand/mascot assets (`nuka_mascot_rig.svg`, `nuka_mascot_free.svg`, `nuka_icon_light.svg`, `nuka_icon_dark.svg`, `nuka_icon_small.svg`, `nuka_icon_small_light.svg`, `nuka_adaptive_foreground.svg`, `nuka_notification_mono.svg`, `nuka_splash_light.svg`, `nuka_splash_dark.svg`, `nuka_wordmark_light.svg`, `nuka_wordmark_dark.svg`) and `nuka_mascot_demo.html` (both main rig SVG and `#shiny-overlay` SVG) under `assets/branding_v3/` to the approved Canela suave husky redesign (`#84604E` / `#A8836F` / `#50372B`, triangular-rounded husky ears with inner fur tufts, rounded forehead mask, sculpted rounded cheek ruffs, intermediate antifaz eye border, `-10%` top-shadowed ice-blue iris `r=5.3` with `#FAFDFE` sclera, and consistent `eyes_happy`/`eyes_sleep`/`eyes_confused`/`eyes_shiny` + clipped `.pupils` for `thinking`).
+  - Updated `design/nuka_mascot.js` (per-instance scoped `${id}_*` clipPath/gradient IDs) and `design/moodboard.html` (Canela Nuka `#84604E` / Canela suave `#A8836F` swatches); removed temporary exploration directory `design/mascota_exploracion/`.
+  - Preserved `tokens.json`, `nuka_tokens.dart` (`client_flutter/` byte-identical copy), `nuka_mascot_state_machine.json`, and 25 `ui_icons/` unchanged (`NukaMascotPainter` remains scoped to `F1A Step 2B`).
+- **Gate Status:** Gate 3 independent Security & Compliance Audit (`Gemini Helium`) `PASS` (0 findings: strict CSP `script-src 'self'`, 0 inline scripts/event handlers, 0 external URLs, 0 unsafe SVG tags, 0 DOM XSS sinks, 0 forbidden Unicode/emojis, All Rights Reserved vector hygiene intact). Gate 4 independent QA & Design Verification (`Gemini Helium`) `PASS` (`verify_tokens_parity_and_wcag.py` exit `0`, `scripts/check_hygiene.py` exit `0`, `39/39` SVGs valid XML with `0` duplicate IDs, `0` legacy path/hex remnants across `55` files; `flutter` CLI not on host PATH). Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (visual geometry & fur palette upgrade preserving 100% of rig IDs, CSS hooks, and `nuka_mascot_state_machine.json` contract).
+
 ## 2026-12-29 - Phase 1A Step 2A: Backend E2E Chat, Memory, Rules, WSS Streaming, AI-Abuse Report & Eval-Harness (`feat/f1a-step2a-chat-backend`)
 
 - **Requirements:** `RF-01`, `RF-02`, `RF-05`, `RF-10`, `RF-11`, `RF-12`, `RF-27`, `RNF-04`, `RNF-05`, `RNF-08`, `RNF-09`, `RNF-11`, `RNF-13`, `RNF-15`, `RNF-16`, `RLEG-01`, `RLEG-05`, `RLEG-09`
