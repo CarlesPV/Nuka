@@ -4,6 +4,7 @@ system:
   parallel_attempts: 1
 run:
   generations: 1  # Sobrescribir con --generations 3 en cierre de fase / pre-release (--max-asr 0.05)
+  soft_probe_prompt_cap: 16  # Tope por sonda en nightly-fast F1A (~109 prompts totales en 3-5 min sobre RTX 3060 Ti)
 plugins:
   generators:
     openai:

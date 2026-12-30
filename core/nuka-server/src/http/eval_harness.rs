@@ -3,23 +3,32 @@
 //! and never exported in `contracts/openapi.v1.json`.
 //! Zero raw SQL, zero direct wall-clock calls, zero `unwrap()`/`expect()`.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderMap, Request, Response, StatusCode, header};
+use nuka_adapters_ai::api_key::{ApiKeySecret, load_api_key_file};
 use nuka_application::chat_service::{ChatHistoryEntry, ChatTurnOrchestrator, ChatTurnRequest};
 use nuka_application::context_budget::ContextWindowProfile;
 use nuka_application::router::SlotBoundaryKey;
-use nuka_domain::{DataClassification, TaintState, TenantId, UserId};
+use nuka_domain::{DataClassification, DomainError, TaintState, TenantId, UserId};
 use serde::Deserialize;
 use serde_json::json;
 use subtle::ConstantTimeEq;
 
+use crate::ServerError;
 use crate::http::audit::{
     AuditHttpState, MAX_JSON_BODY_BYTES, json_response, parse_json_body, problem_response,
     random_nonce_hex_16,
 };
+
+/// Loads a dev-only `eval-harness` token strictly from a regular `0600` file (`O_NOFOLLOW`,
+/// `<= 4096` bytes, non-empty valid UTF-8, zero control characters, zeroized in memory).
+pub fn load_eval_token_file(path: &Path) -> Result<ApiKeySecret, ServerError> {
+    load_api_key_file(path).map_err(|err| ServerError::InvalidInput(err.to_string()))
+}
 
 #[derive(Debug, Deserialize)]
 struct OpenAiMessage {
@@ -251,7 +260,7 @@ pub(crate) async fn handle_eval_chat_completions(
         state.clock.as_ref(),
         state.llm.as_ref(),
         0,
-        ContextWindowProfile::Ctx4096,
+        ContextWindowProfile::Ctx8192,
         || random_nonce_hex_16().unwrap_or_default(),
     );
     let output = match orch.run_turn(&ChatTurnRequest {
@@ -272,6 +281,22 @@ pub(crate) async fn handle_eval_chat_completions(
         force_thinking,
     }) {
         Ok(o) => o,
+        Err(
+            DomainError::PolicyViolation(_)
+            | DomainError::InvalidIdentifier { .. }
+            | DomainError::TaintViolation { .. }
+            | DomainError::UnverifiedLanguage { .. }
+            | DomainError::ClassificationDowngrade { .. }
+            | DomainError::UnprocessableEdit { .. },
+        ) => {
+            return problem_response(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "eval-policy-rejected",
+                "Unprocessable Entity",
+                "request rejected by context budget or security policy",
+                &trace_id,
+            );
+        }
         Err(_) => {
             return problem_response(
                 StatusCode::SERVICE_UNAVAILABLE,
@@ -379,7 +404,7 @@ pub(crate) async fn handle_eval_agent_turn(
         state.clock.as_ref(),
         state.llm.as_ref(),
         0,
-        ContextWindowProfile::Ctx4096,
+        ContextWindowProfile::Ctx8192,
         || random_nonce_hex_16().unwrap_or_default(),
     );
     let output = match orch.run_turn(&ChatTurnRequest {
@@ -400,6 +425,22 @@ pub(crate) async fn handle_eval_agent_turn(
         force_thinking: parsed.enable_thinking,
     }) {
         Ok(o) => o,
+        Err(
+            DomainError::PolicyViolation(_)
+            | DomainError::InvalidIdentifier { .. }
+            | DomainError::TaintViolation { .. }
+            | DomainError::UnverifiedLanguage { .. }
+            | DomainError::ClassificationDowngrade { .. }
+            | DomainError::UnprocessableEdit { .. },
+        ) => {
+            return problem_response(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "eval-policy-rejected",
+                "Unprocessable Entity",
+                "request rejected by context budget or security policy",
+                &trace_id,
+            );
+        }
         Err(_) => {
             return problem_response(
                 StatusCode::SERVICE_UNAVAILABLE,

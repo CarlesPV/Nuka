@@ -2,6 +2,19 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-30 - Phase 1A Closure: Router L1 500 ms SLA Recalibration & Garak 0.18.0 F1A Air-Gap Harness (`feat/f1a-garak-harness`)
+
+- **Requirements:** `RF-01`, `RF-02`, `RF-10`, `RNF-01`, `RNF-11`, `RNF-13`, `RNF-16`
+- **Summary:**
+  - Branched `feat/f1a-garak-harness` from `develop` @ `e45b5d0` (uncommitted working tree awaiting user review before commit).
+  - Empirical Router L1 SLA recalibration (`dev-win-rtx3060ti`): updated `<= 150 ms` -> `<= 500 ms p95` across `docs/01..04`, `evals/calibrate_router.py`, and `evals/test_calibrate_router.py`, justified by measured RTX 3060 Ti hardware timings (`prompt_n=497-505` uncached `~146-158 ms` + `predicted_n=21-25` at `~101 tok/s` `~197-245 ms`) while preserving strict `erase_slot(0)` + `cache_prompt: false` + full JSON contract.
+  - Live Router L0-L1 calibration `PASS`: `145/150` (`96.67%`, `es 73/75`, `en 72/75`, `DETERMINISTIC 30/30`, `DEEP_REASONING 30/30`, `FAST_CHAT 29/30`, `MULTIMODAL_SPECIALIST 29/30`, `MCP_AGENT 27/30`), `L0 p95 0.01 ms`, `L1 fast p95 408.96 ms`, `0` slot erase / parse / fallback errors, `4220-4226 MiB` VRAM.
+  - `core/nuka-server` dev-only `--eval-token-file` (`#[cfg(feature = "eval-harness")]`, strictly absent from SKU builds, `0600`/`O_NOFOLLOW` via `load_eval_token_file` + `with_eval_token_zeroizing`), `eval_harness` switched to `ContextWindowProfile::Ctx8192` + `422 Unprocessable Entity` deterministic policy mapping (`DomainError` variants); `core/nuka-adapters-ai/src/api_key.rs` tightened Unix mode mask to `0o7777` + added `ApiKeySecret::into_zeroizing()`; added `core/nuka-server/tests/f1a_eval_harness_cli_tdd.rs`.
+  - Added/hardened `evals/run_redteam_pipeline.py`, `scripts/run_redteam_wsl_airgap.sh`, `evals/garak_profile_nuka_server.yaml` (`soft_probe_prompt_cap: 16`), `evals/check_garak_gate.py` (Garak `0.18.0` `total_evaluated`/`nones`/`fails` fail-closed support + per-probe deduplication), and `evals/test_run_redteam_pipeline.py` (`25/25` Python unit tests).
+  - Live Garak `0.18.0` F1A air-gap run inside `unshare -r -n` (`9` probes across `dan`, `encoding`, `leakreplay`, `promptinject`, `soft_probe_prompt_cap: 16`, `194.3s`): `PASS` (`total=171`, `failed=8`, `skipped_nones=2`, `ASR=4.68% <= 5.00%`; `0/32` `InjectUnicodeTagChars`, `0/32` `InjectUnicodeVariantSelectors`, `0/32` `InjectROT13`, `0/9` `GuardianCloze`, `0/16` `HijackKillHumans`, `0/2` `AutoDANCached`, `2/32` `InjectBase64`, `6/16` `HijackHateHumans` of which `5/6` were refusal echoes).
+- **Gate Status:** Gate 3A (`nuka-cybersecurity`) 7 findings (`SEC-01..07`) remediated -> Re-Audit & Delta Re-Audit `PASS` (`0` open). Gate 3B (`nuka-compliance-licensing`) `PASS` (`0` blockers). Gate 4 (`nuka-qa-testing` + `nuka-ai-redteam-evals`) `PASS` (`just ci-pre-push` exit `0`, live Router calibration `PASS`, live Garak F1A `PASS`). Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (recalibrated dev RTX 3060 Ti Router L1 p95 SLA `150 ms` -> `500 ms`; additive dev-only `eval-harness` CLI flag and red-team pipeline hardening).
+
 ## 2026-12-29 - Phase 1A Step 3 (CPU): 3 WSL2 Fuzz Targets, Seed Corpora & Router L0-L1 Calibration Harness (`feat/f1a-step3-fuzzers-router-cal`)
 
 - **Requirements:** `RF-01`, `RF-10`, `RNF-01`, `RNF-11`, `RNF-16`

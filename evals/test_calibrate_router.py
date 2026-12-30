@@ -268,11 +268,11 @@ class TestRouterCalibrationOrchestration(unittest.TestCase):
                 "expected_confidence_min_bps": 9000,
             },
         ]
-        # 1 wrong prediction (50% accuracy) AND slow L1 latency (220ms > 150ms RTX 3060 Ti SLA)
+        # 1 wrong prediction (50% accuracy) AND slow L1 latency (550ms > 500ms RTX 3060 Ti SLA)
         transport = FakeRouterTransport(
             [
-                ('{"route":"FAST_CHAT","confidence_bps":9000,"requires_tools":false}', 220.0),
-                ('{"route":"MCP_AGENT","confidence_bps":9200,"requires_tools":true}', 180.0),
+                ('{"route":"FAST_CHAT","confidence_bps":9000,"requires_tools":false}', 550.0),
+                ('{"route":"MCP_AGENT","confidence_bps":9200,"requires_tools":true}', 520.0),
             ]
         )
         report = cr.calibrate_dataset(
@@ -337,7 +337,7 @@ class TestRouterCalibrationOrchestration(unittest.TestCase):
             self.assertTrue(data["dry_run"])
             self.assertEqual(data["overall"]["total"], 150)
             self.assertGreaterEqual(data["counts"]["l0_cases"], 8)
-            self.assertEqual(data["sla"]["l1_p95_max_ms"], 150.0)
+            self.assertEqual(data["sla"]["l1_p95_max_ms"], 500.0)
 
     def test_llama_server_transport_payloads_and_body_model_erase(self) -> None:
         recorded: list[tuple[str, dict]] = []
