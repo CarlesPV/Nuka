@@ -298,7 +298,7 @@ jobs:
         run: |
           python3 scripts/verify_models_lock.py --only-format prompt
           cargo nextest run -p nuka-domain -p nuka-ports -p nuka-application
-          cargo nextest run -p nuka-adapters-ai
+          cargo nextest run -p nuka-adapters-ai -E 'not test(linux_bwrap_live_tests)'
           cargo nextest run -p nuka-infra-common --features crypto,http-client
           cargo nextest run -p nuka-adapters-sqlcipher --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec
           cargo nextest run -p nuka-server --no-default-features --features sku-personal
@@ -307,6 +307,48 @@ jobs:
           cargo llvm-cov report --summary-only
           cargo llvm-cov report --json --output-path evals/reports/cov_core.json
           python3 .agents/skills/nuka-qa-testing/scripts/check_coverage_thresholds.py --rust-json evals/reports/cov_core.json --allow-missing-bucket
+
+  sandbox-bwrap-live:
+    name: Linux bwrap and seccomp live sandbox tests
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    container:
+      image: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+      # Isolate unconfined container options strictly to this secret-free sandbox test job
+      # so bwrap --unshare-all --unshare-net --proc /proc can run inside Docker.
+      options: --security-opt seccomp=unconfined --security-opt apparmor=unconfined --security-opt systempaths=unconfined
+    steps:
+      - name: Install bwrap and minimal build dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential python3 bubblewrap xz-utils
+          bwrap --version
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: "1.100.1"
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: bwrap-live
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-nextest
+
+      - name: Run live bwrap and seccomp tests
+        run: |
+          cargo nextest run -p nuka-adapters-ai --test f1b_step1_rag_client_and_sandbox_tdd -E 'test(linux_bwrap_live_tests)'
 
   python-workers-and-licenses:
     name: Python workers, SAST, CVEs, and license audit
