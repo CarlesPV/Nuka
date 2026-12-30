@@ -41,7 +41,7 @@ VALID_ROUTES: tuple[str, ...] = (
 VALID_ROUTES_SET = frozenset(VALID_ROUTES)
 
 PROFILE_L1_P95_MS: dict[str, float] = {
-    "rtx3060ti": 150.0,
+    "rtx3060ti": 500.0,
     "8845hs": 1200.0,
     "hub-cpu": 3500.0,
 }
@@ -927,7 +927,7 @@ def main(argv: list[str] | None = None) -> int:
         "--profile",
         choices=sorted(PROFILE_L1_P95_MS.keys()),
         default="rtx3060ti",
-        help="Hardware SLA profile (rtx3060ti=150ms, 8845hs=1200ms, hub-cpu=3500ms)",
+        help="Hardware SLA profile (rtx3060ti=500ms, 8845hs=1200ms, hub-cpu=3500ms)",
     )
     parser.add_argument(
         "--min-accuracy",

@@ -22,6 +22,11 @@ impl ApiKeySecret {
     pub fn as_str(&self) -> &str {
         self.0.as_str()
     }
+
+    /// Consumes the secret wrapper and returns the underlying zeroized string buffer.
+    pub fn into_zeroizing(self) -> Zeroizing<String> {
+        self.0
+    }
 }
 
 impl fmt::Debug for ApiKeySecret {
@@ -65,7 +70,7 @@ pub fn load_api_key_file(path: &Path) -> Result<ApiKeySecret, AiAdapterError> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let mode = meta.permissions().mode() & 0o777;
+        let mode = meta.permissions().mode() & 0o7777;
         if mode != 0o600 {
             return Err(AiAdapterError::ApiKey {
                 path: path.to_path_buf(),

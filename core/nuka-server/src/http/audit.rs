@@ -325,6 +325,13 @@ impl AuditHttpState {
         self
     }
 
+    /// Configures an already-zeroized eval-harness secret without creating an extra String copy.
+    #[cfg(feature = "eval-harness")]
+    pub fn with_eval_token_zeroizing(mut self, token: Zeroizing<String>) -> Self {
+        self.eval_token = Some(token);
+        self
+    }
+
     /// Configures deterministic `Clock`-backed per-minute rate limits.
     pub fn with_rate_limits(mut self, api_rpm: u32, ws_ticket_rpm: u32, ws_turn_rpm: u32) -> Self {
         self.rate_limiter =

@@ -33,6 +33,7 @@ fn run_serve(
     llama_url: Option<String>,
     llama_model: String,
     llama_api_key_file: Option<PathBuf>,
+    #[cfg(feature = "eval-harness")] eval_token_file: Option<PathBuf>,
     clock: Arc<SystemClock>,
 ) -> Result<(), ServerError> {
     let valid_bind = validate_loopback_bind(bind)?;
@@ -66,6 +67,12 @@ fn run_serve(
         .build()?;
 
     let mut state = AuditHttpState::new_zeroizing(pool, revocation_cache, clock, tenant_id, seed);
+
+    #[cfg(feature = "eval-harness")]
+    if let Some(eval_tok_path) = eval_token_file {
+        let eval_tok = nuka_server::http::eval_harness::load_eval_token_file(&eval_tok_path)?;
+        state = state.with_eval_token_zeroizing(eval_tok.into_zeroizing());
+    }
 
     match (llama_url, llama_api_key_file) {
         (Some(url), Some(key_path)) => {
@@ -142,6 +149,8 @@ fn main() {
             llama_url,
             llama_model,
             llama_api_key_file,
+            #[cfg(feature = "eval-harness")]
+            eval_token_file,
         }) => {
             if let Err(err) = run_serve(
                 data_dir,
@@ -151,6 +160,8 @@ fn main() {
                 llama_url,
                 llama_model,
                 llama_api_key_file,
+                #[cfg(feature = "eval-harness")]
+                eval_token_file,
                 clock,
             ) {
                 eprintln!("error: {err}");

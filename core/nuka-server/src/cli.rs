@@ -38,6 +38,10 @@ pub enum Command {
         /// Optional strict 0600 API key file for llama-server.
         #[arg(long)]
         llama_api_key_file: Option<PathBuf>,
+        /// Dev-only strict 0600 token file for `eval-harness` routes (compiled OFF in release).
+        #[cfg(feature = "eval-harness")]
+        #[arg(long)]
+        eval_token_file: Option<PathBuf>,
     },
 }
 
