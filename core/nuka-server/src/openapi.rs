@@ -24,6 +24,7 @@ use utoipa::openapi::{
 
 use crate::http::audit::{AuditSealDto, DrAckRequest, DrChallengeRequest};
 use crate::http::health::{HealthzResponse, ReadyzResponse};
+use crate::http::l3::DevicePushEndpointRequest;
 use crate::http::rag::{
     RagChunkResultDto, RagDocumentIngestRequest, RagDocumentIngestResponse,
     RagDocumentListResponse, RagDocumentSummaryDto, RagSearchRequest, RagSearchResponse,
@@ -126,6 +127,10 @@ pub struct L3ResolveRequest {
     pub challenge_nonce: String,
     pub client_timestamp: i64,
     pub client_signature_es256: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effective_canonical_args_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lease_secs: Option<u64>,
 }
 
 /// Signed request for `POST /api/v1/l3/actions/{action_id}/inquiry-response` (`nuka-l3-inquiry-v1\0`).
@@ -451,6 +456,44 @@ pub struct L3ActionSummaryDto {
     pub status: String,
     pub challenge_nonce: String,
     pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wake_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_module: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_classification: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub risk_level: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_tainted: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_display: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_ascii_punycode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_canonical_args_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effective_canonical_args_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub canonical_args_json: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub editable_fields_json: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai_inquiry: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inquiry_response: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution_lease_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_idempotency_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reconciled_outcome: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_now: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
 }
 
 /// Paginated L3 HITL inbox response.
@@ -470,6 +513,16 @@ pub struct L3ActionStatusResponse {
     pub action_id: String,
     pub status: String,
     pub trace_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub challenge_nonce: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution_lease_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_idempotency_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reconciled_outcome: Option<String>,
 }
 
 /// In-app AI abuse report payload (`POST /api/v1/reports/ai-abuse`).
@@ -749,6 +802,7 @@ fn build_components() -> utoipa::openapi::Components {
         .schema_from::<DeviceConfirmSasRequest>()
         .schema_from::<DeviceRotateKeyRequest>()
         .schema_from::<DeviceRevokeRequest>()
+        .schema_from::<DevicePushEndpointRequest>()
         .schema_from::<DeviceSummaryDto>()
         .schema_from::<DeviceConfirmSasResponse>()
         .schema_from::<DeviceListResponse>()
@@ -968,6 +1022,24 @@ fn build_paths() -> utoipa::openapi::Paths {
                     idempotency_header_param(),
                 ],
                 Some(json_body("DeviceRevokeRequest")),
+                "GenericOkResponse",
+                true,
+            ),
+        ),
+    );
+    paths = paths.path(
+        "/api/v1/devices/{id}/push-endpoint",
+        PathItem::new(
+            HttpMethod::Put,
+            build_op(
+                "update_device_push_endpoint",
+                "Register encrypted UnifiedPush/ntfy endpoint URL for blind wakes",
+                "devices",
+                "F1B",
+                "implemented",
+                true,
+                vec![path_param("id", "Device identifier")],
+                Some(json_body("DevicePushEndpointRequest")),
                 "GenericOkResponse",
                 true,
             ),
@@ -1371,7 +1443,7 @@ fn build_paths() -> utoipa::openapi::Paths {
         ),
     );
 
-    // L3 HITL state machine (F1D).
+    // L3 HITL state machine (F1B).
     paths = paths.path(
         "/api/v1/l3/actions",
         PathItem::new(
@@ -1380,10 +1452,14 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "list_l3_actions",
                 "Paginated L3 HITL approval inbox",
                 "l3",
-                "F1D",
-                "planned",
+                "F1B",
+                "implemented",
                 true,
-                vec![query_cursor_param(), query_limit_param()],
+                vec![
+                    query_cursor_param(),
+                    query_limit_param(),
+                    optional_query_param("status", "Optional L3 action status filter"),
+                ],
                 None,
                 "L3ActionListResponse",
                 true,
@@ -1398,8 +1474,8 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "resolve_l3_action",
                 "Sign L3 action resolution (APPROVE/APPROVE_EDITED/REJECT)",
                 "l3",
-                "F1D",
-                "planned",
+                "F1B",
+                "implemented",
                 true,
                 vec![
                     path_param("action_id", "L3 action identifier"),
@@ -1419,8 +1495,8 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "respond_l3_inquiry",
                 "Submit signed L3 INQUIRY answer (WAITING_DATA -> PENDING_REVIEW)",
                 "l3",
-                "F1D",
-                "planned",
+                "F1B",
+                "implemented",
                 true,
                 vec![
                     path_param("action_id", "L3 action identifier"),
@@ -1440,8 +1516,8 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "reconcile_l3_action",
                 "Reconcile UNKNOWN_EXTERNAL_OUTCOME with signed ES256 attestation",
                 "l3",
-                "F1D",
-                "planned",
+                "F1B",
+                "implemented",
                 true,
                 vec![
                     path_param("action_id", "L3 action identifier"),
@@ -1653,6 +1729,11 @@ pub fn build_openapi_v1_spec() -> OpenApi {
         .components(Some(build_components()))
         .paths(build_paths())
         .build()
+}
+
+/// Compatibility alias for [`build_openapi_v1_spec`].
+pub fn generate_openapi_spec() -> OpenApi {
+    build_openapi_v1_spec()
 }
 
 fn canonicalize_json(value: Value) -> Value {

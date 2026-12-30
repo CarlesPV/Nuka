@@ -10,6 +10,7 @@ use crate::{DataClassification, DomainError, LanguageCode, TaintState};
 use regex::RegexBuilder;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use unicode_normalization::UnicodeNormalization;
 
 /// Runtime deployment profile governing offline CRL trust requirements.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -199,6 +200,7 @@ pub enum L3ActionStatus {
     Executed,
     ReconciledNotExecuted,
     Rejected,
+    Expired,
 }
 
 /// L3 user decision recorded after hardware `ES256` verification.
@@ -408,6 +410,25 @@ fn header_injection_regex() -> &'static regex::Regex {
     })
 }
 
+fn normalize_for_edit_security(s: &str) -> String {
+    let stripped: String = s
+        .chars()
+        .filter(|ch| !crate::barrier1::is_forbidden_invisible(*ch))
+        .map(|ch| match ch {
+            '\u{0085}' | '\u{2028}' | '\u{2029}' => '\n',
+            other => other,
+        })
+        .collect();
+    stripped
+        .nfkc()
+        .filter(|ch| !crate::barrier1::is_forbidden_invisible(*ch))
+        .map(|ch| match ch {
+            '\u{0085}' | '\u{2028}' | '\u{2029}' => '\n',
+            other => other,
+        })
+        .collect()
+}
+
 fn contains_header_injection(s: &str) -> bool {
     if s.contains('\r') || s.contains("\n\n") {
         return true;
@@ -521,21 +542,25 @@ pub fn validate_approve_edited_patch(
                         });
                     }
                 }
-                // Rule 9b (ALL tools): CRLF/header injection and dangerous URIs
-                if contains_header_injection(s) {
+                let normalized = normalize_for_edit_security(s);
+                // Rule 9b (ALL tools): CRLF/header injection and dangerous URIs (raw + normalized)
+                if contains_header_injection(s) || contains_header_injection(&normalized) {
                     return Err(DomainError::UnprocessableEdit {
                         code: "CRLF_INJECTION",
                         reason: format!("field `{key}` contains forbidden CRLF/header injection"),
                     });
                 }
-                if contains_dangerous_uri_token(s) {
+                if contains_dangerous_uri_token(s) || contains_dangerous_uri_token(&normalized) {
                     return Err(DomainError::UnprocessableEdit {
                         code: "DANGEROUS_URI",
                         reason: format!("field `{key}` contains a forbidden URI scheme"),
                     });
                 }
-                // Rule 9a (egress tools ONLY): PII rejection
-                if enforce_pii && scrub_pii(s, custom_pii_terms).has_pii() {
+                // Rule 9a (egress tools ONLY): PII rejection (raw + normalized)
+                if enforce_pii
+                    && (scrub_pii(s, custom_pii_terms).has_pii()
+                        || scrub_pii(&normalized, custom_pii_terms).has_pii())
+                {
                     return Err(DomainError::UnprocessableEdit {
                         code: "PII_EGRESS_BLOCKED",
                         reason: format!(
@@ -691,5 +716,59 @@ mod tests {
         let benign = json!({"body": "Line one.\nLine two."});
         let sha_ok = sha256_jcs_no_float_hex(&merge_rfc7396(&orig, &benign).unwrap()).unwrap();
         assert!(validate_approve_edited_patch(&orig, &benign, &policy, &sha_ok, &[]).is_ok());
+
+        // Gate 3A HIGH-1: invisible chars, NFKC fullwidth schemes, and Unicode line separators
+        for obfuscated in [
+            "java\u{200B}script:alert(1)",
+            "\u{FF4A}avascript:alert(1)",
+            "line1\u{2028}X-Injected: 1",
+            "line1\u{2029}Bcc: evil@attacker.test",
+            "line1\u{0085}X-Injected: 1",
+        ] {
+            let patch = json!({"body": obfuscated});
+            let sha = sha256_jcs_no_float_hex(&merge_rfc7396(&orig, &patch).unwrap()).unwrap();
+            assert!(
+                matches!(
+                    validate_approve_edited_patch(&orig, &patch, &policy, &sha, &[]),
+                    Err(DomainError::UnprocessableEdit { .. })
+                ),
+                "expected UnprocessableEdit for {obfuscated:?}"
+            );
+        }
+
+        // Egress tool rejects invisible-char PII smuggling (email + IBAN).
+        let mut search_fields = BTreeMap::new();
+        search_fields.insert(
+            "query".to_owned(),
+            EditableFieldSpec {
+                field_type: FieldType::String,
+                max_len: Some(256),
+                pattern: None,
+            },
+        );
+        let search_policy = EditableFieldsPolicy {
+            tool_name: "pack-search.query".to_owned(),
+            editable_fields: search_fields,
+            immutable_fields: vec![],
+        };
+        let search_orig = json!({"query": "rust"});
+        for pii_bypass in [
+            "user\u{200B}@example.com",
+            "ES91\u{200B}21000418450200051332",
+        ] {
+            let patch = json!({"query": pii_bypass});
+            let sha =
+                sha256_jcs_no_float_hex(&merge_rfc7396(&search_orig, &patch).unwrap()).unwrap();
+            assert!(
+                matches!(
+                    validate_approve_edited_patch(&search_orig, &patch, &search_policy, &sha, &[]),
+                    Err(DomainError::UnprocessableEdit {
+                        code: "PII_EGRESS_BLOCKED",
+                        ..
+                    })
+                ),
+                "expected PII_EGRESS_BLOCKED for {pii_bypass:?}"
+            );
+        }
     }
 }

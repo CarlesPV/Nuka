@@ -311,4 +311,145 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get devicesErrorSignerUnavailable =>
       'Secure device key storage is unavailable on this platform.';
+
+  @override
+  String get approvalsTitle => 'Pending approvals';
+
+  @override
+  String get approvalsSubtitle =>
+      'Review each sensitive action carefully before signing it with your device.';
+
+  @override
+  String get approvalsRefreshTooltip => 'Refresh inbox';
+
+  @override
+  String get approvalsStatusPending => 'Pending review';
+
+  @override
+  String get approvalsStatusWaitingData => 'Waiting for data';
+
+  @override
+  String get approvalsStatusUnknownOutcome => 'Unknown outcome';
+
+  @override
+  String get approvalsStatusExecuting => 'Executing';
+
+  @override
+  String get approvalsStatusExecuted => 'Executed';
+
+  @override
+  String get approvalsStatusRejected => 'Rejected';
+
+  @override
+  String get approvalsStatusReconciledNotExecuted => 'Confirmed not executed';
+
+  @override
+  String get approvalsApproveAction => 'Approve';
+
+  @override
+  String get approvalsApproveEditedAction => 'Approve with edits';
+
+  @override
+  String get approvalsRejectAction => 'Reject';
+
+  @override
+  String get approvalsTaintedNotice => 'Includes protected external content.';
+
+  @override
+  String get approvalsClassificationLabel => 'Classification';
+
+  @override
+  String get approvalsTargetLabel => 'Target';
+
+  @override
+  String get approvalsPunycodeWarning =>
+      'Security warning: target uses Punycode characters or does not match the displayed label.';
+
+  @override
+  String get approvalsIntegrityMismatchError =>
+      'Security warning: payload integrity hash does not match. Approval is disabled.';
+
+  @override
+  String get approvalsEditableFieldsTitle => 'Editable fields';
+
+  @override
+  String get approvalsInquiryPromptLabel => 'Pending question';
+
+  @override
+  String get approvalsInquiryInputLabel => 'Your answer';
+
+  @override
+  String get approvalsInquiryInputHint => 'Enter clarification to continue';
+
+  @override
+  String get approvalsInquirySubmitAction => 'Send answer';
+
+  @override
+  String get approvalsUnknownOutcomeWarning =>
+      'We could not confirm whether this action completed externally. Nuka will not retry it automatically.';
+
+  @override
+  String get approvalsEvidenceNoteLabel =>
+      'Verification note without personal data (optional)';
+
+  @override
+  String get approvalsEvidenceNoteHint => 'E.g., checked sent folder';
+
+  @override
+  String get approvalsReconcileExecutedAction => 'Confirm executed';
+
+  @override
+  String get approvalsReconcileNotExecutedAction => 'Confirm not executed';
+
+  @override
+  String get approvalsErrorIntegrityMismatch =>
+      'Integrity verification failed. No signature was sent.';
+
+  @override
+  String get approvalsErrorUnprocessableEdit =>
+      'The requested edit is not allowed. Check the edited fields.';
+
+  @override
+  String get approvalsErrorUnauthorized =>
+      'Authorization failed. Check your session or device.';
+
+  @override
+  String get approvalsErrorConflict =>
+      'The action state changed. Refresh the inbox.';
+
+  @override
+  String get approvalsErrorRateLimited =>
+      'Too many attempts. Please wait a moment and try again.';
+
+  @override
+  String get approvalsErrorSignerUnavailable =>
+      'Secure device key storage is unavailable on this platform.';
+
+  @override
+  String get approvalsErrorSessionRequired =>
+      'Pair and authenticate this device before signing.';
+
+  @override
+  String get approvalsErrorInvalidState =>
+      'This action no longer accepts this operation.';
+
+  @override
+  String get approvalsErrorInvalidInput =>
+      'Enter a valid answer before continuing.';
+
+  @override
+  String get approvalsErrorNetworkOrServer =>
+      'Unable to complete the request with the server.';
+
+  @override
+  String get approvalsTechActionId => 'Action ID';
+
+  @override
+  String get approvalsTechToolName => 'Tool';
+
+  @override
+  String get approvalsTechOriginalHash => 'Original SHA-256 hash';
+
+  @override
+  String get approvalsTechExpiresAt => 'Expires';
 }

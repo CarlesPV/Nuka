@@ -778,6 +778,90 @@ class HttpNukaApiClient {
     return AiAbuseReportResponseDto.fromJson(json);
   }
 
+  /// Registers or updates the device's blind push endpoint (`PUT /api/v1/devices/{id}/push-endpoint`).
+  Future<GenericOkResponseDto> registerPushEndpoint(
+    String deviceId,
+    DevicePushEndpointRequestDto request, {
+    String? idempotencyKey,
+  }) async {
+    _validatePathSegmentId(deviceId, 'deviceId');
+    final json = await _requestJson(
+      method: 'PUT',
+      path: '/api/v1/devices/${Uri.encodeComponent(deviceId)}/push-endpoint',
+      body: request.toJson(),
+      idempotencyKey: idempotencyKey,
+    );
+    return GenericOkResponseDto.fromJson(json);
+  }
+
+  /// Lists L3 HITL approval inbox actions (`GET /api/v1/l3/actions`).
+  Future<L3ActionListResponseDto> listL3Actions({
+    String? status,
+    String? cursor,
+    int? limit,
+  }) async {
+    final query = <String, String>{
+      'status': ?status,
+      'cursor': ?cursor,
+      if (limit != null) 'limit': '$limit',
+    };
+    final json = await _requestJson(
+      method: 'GET',
+      path: '/api/v1/l3/actions',
+      queryParameters: query,
+    );
+    return L3ActionListResponseDto.fromJson(json);
+  }
+
+  /// Resolves an L3 action with signed decision (`POST /api/v1/l3/actions/{action_id}/resolve`).
+  Future<L3ActionStatusResponseDto> resolveL3Action(
+    String actionId,
+    L3ResolveRequestDto request, {
+    String? idempotencyKey,
+  }) async {
+    _validatePathSegmentId(actionId, 'actionId');
+    final json = await _requestJson(
+      method: 'POST',
+      path: '/api/v1/l3/actions/${Uri.encodeComponent(actionId)}/resolve',
+      body: request.toJson(),
+      idempotencyKey: idempotencyKey,
+    );
+    return L3ActionStatusResponseDto.fromJson(json);
+  }
+
+  /// Submits a signed L3 inquiry response (`POST /api/v1/l3/actions/{action_id}/inquiry-response`).
+  Future<L3ActionStatusResponseDto> respondL3Inquiry(
+    String actionId,
+    L3InquiryResponseRequestDto request, {
+    String? idempotencyKey,
+  }) async {
+    _validatePathSegmentId(actionId, 'actionId');
+    final json = await _requestJson(
+      method: 'POST',
+      path:
+          '/api/v1/l3/actions/${Uri.encodeComponent(actionId)}/inquiry-response',
+      body: request.toJson(),
+      idempotencyKey: idempotencyKey,
+    );
+    return L3ActionStatusResponseDto.fromJson(json);
+  }
+
+  /// Reconciles an UNKNOWN_EXTERNAL_OUTCOME L3 action (`POST /api/v1/l3/actions/{action_id}/reconcile`).
+  Future<L3ActionStatusResponseDto> reconcileL3Action(
+    String actionId,
+    L3ReconcileRequestDto request, {
+    String? idempotencyKey,
+  }) async {
+    _validatePathSegmentId(actionId, 'actionId');
+    final json = await _requestJson(
+      method: 'POST',
+      path: '/api/v1/l3/actions/${Uri.encodeComponent(actionId)}/reconcile',
+      body: request.toJson(),
+      idempotencyKey: idempotencyKey,
+    );
+    return L3ActionStatusResponseDto.fromJson(json);
+  }
+
   Future<WsTicketResponseDto> issueWsTicket({String? idempotencyKey}) async {
     final json = await _requestJson(
       method: 'POST',

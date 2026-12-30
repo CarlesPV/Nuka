@@ -10,7 +10,7 @@ use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, State};
 use axum::http::{Response, StatusCode};
 use axum::middleware;
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use nuka_adapters_sqlcipher::migrations::verify_schema_version_skew;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -33,6 +33,10 @@ use crate::http::chat::{
 };
 #[cfg(feature = "eval-harness")]
 use crate::http::eval_harness::{handle_eval_agent_turn, handle_eval_chat_completions};
+use crate::http::l3::{
+    handle_list_l3_actions, handle_put_device_push_endpoint, handle_reconcile_l3_action,
+    handle_resolve_l3_action, handle_respond_l3_inquiry,
+};
 use crate::http::metrics::{
     handle_get_metrics, metrics_http_middleware, tag_matched_route_middleware,
 };
@@ -186,6 +190,23 @@ pub fn build_server_router(state: Arc<AuditHttpState>) -> Router {
         )
         .route("/api/v1/devices", get(handle_list_devices))
         .route("/api/v1/devices/{id}/revoke", post(handle_revoke_device))
+        .route(
+            "/api/v1/devices/{id}/push-endpoint",
+            put(handle_put_device_push_endpoint),
+        )
+        .route("/api/v1/l3/actions", get(handle_list_l3_actions))
+        .route(
+            "/api/v1/l3/actions/{action_id}/resolve",
+            post(handle_resolve_l3_action),
+        )
+        .route(
+            "/api/v1/l3/actions/{action_id}/inquiry-response",
+            post(handle_respond_l3_inquiry),
+        )
+        .route(
+            "/api/v1/l3/actions/{action_id}/reconcile",
+            post(handle_reconcile_l3_action),
+        )
         .route("/api/v1/auth/refresh", post(handle_auth_refresh))
         .route("/api/v1/ws/ticket", post(handle_issue_ws_ticket))
         .route("/api/v1/ws", get(handle_ws_upgrade))

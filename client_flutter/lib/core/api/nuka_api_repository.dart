@@ -2,11 +2,14 @@
 // in-memory implementations for offline development and widget testing.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nuka_client/core/api/api_v1_models.dart';
 import 'package:nuka_client/core/api/nuka_api_client.dart';
+import 'package:nuka_client/core/security/l3_crypto.dart';
 import 'package:nuka_client/core/security/session_config.dart';
+import 'package:nuka_client/core/security/sha256.dart';
 
 abstract interface class NukaApiRepository {
   Future<CapabilitiesResponseDto> getCapabilities();
@@ -52,6 +55,27 @@ abstract interface class NukaApiRepository {
     String? note0Pii,
     String? traceIdRef,
   });
+  Future<L3ActionListResponseDto> listL3Actions({
+    String? status,
+    String? cursor,
+    int? limit,
+  });
+  Future<L3ActionStatusResponseDto> resolveL3Action(
+    String actionId,
+    L3ResolveRequestDto request,
+  );
+  Future<L3ActionStatusResponseDto> respondL3Inquiry(
+    String actionId,
+    L3InquiryResponseRequestDto request,
+  );
+  Future<L3ActionStatusResponseDto> reconcileL3Action(
+    String actionId,
+    L3ReconcileRequestDto request,
+  );
+  Future<GenericOkResponseDto> registerPushEndpoint(
+    String deviceId,
+    DevicePushEndpointRequestDto request,
+  );
   Future<NukaChatWebSocketSession> openChatWebSocket();
   Stream<Map<String, dynamic>> streamChat({
     required String conversationId,
@@ -181,6 +205,42 @@ class HttpNukaApiRepository implements NukaApiRepository {
       );
 
   @override
+  Future<L3ActionListResponseDto> listL3Actions({
+    String? status,
+    String? cursor,
+    int? limit,
+  }) =>
+      _client.listL3Actions(status: status, cursor: cursor, limit: limit);
+
+  @override
+  Future<L3ActionStatusResponseDto> resolveL3Action(
+    String actionId,
+    L3ResolveRequestDto request,
+  ) =>
+      _client.resolveL3Action(actionId, request);
+
+  @override
+  Future<L3ActionStatusResponseDto> respondL3Inquiry(
+    String actionId,
+    L3InquiryResponseRequestDto request,
+  ) =>
+      _client.respondL3Inquiry(actionId, request);
+
+  @override
+  Future<L3ActionStatusResponseDto> reconcileL3Action(
+    String actionId,
+    L3ReconcileRequestDto request,
+  ) =>
+      _client.reconcileL3Action(actionId, request);
+
+  @override
+  Future<GenericOkResponseDto> registerPushEndpoint(
+    String deviceId,
+    DevicePushEndpointRequestDto request,
+  ) =>
+      _client.registerPushEndpoint(deviceId, request);
+
+  @override
   Future<NukaChatWebSocketSession> openChatWebSocket() =>
       _client.openChatWebSocket();
 
@@ -237,6 +297,7 @@ class InMemoryNukaApiRepository implements NukaApiRepository {
     List<MemorySummaryDto>? initialMemories,
     List<String>? initialRules,
     List<DeviceSummaryDto>? initialDevices,
+    List<L3ActionSummaryDto>? initialL3Actions,
   })  : _conversations = List<ConversationSummaryDto>.from(
           initialConversations ?? const <ConversationSummaryDto>[],
         ),
@@ -251,6 +312,9 @@ class InMemoryNukaApiRepository implements NukaApiRepository {
         _rules = List<String>.from(initialRules ?? const <String>[]),
         _devices = List<DeviceSummaryDto>.from(
           initialDevices ?? const <DeviceSummaryDto>[],
+        ),
+        _l3Actions = List<L3ActionSummaryDto>.from(
+          initialL3Actions ?? const <L3ActionSummaryDto>[],
         );
 
   final String cannedAssistantResponse;
@@ -261,6 +325,9 @@ class InMemoryNukaApiRepository implements NukaApiRepository {
   final List<MemorySummaryDto> _memories;
   final List<String> _rules;
   final List<DeviceSummaryDto> _devices;
+  final List<L3ActionSummaryDto> _l3Actions;
+  final Map<String, DevicePushEndpointRequestDto> _pushEndpoints =
+      <String, DevicePushEndpointRequestDto>{};
   int _authEpoch = 1;
 
   final List<AiAbuseReportRequestDto> submittedReports =
@@ -582,6 +649,169 @@ class InMemoryNukaApiRepository implements NukaApiRepository {
       status: 'accepted',
     );
   }
+
+  @override
+  Future<L3ActionListResponseDto> listL3Actions({
+    String? status,
+    String? cursor,
+    int? limit,
+  }) async {
+    final filtered = status == null
+        ? _l3Actions
+        : _l3Actions.where((a) => a.status == status).toList(growable: false);
+    final bounded = (limit != null && limit >= 0 && limit < filtered.length)
+        ? filtered.sublist(0, limit)
+        : filtered;
+    return L3ActionListResponseDto(
+      v: 1,
+      actions: List<L3ActionSummaryDto>.unmodifiable(bounded),
+    );
+  }
+
+  @override
+  Future<L3ActionStatusResponseDto> resolveL3Action(
+    String actionId,
+    L3ResolveRequestDto request,
+  ) async {
+    final idx = _l3Actions.indexWhere((a) => a.actionId == actionId);
+    if (idx < 0) {
+      throw const NukaApiException(
+        statusCode: 404,
+        message: 'L3 action not found',
+      );
+    }
+    final existing = _l3Actions[idx];
+    if (existing.status != 'PENDING_REVIEW') {
+      throw const NukaApiException(
+        statusCode: 409,
+        message: 'L3 action is not in PENDING_REVIEW state',
+      );
+    }
+    if (existing.challengeNonce != request.challengeNonce) {
+      throw const NukaApiException(
+        statusCode: 409,
+        message: 'Challenge nonce mismatch',
+      );
+    }
+    if (request.editedPatchJson != null) {
+      try {
+        L3Crypto.decodeStrictNoFloatJsonObject(request.editedPatchJson!);
+      } on FormatException {
+        throw const NukaApiException(
+          statusCode: 422,
+          message: 'Unprocessable edited patch JSON',
+        );
+      }
+    }
+    final nextStatus = switch (request.decision) {
+      'APPROVE' || 'APPROVE_EDITED' => 'EXECUTING_L3',
+      'REJECT' => 'REJECTED',
+      _ => throw const NukaApiException(
+          statusCode: 422,
+          message: 'Unsupported L3 decision',
+        ),
+    };
+    _l3Actions[idx] = existing.copyWith(status: nextStatus);
+    return L3ActionStatusResponseDto(
+      v: 1,
+      actionId: actionId,
+      status: nextStatus,
+      traceId: 'trc_inmem_${_nextId++}',
+    );
+  }
+
+  @override
+  Future<L3ActionStatusResponseDto> respondL3Inquiry(
+    String actionId,
+    L3InquiryResponseRequestDto request,
+  ) async {
+    final idx = _l3Actions.indexWhere((a) => a.actionId == actionId);
+    if (idx < 0) {
+      throw const NukaApiException(
+        statusCode: 404,
+        message: 'L3 action not found',
+      );
+    }
+    final existing = _l3Actions[idx];
+    if (existing.status != 'WAITING_DATA') {
+      throw const NukaApiException(
+        statusCode: 409,
+        message: 'L3 action is not in WAITING_DATA state',
+      );
+    }
+    if (existing.challengeNonce != request.challengeNonce) {
+      throw const NukaApiException(
+        statusCode: 409,
+        message: 'Challenge nonce mismatch',
+      );
+    }
+    final rotatedNonce = base64Encode(
+      NukaSha256.digest(
+        Uint8List.fromList(
+          utf8.encode('${existing.challengeNonce}:rotated:${_nextId++}'),
+        ),
+      ),
+    );
+    _l3Actions[idx] = existing.copyWith(
+      status: 'PENDING_REVIEW',
+      challengeNonce: rotatedNonce,
+    );
+    return L3ActionStatusResponseDto(
+      v: 1,
+      actionId: actionId,
+      status: 'PENDING_REVIEW',
+      traceId: 'trc_inmem_${_nextId++}',
+    );
+  }
+
+  @override
+  Future<L3ActionStatusResponseDto> reconcileL3Action(
+    String actionId,
+    L3ReconcileRequestDto request,
+  ) async {
+    final idx = _l3Actions.indexWhere((a) => a.actionId == actionId);
+    if (idx < 0) {
+      throw const NukaApiException(
+        statusCode: 404,
+        message: 'L3 action not found',
+      );
+    }
+    final existing = _l3Actions[idx];
+    if (existing.status != 'UNKNOWN_EXTERNAL_OUTCOME') {
+      throw const NukaApiException(
+        statusCode: 409,
+        message: 'L3 action is not in UNKNOWN_EXTERNAL_OUTCOME state',
+      );
+    }
+    final nextStatus = switch (request.reconciledOutcome) {
+      'CONFIRMED_EXECUTED' => 'EXECUTED',
+      'CONFIRMED_NOT_EXECUTED' => 'RECONCILED_NOT_EXECUTED',
+      _ => throw const NukaApiException(
+          statusCode: 422,
+          message: 'Unsupported reconciled outcome',
+        ),
+    };
+    _l3Actions[idx] = existing.copyWith(status: nextStatus);
+    return L3ActionStatusResponseDto(
+      v: 1,
+      actionId: actionId,
+      status: nextStatus,
+      traceId: 'trc_inmem_${_nextId++}',
+    );
+  }
+
+  @override
+  Future<GenericOkResponseDto> registerPushEndpoint(
+    String deviceId,
+    DevicePushEndpointRequestDto request,
+  ) async {
+    _pushEndpoints[deviceId] = request;
+    return const GenericOkResponseDto(v: 1, status: 'ok');
+  }
+
+  /// Returns the last registered push endpoint for [deviceId] (tests/previews).
+  DevicePushEndpointRequestDto? registeredPushEndpointFor(String deviceId) =>
+      _pushEndpoints[deviceId];
 
   @override
   Future<NukaChatWebSocketSession> openChatWebSocket() async {

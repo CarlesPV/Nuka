@@ -517,6 +517,29 @@
         ],
         "type": "object"
       },
+      "DevicePushEndpointRequest": {
+        "additionalProperties": false,
+        "description": "Request payload for `PUT /api/v1/devices/{id}/push-endpoint`.",
+        "properties": {
+          "endpoint_url": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "v": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "v",
+          "provider",
+          "endpoint_url"
+        ],
+        "type": "object"
+      },
       "DeviceRevokeRequest": {
         "additionalProperties": false,
         "description": "Device revocation request (`POST /api/v1/devices/{id}/revoke`).",
@@ -854,6 +877,36 @@
           "action_id": {
             "type": "string"
           },
+          "challenge_nonce": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "execution_lease_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_idempotency_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reconciled_outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "status": {
             "type": "string"
           },
@@ -881,17 +934,131 @@
           "action_id": {
             "type": "string"
           },
+          "ai_inquiry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "canonical_args_json": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "challenge_nonce": {
             "type": "string"
           },
           "created_at": {
             "type": "string"
           },
+          "data_classification": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "editable_fields_json": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effective_canonical_args_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "execution_lease_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "external_idempotency_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inquiry_response": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_tainted": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "original_canonical_args_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reconciled_outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "risk_level": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "server_now": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_module": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "status": {
             "type": "string"
           },
+          "target_ascii_punycode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_display": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "tool_name": {
             "type": "string"
+          },
+          "wake_id": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -1000,6 +1167,20 @@
           "edited_patch_json": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "effective_canonical_args_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lease_secs": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
               "null"
             ]
           },
@@ -3165,6 +3346,105 @@
         "x-nuka-status": "implemented"
       }
     },
+    "/api/v1/devices/{id}/push-endpoint": {
+      "put": {
+        "operationId": "update_device_push_endpoint",
+        "parameters": [
+          {
+            "description": "Device identifier",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevicePushEndpointRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericOkResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Bad Request (RFC 9457)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Unauthorized (RFC 9457)"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Forbidden (RFC 9457)"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Too Many Requests (RFC 9457)"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Service Unavailable (RFC 9457)"
+          }
+        },
+        "security": [
+          {
+            "bearer_paseto": []
+          }
+        ],
+        "summary": "Register encrypted UnifiedPush/ntfy endpoint URL for blind wakes",
+        "tags": [
+          "devices"
+        ],
+        "x-nuka-phase": "F1B",
+        "x-nuka-status": "implemented"
+      }
+    },
     "/api/v1/devices/{id}/revoke": {
       "post": {
         "operationId": "revoke_device",
@@ -3504,6 +3784,15 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "description": "Optional L3 action status filter",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3577,8 +3866,8 @@
         "tags": [
           "l3"
         ],
-        "x-nuka-phase": "F1D",
-        "x-nuka-status": "planned"
+        "x-nuka-phase": "F1B",
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/l3/actions/{action_id}/inquiry-response": {
@@ -3685,8 +3974,8 @@
         "tags": [
           "l3"
         ],
-        "x-nuka-phase": "F1D",
-        "x-nuka-status": "planned"
+        "x-nuka-phase": "F1B",
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/l3/actions/{action_id}/reconcile": {
@@ -3793,8 +4082,8 @@
         "tags": [
           "l3"
         ],
-        "x-nuka-phase": "F1D",
-        "x-nuka-status": "planned"
+        "x-nuka-phase": "F1B",
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/l3/actions/{action_id}/resolve": {
@@ -3901,8 +4190,8 @@
         "tags": [
           "l3"
         ],
-        "x-nuka-phase": "F1D",
-        "x-nuka-status": "planned"
+        "x-nuka-phase": "F1B",
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/meetings/consent": {
