@@ -11,6 +11,7 @@ pub mod chat_store;
 pub mod device_store;
 pub mod error;
 pub mod ffi;
+pub mod l3_store;
 pub mod migrations;
 pub mod nukt_store;
 pub mod pool;

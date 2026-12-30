@@ -299,6 +299,7 @@ async fn run_ws_session(mut socket: WebSocket, state: Arc<AuditHttpState>) {
     };
     // Subscribe BEFORE checking revocation cache so no notice can slip between check and loop.
     let mut rev_rx = state.subscribe_revocations();
+    let mut l3_rx = state.subscribe_l3_events();
     if ticket_rec.tenant_id != state.tenant_id || !verify_ticket_revocation(&state, &ticket_rec) {
         send_close(&mut socket, WS_CLOSE_POLICY_VIOLATION, "access revoked").await;
         return;
@@ -315,7 +316,7 @@ async fn run_ws_session(mut socket: WebSocket, state: Arc<AuditHttpState>) {
 
     let mut seq: u64 = 1;
 
-    // 2. Main message loop: react immediately to broadcast revocations and re-check on frames.
+    // 2. Main message loop: react immediately to broadcast revocations, L3 events, and frames.
     loop {
         let incoming = tokio::select! {
             biased;
@@ -332,6 +333,35 @@ async fn run_ws_session(mut socket: WebSocket, state: Arc<AuditHttpState>) {
                         }
                         continue;
                     }
+                    _ => continue,
+                }
+            }
+            l3_evt = l3_rx.recv() => {
+                match l3_evt {
+                    Ok(notice)
+                        if notice.tenant_id == ticket_rec.tenant_id
+                            && notice.owner_user_id == ticket_rec.user_id =>
+                    {
+                        if !verify_ticket_revocation(&state, &ticket_rec) {
+                            send_close(&mut socket, WS_CLOSE_POLICY_VIOLATION, "access revoked").await;
+                            break;
+                        }
+                        let s = next_seq(&mut seq);
+                        let mut frame = notice.payload;
+                        if let Some(obj) = frame.as_object_mut() {
+                            obj.entry("v").or_insert_with(|| json!(1));
+                            obj.entry("type").or_insert_with(|| json!(notice.event_name));
+                            obj.entry("event").or_insert_with(|| json!(notice.event_name));
+                            obj.entry("pending_l3_count")
+                                .or_insert_with(|| json!(notice.pending_l3_count));
+                            obj.insert("seq".to_owned(), json!(s));
+                        }
+                        if !send_json_frame(&mut socket, &frame).await {
+                            break;
+                        }
+                        continue;
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => continue,
                     _ => continue,
                 }
             }

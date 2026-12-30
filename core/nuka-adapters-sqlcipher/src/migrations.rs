@@ -53,6 +53,7 @@ pub struct StartupIntegrityReport {
     pub ephemeral_fts_ok: bool,
     pub recovered_spillover_committed: usize,
     pub recovered_spillover_aborted: usize,
+    pub recovered_l3_unknown_outcome: usize,
     pub orphan_consent_job_ids: Vec<String>,
 }
 
@@ -200,6 +201,9 @@ pub fn verify_startup_integrity(
         }
     }
 
+    let recovered_l3_unknown_outcome =
+        crate::l3_store::recover_all_executing_l3_in_conns(vault_conn, ephem_conn)?;
+
     Ok(StartupIntegrityReport {
         vault_triggers_ok,
         ephemeral_triggers_ok,
@@ -207,6 +211,7 @@ pub fn verify_startup_integrity(
         ephemeral_fts_ok,
         recovered_spillover_committed,
         recovered_spillover_aborted,
+        recovered_l3_unknown_outcome,
         orphan_consent_job_ids,
     })
 }

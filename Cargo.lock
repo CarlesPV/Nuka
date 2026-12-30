@@ -1509,9 +1509,16 @@ dependencies = [
 name = "nuka-adapters-push"
 version = "5.4.0"
 dependencies = [
+ "base64 0.23.1",
  "nuka-domain",
  "nuka-infra-common",
  "nuka-ports",
+ "ring",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
 ]
 
 [[package]]

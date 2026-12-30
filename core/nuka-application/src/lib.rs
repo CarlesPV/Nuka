@@ -5,6 +5,7 @@
 
 pub mod chat_service;
 pub mod context_budget;
+pub mod l3_service;
 pub mod rag_service;
 pub mod router;
 

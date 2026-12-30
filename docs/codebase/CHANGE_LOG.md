@@ -2,6 +2,21 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-30 - Phase 1B Step 2A: L3 HITL Approval Inbox, Self-Hosted UnifiedPush/ntfy Adapter & Flutter `approvals_inbox` (`feat/f1b-step2a-l3-push`)
+
+- **Requirements:** `RF-05`, `RF-11`, `RF-12`, `RF-17`, `RF-24`, `RNF-05`, `RNF-08`, `RNF-09`, `RNF-16`, `RHW-04`
+- **Summary:**
+  - Branched `feat/f1b-step2a-l3-push` from `develop@d249a8e` (uncommitted working tree awaiting user review before commit).
+  - `core/nuka-domain/`: added `L3ActionStatus::Expired` and NFKC + Barrier 1 invisible-character hardening in `autonomy.rs` / `markdown_ast.rs` (`91.54%` line cov).
+  - `core/nuka-infra-common/`: enforced strict IPv4-mapped IPv6 (`::ffff:0:0/96`) rejection across all 6 `SafeHttpProfile`s (`48` tests).
+  - `core/nuka-application/src/l3_service.rs`: implemented 14-field `nuka-l3-approval-v1\0`, 7-field `nuka-l3-inquiry-v1\0`, and 9-field `nuka-l3-reconcile-v1\0`, TTL caps, Barrier 1 on inquiry, RFC 7396/422 validation, and Punycode/confusable checks (`63` tests, `86.34%` line cov).
+  - `core/nuka-adapters-sqlcipher/`: added `l3_store.rs` (dual-DB `act_vlt_*`/`act_eph_*`, SQL pushdown cursor/status pagination), `recover_stale_executing_l3_leases` in `migrations.rs`, and encrypted `device_store` push endpoints (`71` tests + `2` nightly skipped, `84.49%` line cov).
+  - `core/nuka-adapters-push/`: implemented `NtfyPushAdapter`, `SafeHttpNtfyTransport`, opaque `wk_*` blind 0-PII wakes, `ntfy.sh` block, `100.64.0.0/10` CGNAT + IPv4-mapped IPv6 rejection, and anti-wake-storm deduplication & rate limiting (`21` tests, `84.71%` line cov).
+  - `core/nuka-server/`: added `http/l3.rs` (4 L3 routes) + `PUT /api/v1/devices/{id}/push-endpoint` (`36` total implemented OpenAPI HTTP ops), WS `L3_ACTION_REQUIRED`/`L3_INQUIRY_REQUIRED`/`L3_ACTION_UPDATED` broadcasts, and `RwLock` cross-DB revocation guard (`68` `sku-personal`, `69` `sku-b2b-f40`, `68` `sku-b2c-f4x`, `69` `eval-harness` tests, `76.79%` line cov, `18.85 MiB` idle `VmRSS <= 192 MiB`).
+  - `client_flutter/`: added `lib/core/security/l3_crypto.dart` (recursive-descent 0-float + duplicate-key JSON parser, byte-for-byte Rust JCS parity, `WakeDeduplicator`), 7 L3/push DTOs, `HttpNukaApiClient`/`InMemoryNukaApiRepository` L3 endpoints, `ApprovalsInboxPage`, and `ApprovalsController` (local SHA-256 verification fail-closed, Punycode/mismatch warnings, RFC 7396 typed edit fields, `INQUIRY`, `UNKNOWN_EXTERNAL_OUTCOME` reconcile, `FLAG_SECURE`, `137` symmetric ES/EN `.arb` keys; `113/113` tests, `86.41%` overall / `88.51%` `lib/core/` cov).
+- **Gate Status:** Gate 3A (`nuka-cybersecurity`) `PASS`. Gate 3B (`nuka-compliance-licensing`) `PASS`. Gate 4 (`nuka-qa-testing`) `PASS`. Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (strictly additive/non-breaking OpenAPI 3.1 update bringing implemented HTTP ops to `36`).
+
 ## 2026-12-30 - Phase 1B Step 1: Encrypted Hybrid RAG, `rag_ner_worker_py` UDS & Linux `SandboxRunner` (`feat/f1b-step1-rag-sandbox`)
 
 - **Requirements:** `RF-04`, `RF-09`, `RF-13`, `RNF-03`, `RNF-04`, `RNF-08`, `RNF-10`, `RNF-13`, `RNF-16`, `RLEG-01`, `RLEG-04`

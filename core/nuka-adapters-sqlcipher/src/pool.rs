@@ -596,6 +596,14 @@ impl DualStoragePool {
         f(conn)
     }
 
+    /// Executes a read closure on `nuka_ephemeral.db` (convenience wrapper over `with_ephemeral`).
+    pub fn read_ephemeral<F, T>(&self, f: F) -> Result<T, StorageError>
+    where
+        F: FnOnce(&Connection) -> Result<T, StorageError>,
+    {
+        self.with_ephemeral(f)
+    }
+
     /// Verifies triggers, FTS5 integrity, recovers pending spillover rows, and detects orphan consents.
     pub fn verify_startup_integrity(&self) -> Result<StartupIntegrityReport, StorageError> {
         let guard = self

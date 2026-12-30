@@ -14,10 +14,12 @@
 //! - Max 3 active sessions per device; oldest active sessions are revoked deterministically.
 //! - Zero wall-clock calls, zero SQL clock functions, zero `unwrap()`/`expect()`.
 
-use nuka_domain::DomainError;
+use std::collections::BTreeMap;
+
 use nuka_domain::autonomy::UserRole;
+use nuka_domain::{DomainError, ScopedUserCtx};
 use nuka_infra_common::crypto::aead::{
-    AadColumnContext, DekWrapContext, encrypt_column_aead, unwrap_dek,
+    AadColumnContext, DekWrapContext, decrypt_column_aead, encrypt_column_aead, unwrap_dek,
 };
 use nuka_infra_common::crypto::kdf::derive_app_aead_kek;
 use nuka_ports::Clock;
@@ -1199,5 +1201,227 @@ pub fn revoke_device_api(
 
             Ok(revoked_ids)
         })
+    })
+}
+
+const ALLOWED_PUSH_PROVIDERS: &[&str] = &["unifiedpush_ntfy"];
+const MAX_PUSH_ENDPOINT_URL_LEN: usize = 2048;
+
+fn load_aead_dek_by_version(
+    conn: &Connection,
+    tenant_id: &str,
+    app_aead_kek: &[u8; 32],
+    key_version: u32,
+) -> Result<Zeroizing<[u8; 32]>, StorageError> {
+    let wrapped: Vec<u8> = conn
+        .query_row(
+            "SELECT wrapped_dek_enc FROM tenant_keys
+             WHERE tenant_id = ?1 AND key_purpose = 'AEAD_DEK' AND key_version = ?2;",
+            params![tenant_id, i64::from(key_version)],
+            |r| r.get(0),
+        )
+        .optional()?
+        .ok_or_else(|| {
+            StorageError::Integrity(format!(
+                "missing AEAD_DEK for tenant `{tenant_id}` key_version {key_version}"
+            ))
+        })?;
+    let ctx = DekWrapContext {
+        tenant_id: tenant_id.to_owned(),
+        key_version,
+        key_purpose: "AEAD_DEK".to_owned(),
+    };
+    Ok(Zeroizing::new(unwrap_dek(app_aead_kek, &ctx, &wrapped)?))
+}
+
+/// Encrypts and persists a device's UnifiedPush (`unifiedpush_ntfy`) endpoint URL under the
+/// tenant's active `AEAD_DEK` with canonical `nuka-aad-v1\0` column AAD (`devices.push_endpoint_enc`)
+/// and a fresh 12-byte CSPRNG nonce. Emits a zero-PII `DEVICE_PUSH_ENDPOINT_UPDATED` audit event.
+pub fn update_device_push_endpoint(
+    pool: &DualStoragePool,
+    seed_512: &[u8; 64],
+    ctx: &ScopedUserCtx,
+    device_id: &str,
+    push_provider: &str,
+    push_endpoint_url: &str,
+    clock: &dyn Clock,
+) -> Result<(), StorageError> {
+    validate_non_empty_id(device_id, "device_id")?;
+    if !ALLOWED_PUSH_PROVIDERS.contains(&push_provider) {
+        return Err(StorageError::InvalidArgument(format!(
+            "unsupported push_provider `{push_provider}`"
+        )));
+    }
+    let endpoint_trimmed = push_endpoint_url.trim();
+    if endpoint_trimmed.is_empty() || endpoint_trimmed.len() > MAX_PUSH_ENDPOINT_URL_LEN {
+        return Err(StorageError::InvalidArgument(
+            "push_endpoint_url length must be 1..=2048 bytes".to_owned(),
+        ));
+    }
+
+    let tenant = ctx.tenant_id().as_str().to_owned();
+    let user = ctx.owner_user_id().as_str().to_owned();
+    let dev = device_id.to_owned();
+    let provider = push_provider.to_owned();
+    let endpoint = endpoint_trimmed.to_owned();
+    let now_ms = clock.now_unix_millis();
+    let now = format_rfc3339_utc(clock)?;
+    let app_aead_kek = Zeroizing::new(derive_app_aead_kek(seed_512, &tenant)?);
+    let seed_copy = Zeroizing::new(*seed_512);
+
+    pool.write_high_priority_sync(move |conn| {
+        let fixed_clock = nuka_ports::FakeClock::new(now_ms);
+        run_in_immediate_tx(conn, |c| {
+            let row_opt: Option<(i64, Vec<u8>)> = c
+                .query_row(
+                    "SELECT key_version, device_name_enc FROM devices
+                     WHERE tenant_id = ?1 AND user_id = ?2 AND id = ?3
+                       AND pairing_state = 'ACTIVE' AND revoked_at IS NULL;",
+                    params![tenant, user, dev],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            let Some((device_kv_raw, device_name_enc)) = row_opt else {
+                return Err(StorageError::Domain(DomainError::Forbidden(
+                    "device is not ACTIVE or not found for user in tenant".to_owned(),
+                )));
+            };
+            let device_kv = parse_key_version(device_kv_raw)?;
+            let (active_kv, active_dek) = load_active_aead_dek(c, &tenant, &app_aead_kek)?;
+
+            let updated_device_name_enc = if device_kv != active_kv {
+                let old_dek = load_aead_dek_by_version(c, &tenant, &app_aead_kek, device_kv)?;
+                let old_aad = AadColumnContext {
+                    tenant_id: tenant.clone(),
+                    table: "devices".to_owned(),
+                    row_id: dev.clone(),
+                    column: "device_name_enc".to_owned(),
+                    key_version: device_kv,
+                };
+                let pt = Zeroizing::new(decrypt_column_aead(&old_dek, &old_aad, &device_name_enc)?);
+                let new_nonce = random_nonce_12()?;
+                let new_aad = AadColumnContext {
+                    tenant_id: tenant.clone(),
+                    table: "devices".to_owned(),
+                    row_id: dev.clone(),
+                    column: "device_name_enc".to_owned(),
+                    key_version: active_kv,
+                };
+                encrypt_column_aead(&active_dek, &new_nonce, &new_aad, &pt)?
+            } else {
+                device_name_enc
+            };
+
+            let nonce = random_nonce_12()?;
+            let aad = AadColumnContext {
+                tenant_id: tenant.clone(),
+                table: "devices".to_owned(),
+                row_id: dev.clone(),
+                column: "push_endpoint_enc".to_owned(),
+                key_version: active_kv,
+            };
+            let push_endpoint_enc =
+                encrypt_column_aead(&active_dek, &nonce, &aad, endpoint.as_bytes())?;
+
+            let updated = c.execute(
+                "UPDATE devices
+                 SET device_name_enc = ?1,
+                     push_provider = ?2,
+                     push_endpoint_enc = ?3,
+                     key_version = ?4,
+                     last_seen_at = ?5
+                 WHERE tenant_id = ?6 AND user_id = ?7 AND id = ?8
+                   AND pairing_state = 'ACTIVE' AND revoked_at IS NULL;",
+                params![
+                    updated_device_name_enc,
+                    provider,
+                    push_endpoint_enc,
+                    i64::from(active_kv),
+                    now,
+                    tenant,
+                    user,
+                    dev,
+                ],
+            )?;
+            if updated != 1 {
+                return Err(StorageError::Domain(DomainError::Forbidden(
+                    "device is not ACTIVE or was concurrently revoked".to_owned(),
+                )));
+            }
+
+            let meta = json!({
+                "device_id": dev,
+                "push_provider": provider,
+            })
+            .to_string();
+            append_typed_audit_event_in_conn(
+                c,
+                &tenant,
+                "DEVICE_PUSH_ENDPOINT_UPDATED",
+                Some("L2"),
+                &meta,
+                &seed_copy,
+                &fixed_clock,
+            )?;
+            Ok(())
+        })
+    })
+}
+
+/// Lists decrypted `(device_id, push_endpoint_url)` pairs strictly for `ACTIVE`, unrevoked
+/// devices belonging to `ctx` that have both `push_provider` and `push_endpoint_enc` set.
+pub fn list_active_user_push_endpoints(
+    pool: &DualStoragePool,
+    seed_512: &[u8; 64],
+    ctx: &ScopedUserCtx,
+) -> Result<Vec<(String, String)>, StorageError> {
+    let tenant = ctx.tenant_id().as_str().to_owned();
+    let user = ctx.owner_user_id().as_str().to_owned();
+    let app_aead_kek = Zeroizing::new(derive_app_aead_kek(seed_512, &tenant)?);
+
+    pool.read_vault_interactive(move |conn| {
+        let mut stmt = conn.prepare(
+            "SELECT id, push_endpoint_enc, key_version
+             FROM devices
+             WHERE tenant_id = ?1 AND user_id = ?2
+               AND pairing_state = 'ACTIVE'
+               AND revoked_at IS NULL
+               AND push_provider IS NOT NULL
+               AND push_endpoint_enc IS NOT NULL
+             ORDER BY id ASC;",
+        )?;
+        let rows: Vec<(String, Vec<u8>, i64)> = stmt
+            .query_map(params![tenant, user], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+
+        let mut dek_cache: BTreeMap<u32, Zeroizing<[u8; 32]>> = BTreeMap::new();
+        let mut out = Vec::with_capacity(rows.len());
+        for (dev_id, ct, kv_raw) in rows {
+            let kv = parse_key_version(kv_raw)?;
+            if let std::collections::btree_map::Entry::Vacant(e) = dek_cache.entry(kv) {
+                let dek = load_aead_dek_by_version(conn, &tenant, &app_aead_kek, kv)?;
+                e.insert(dek);
+            }
+            let dek = dek_cache
+                .get(&kv)
+                .ok_or_else(|| StorageError::Integrity("DEK cache lookup failed".to_owned()))?;
+            let aad = AadColumnContext {
+                tenant_id: tenant.clone(),
+                table: "devices".to_owned(),
+                row_id: dev_id.clone(),
+                column: "push_endpoint_enc".to_owned(),
+                key_version: kv,
+            };
+            let pt = Zeroizing::new(decrypt_column_aead(dek, &aad, &ct)?);
+            let url = std::str::from_utf8(&pt).map_err(|_| {
+                StorageError::Integrity(format!(
+                    "non-UTF-8 plaintext in devices.push_endpoint_enc for `{dev_id}`"
+                ))
+            })?;
+            out.push((dev_id, url.to_owned()));
+        }
+        Ok(out)
     })
 }

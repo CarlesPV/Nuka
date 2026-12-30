@@ -329,20 +329,6 @@ fn blocked_corporate_ipv6_nets() -> &'static Vec<Ipv6Net> {
     NETS.get_or_init(|| parse_v6_nets(BLOCKED_CORPORATE_IPV6_CIDRS))
 }
 
-fn cgnat_net() -> Ipv4Net {
-    Ipv4Net::from_str("100.64.0.0/10").expect("valid static CGNAT CIDR")
-}
-
-fn unmap_ipv4_mapped(ip: IpAddr) -> IpAddr {
-    match ip {
-        IpAddr::V6(v6) => v6
-            .to_ipv4_mapped()
-            .map(IpAddr::V4)
-            .unwrap_or(IpAddr::V6(v6)),
-        v4 => v4,
-    }
-}
-
 fn is_rfc1918_or_ula(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {
@@ -364,14 +350,24 @@ fn is_always_forbidden_for_corporate(ip: IpAddr) -> bool {
     }
 }
 
+fn cgnat_net() -> Ipv4Net {
+    Ipv4Net::from_str("100.64.0.0/10").expect("valid static CGNAT CIDR")
+}
+
 /// Validates a resolved IP and target port against the active `SafeHttpProfile`.
+/// Rejects all IPv4-mapped IPv6 addresses (`::ffff:0:0/96`) fail-closed across every profile.
 pub fn validate_ip_for_profile(
     ip: IpAddr,
     port: u16,
     cfg: &SafeHttpConfig,
 ) -> Result<(), SafeHttpError> {
     let profile = cfg.profile.as_str();
-    let normalized = unmap_ipv4_mapped(ip);
+    if let IpAddr::V6(v6) = ip
+        && v6.to_ipv4_mapped().is_some()
+    {
+        return Err(SafeHttpError::BlockedIp { ip, profile });
+    }
+    let normalized = ip;
 
     match cfg.profile {
         SafeHttpProfile::PublicStrict => {
@@ -1040,20 +1036,29 @@ mod tests {
     }
 
     #[test]
-    fn unmaps_ipv4_mapped_for_non_public_profiles() {
+    fn rejects_ipv4_mapped_for_all_profiles() {
         let wg = SafeHttpConfig::for_profile(SafeHttpProfile::WgInternalPinned);
-        assert!(
-            validate_ip_for_profile(IpAddr::from_str("::ffff:100.64.0.5").unwrap(), 8444, &wg)
-                .is_ok()
-        );
+        assert!(matches!(
+            validate_ip_for_profile(IpAddr::from_str("::ffff:100.64.0.5").unwrap(), 8444, &wg),
+            Err(SafeHttpError::BlockedIp { .. })
+        ));
         let ha = SafeHttpConfig::for_profile(SafeHttpProfile::LanHa);
-        assert!(
+        assert!(matches!(
             validate_ip_for_profile(
                 IpAddr::from_str("::ffff:169.254.169.254").unwrap(),
                 8123,
                 &ha
-            )
-            .is_err()
-        );
+            ),
+            Err(SafeHttpError::BlockedIp { .. })
+        ));
+        assert!(matches!(
+            validate_ip_for_profile(IpAddr::from_str("::ffff:192.168.1.50").unwrap(), 8123, &ha),
+            Err(SafeHttpError::BlockedIp { .. })
+        ));
+        let sx = SafeHttpConfig::for_profile(SafeHttpProfile::LoopbackSearxng);
+        assert!(matches!(
+            validate_ip_for_profile(IpAddr::from_str("::ffff:127.0.0.1").unwrap(), 8888, &sx),
+            Err(SafeHttpError::BlockedIp { .. })
+        ));
     }
 }

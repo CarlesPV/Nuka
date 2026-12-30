@@ -6,7 +6,7 @@ use crate::DomainError;
 use regex::Regex;
 use unicode_normalization::UnicodeNormalization;
 
-fn is_forbidden_invisible(ch: char) -> bool {
+pub(crate) fn is_forbidden_invisible(ch: char) -> bool {
     matches!(
         ch,
         '\u{00AD}'

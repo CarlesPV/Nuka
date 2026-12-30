@@ -314,4 +314,148 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get devicesErrorSignerUnavailable =>
       'El almacenamiento seguro de claves no está disponible en esta plataforma.';
+
+  @override
+  String get approvalsTitle => 'Aprobaciones pendientes';
+
+  @override
+  String get approvalsSubtitle =>
+      'Revisa con cuidado cada acción sensible antes de firmarla con tu dispositivo.';
+
+  @override
+  String get approvalsRefreshTooltip => 'Actualizar bandeja';
+
+  @override
+  String get approvalsStatusPending => 'Pendiente de revisión';
+
+  @override
+  String get approvalsStatusWaitingData => 'Faltan datos';
+
+  @override
+  String get approvalsStatusUnknownOutcome => 'Resultado desconocido';
+
+  @override
+  String get approvalsStatusExecuting => 'En ejecución';
+
+  @override
+  String get approvalsStatusExecuted => 'Ejecutada';
+
+  @override
+  String get approvalsStatusRejected => 'Rechazada';
+
+  @override
+  String get approvalsStatusReconciledNotExecuted =>
+      'Confirmada como no ejecutada';
+
+  @override
+  String get approvalsApproveAction => 'Aprobar';
+
+  @override
+  String get approvalsApproveEditedAction => 'Aprobar con cambios';
+
+  @override
+  String get approvalsRejectAction => 'Rechazar';
+
+  @override
+  String get approvalsTaintedNotice => 'Incluye contenido externo protegido.';
+
+  @override
+  String get approvalsClassificationLabel => 'Clasificación';
+
+  @override
+  String get approvalsTargetLabel => 'Destino';
+
+  @override
+  String get approvalsPunycodeWarning =>
+      'Aviso de seguridad: el destino usa caracteres especiales (Punycode) o no coincide con el texto visible.';
+
+  @override
+  String get approvalsIntegrityMismatchError =>
+      'Aviso de seguridad: la firma de integridad de los datos no coincide. Aprobar está desactivado.';
+
+  @override
+  String get approvalsEditableFieldsTitle => 'Campos editables';
+
+  @override
+  String get approvalsInquiryPromptLabel => 'Pregunta pendiente';
+
+  @override
+  String get approvalsInquiryInputLabel => 'Tu respuesta';
+
+  @override
+  String get approvalsInquiryInputHint =>
+      'Escribe la aclaración para continuar';
+
+  @override
+  String get approvalsInquirySubmitAction => 'Enviar respuesta';
+
+  @override
+  String get approvalsUnknownOutcomeWarning =>
+      'No pudimos confirmar si esta acción se completó fuera de Nuka. Nuka no la reintentará automáticamente.';
+
+  @override
+  String get approvalsEvidenceNoteLabel =>
+      'Nota de comprobación sin datos personales (opcional)';
+
+  @override
+  String get approvalsEvidenceNoteHint => 'Ej.: revisada bandeja de enviados';
+
+  @override
+  String get approvalsReconcileExecutedAction => 'Confirmar que se ejecutó';
+
+  @override
+  String get approvalsReconcileNotExecutedAction =>
+      'Confirmar que no se ejecutó';
+
+  @override
+  String get approvalsErrorIntegrityMismatch =>
+      'La verificación de integridad falló. No se envió ninguna firma.';
+
+  @override
+  String get approvalsErrorUnprocessableEdit =>
+      'El cambio solicitado no es válido. Revisa los campos editados.';
+
+  @override
+  String get approvalsErrorUnauthorized =>
+      'Autorización rechazada. Comprueba tu sesión o dispositivo.';
+
+  @override
+  String get approvalsErrorConflict =>
+      'El estado de la acción cambió. Actualiza la bandeja.';
+
+  @override
+  String get approvalsErrorRateLimited =>
+      'Demasiados intentos. Espera un momento e inténtalo de nuevo.';
+
+  @override
+  String get approvalsErrorSignerUnavailable =>
+      'El almacenamiento seguro de claves no está disponible en esta plataforma.';
+
+  @override
+  String get approvalsErrorSessionRequired =>
+      'Debes vincular y autenticar este dispositivo antes de firmar.';
+
+  @override
+  String get approvalsErrorInvalidState =>
+      'Esta acción ya no permite esta operación.';
+
+  @override
+  String get approvalsErrorInvalidInput =>
+      'Introduce una respuesta válida antes de continuar.';
+
+  @override
+  String get approvalsErrorNetworkOrServer =>
+      'No se pudo completar la operación con el servidor.';
+
+  @override
+  String get approvalsTechActionId => 'ID de acción';
+
+  @override
+  String get approvalsTechToolName => 'Herramienta';
+
+  @override
+  String get approvalsTechOriginalHash => 'Hash original SHA-256';
+
+  @override
+  String get approvalsTechExpiresAt => 'Caduca';
 }

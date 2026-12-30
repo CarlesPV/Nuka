@@ -2,6 +2,8 @@
 // Pure Dart with zero external dependencies. All DTOs enforce strict v == 1,
 // required field presence, exact type checking, and unknown-field rejection.
 
+import 'package:nuka_client/core/security/l3_crypto.dart';
+
 void _validateKeys(
   Map<String, dynamic> json,
   Set<String> allowedKeys,
@@ -1791,5 +1793,643 @@ class DeviceListResponseDto {
         'v': v,
         'devices': devices.map((d) => d.toJson()).toList(growable: false),
         'next_cursor': nextCursor,
+      };
+}
+
+// ============================================================================
+// F1B Step 2A L3 HITL & Push Endpoint DTOs (zero floats, strict v == 1).
+// ============================================================================
+
+bool? _optionalNullableBool(
+  Map<String, dynamic> json,
+  String key,
+  String schemaName,
+) {
+  if (!json.containsKey(key) || json[key] == null) {
+    return null;
+  }
+  final value = json[key];
+  if (value is! bool) {
+    throw FormatException('$schemaName: field "$key" must be a bool or null');
+  }
+  return value;
+}
+
+String? _optionalNoFloatJsonString(
+  Map<String, dynamic> json,
+  String key,
+  String schemaName,
+) {
+  final value = _optionalNullableString(json, key, schemaName);
+  if (value != null) {
+    L3Crypto.decodeStrictNoFloatJson(value);
+  }
+  return value;
+}
+
+class L3ActionSummaryDto {
+  L3ActionSummaryDto({
+    required this.actionId,
+    required this.toolName,
+    required this.status,
+    required this.challengeNonce,
+    required this.createdAt,
+    this.wakeId,
+    this.sourceModule,
+    this.dataClassification,
+    this.riskLevel,
+    this.isTainted,
+    this.targetDisplay,
+    this.targetAsciiPunycode,
+    this.originalCanonicalArgsSha256,
+    this.effectiveCanonicalArgsSha256,
+    this.canonicalArgsJson,
+    this.editableFieldsJson,
+    this.aiInquiry,
+    this.inquiryResponse,
+    this.decision,
+    this.executionLeaseId,
+    this.externalIdempotencyKey,
+    this.reconciledOutcome,
+    this.expiresAt,
+    this.serverNow,
+  }) {
+    if (canonicalArgsJson != null) {
+      L3Crypto.decodeStrictNoFloatJson(canonicalArgsJson!);
+    }
+    if (editableFieldsJson != null) {
+      L3Crypto.decodeStrictNoFloatJson(editableFieldsJson!);
+    }
+  }
+
+  factory L3ActionSummaryDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'L3ActionSummaryDto';
+    const allowed = <String>{
+      'action_id',
+      'tool_name',
+      'status',
+      'challenge_nonce',
+      'created_at',
+      'wake_id',
+      'source_module',
+      'data_classification',
+      'risk_level',
+      'is_tainted',
+      'target_display',
+      'target_ascii_punycode',
+      'original_canonical_args_sha256',
+      'effective_canonical_args_sha256',
+      'canonical_args_json',
+      'editable_fields_json',
+      'ai_inquiry',
+      'inquiry_response',
+      'decision',
+      'execution_lease_id',
+      'external_idempotency_key',
+      'reconciled_outcome',
+      'expires_at',
+      'server_now',
+    };
+    const required = <String>{
+      'action_id',
+      'tool_name',
+      'status',
+      'challenge_nonce',
+      'created_at',
+    };
+    _validateKeys(json, allowed, required, schemaName);
+    return L3ActionSummaryDto(
+      actionId: _requireString(json, 'action_id', schemaName),
+      toolName: _requireString(json, 'tool_name', schemaName),
+      status: _requireString(json, 'status', schemaName),
+      challengeNonce: _requireString(json, 'challenge_nonce', schemaName),
+      createdAt: _requireString(json, 'created_at', schemaName),
+      wakeId: _optionalNullableString(json, 'wake_id', schemaName),
+      sourceModule: _optionalNullableString(json, 'source_module', schemaName),
+      dataClassification: _optionalNullableString(
+        json,
+        'data_classification',
+        schemaName,
+      ),
+      riskLevel: _optionalNullableString(json, 'risk_level', schemaName),
+      isTainted: _optionalNullableBool(json, 'is_tainted', schemaName),
+      targetDisplay: _optionalNullableString(
+        json,
+        'target_display',
+        schemaName,
+      ),
+      targetAsciiPunycode: _optionalNullableString(
+        json,
+        'target_ascii_punycode',
+        schemaName,
+      ),
+      originalCanonicalArgsSha256: _optionalNullableString(
+        json,
+        'original_canonical_args_sha256',
+        schemaName,
+      ),
+      effectiveCanonicalArgsSha256: _optionalNullableString(
+        json,
+        'effective_canonical_args_sha256',
+        schemaName,
+      ),
+      canonicalArgsJson: _optionalNoFloatJsonString(
+        json,
+        'canonical_args_json',
+        schemaName,
+      ),
+      editableFieldsJson: _optionalNoFloatJsonString(
+        json,
+        'editable_fields_json',
+        schemaName,
+      ),
+      aiInquiry: _optionalNullableString(json, 'ai_inquiry', schemaName),
+      inquiryResponse: _optionalNullableString(
+        json,
+        'inquiry_response',
+        schemaName,
+      ),
+      decision: _optionalNullableString(json, 'decision', schemaName),
+      executionLeaseId: _optionalNullableString(
+        json,
+        'execution_lease_id',
+        schemaName,
+      ),
+      externalIdempotencyKey: _optionalNullableString(
+        json,
+        'external_idempotency_key',
+        schemaName,
+      ),
+      reconciledOutcome: _optionalNullableString(
+        json,
+        'reconciled_outcome',
+        schemaName,
+      ),
+      expiresAt: _optionalNullableString(json, 'expires_at', schemaName),
+      serverNow: _optionalNullableString(json, 'server_now', schemaName),
+    );
+  }
+
+  final String actionId;
+  final String toolName;
+  final String status;
+  final String challengeNonce;
+  final String createdAt;
+  final String? wakeId;
+  final String? sourceModule;
+  final String? dataClassification;
+  final String? riskLevel;
+  final bool? isTainted;
+  final String? targetDisplay;
+  final String? targetAsciiPunycode;
+  final String? originalCanonicalArgsSha256;
+  final String? effectiveCanonicalArgsSha256;
+  final String? canonicalArgsJson;
+  final String? editableFieldsJson;
+  final String? aiInquiry;
+  final String? inquiryResponse;
+  final String? decision;
+  final String? executionLeaseId;
+  final String? externalIdempotencyKey;
+  final String? reconciledOutcome;
+  final String? expiresAt;
+  final String? serverNow;
+
+  L3ActionSummaryDto copyWith({
+    String? status,
+    String? challengeNonce,
+    String? effectiveCanonicalArgsSha256,
+    String? aiInquiry,
+    String? inquiryResponse,
+    String? decision,
+    String? executionLeaseId,
+    String? externalIdempotencyKey,
+    String? reconciledOutcome,
+  }) {
+    return L3ActionSummaryDto(
+      actionId: actionId,
+      toolName: toolName,
+      status: status ?? this.status,
+      challengeNonce: challengeNonce ?? this.challengeNonce,
+      createdAt: createdAt,
+      wakeId: wakeId,
+      sourceModule: sourceModule,
+      dataClassification: dataClassification,
+      riskLevel: riskLevel,
+      isTainted: isTainted,
+      targetDisplay: targetDisplay,
+      targetAsciiPunycode: targetAsciiPunycode,
+      originalCanonicalArgsSha256: originalCanonicalArgsSha256,
+      effectiveCanonicalArgsSha256:
+          effectiveCanonicalArgsSha256 ?? this.effectiveCanonicalArgsSha256,
+      canonicalArgsJson: canonicalArgsJson,
+      editableFieldsJson: editableFieldsJson,
+      aiInquiry: aiInquiry ?? this.aiInquiry,
+      inquiryResponse: inquiryResponse ?? this.inquiryResponse,
+      decision: decision ?? this.decision,
+      executionLeaseId: executionLeaseId ?? this.executionLeaseId,
+      externalIdempotencyKey:
+          externalIdempotencyKey ?? this.externalIdempotencyKey,
+      reconciledOutcome: reconciledOutcome ?? this.reconciledOutcome,
+      expiresAt: expiresAt,
+      serverNow: serverNow,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'action_id': actionId,
+        'tool_name': toolName,
+        'status': status,
+        'challenge_nonce': challengeNonce,
+        'created_at': createdAt,
+        'wake_id': ?wakeId,
+        'source_module': ?sourceModule,
+        'data_classification': ?dataClassification,
+        'risk_level': ?riskLevel,
+        'is_tainted': ?isTainted,
+        'target_display': ?targetDisplay,
+        'target_ascii_punycode': ?targetAsciiPunycode,
+        'original_canonical_args_sha256': ?originalCanonicalArgsSha256,
+        'effective_canonical_args_sha256': ?effectiveCanonicalArgsSha256,
+        'canonical_args_json': ?canonicalArgsJson,
+        'editable_fields_json': ?editableFieldsJson,
+        'ai_inquiry': ?aiInquiry,
+        'inquiry_response': ?inquiryResponse,
+        'decision': ?decision,
+        'execution_lease_id': ?executionLeaseId,
+        'external_idempotency_key': ?externalIdempotencyKey,
+        'reconciled_outcome': ?reconciledOutcome,
+        'expires_at': ?expiresAt,
+        'server_now': ?serverNow,
+      };
+}
+
+class L3ActionListResponseDto {
+  const L3ActionListResponseDto({
+    required this.v,
+    required this.actions,
+    this.nextCursor,
+  });
+
+  factory L3ActionListResponseDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'L3ActionListResponse';
+    const allowed = <String>{'v', 'actions', 'next_cursor'};
+    const required = <String>{'v', 'actions'};
+    _validateKeys(json, allowed, required, schemaName);
+    final raw = _requireObjectList(json, 'actions', schemaName);
+    return L3ActionListResponseDto(
+      v: _requireV1(json, schemaName),
+      actions: raw.map(L3ActionSummaryDto.fromJson).toList(growable: false),
+      nextCursor: _optionalNullableString(json, 'next_cursor', schemaName),
+    );
+  }
+
+  final int v;
+  final List<L3ActionSummaryDto> actions;
+  final String? nextCursor;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'actions': actions.map((a) => a.toJson()).toList(growable: false),
+        'next_cursor': nextCursor,
+      };
+}
+
+class L3ResolveRequestDto {
+  L3ResolveRequestDto({
+    required this.v,
+    required this.actionId,
+    required this.decision,
+    this.editedPatchJson,
+    this.effectiveCanonicalArgsSha256,
+    this.leaseSecs,
+    required this.challengeNonce,
+    required this.clientTimestamp,
+    required this.clientSignatureEs256,
+  }) {
+    if (v != 1) {
+      throw const FormatException(
+        'L3ResolveRequest: field "v" must be integer 1',
+      );
+    }
+    if (editedPatchJson != null) {
+      L3Crypto.decodeStrictNoFloatJson(editedPatchJson!);
+    }
+    if (leaseSecs != null && leaseSecs! < 0) {
+      throw const FormatException(
+        'L3ResolveRequest: field "lease_secs" must be >= 0',
+      );
+    }
+  }
+
+  factory L3ResolveRequestDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'L3ResolveRequest';
+    const allowed = <String>{
+      'v',
+      'action_id',
+      'decision',
+      'edited_patch_json',
+      'effective_canonical_args_sha256',
+      'lease_secs',
+      'challenge_nonce',
+      'client_timestamp',
+      'client_signature_es256',
+    };
+    const required = <String>{
+      'v',
+      'action_id',
+      'decision',
+      'challenge_nonce',
+      'client_timestamp',
+      'client_signature_es256',
+    };
+    _validateKeys(json, allowed, required, schemaName);
+    return L3ResolveRequestDto(
+      v: _requireV1(json, schemaName),
+      actionId: _requireString(json, 'action_id', schemaName),
+      decision: _requireString(json, 'decision', schemaName),
+      editedPatchJson: _optionalNoFloatJsonString(
+        json,
+        'edited_patch_json',
+        schemaName,
+      ),
+      effectiveCanonicalArgsSha256: _optionalNullableString(
+        json,
+        'effective_canonical_args_sha256',
+        schemaName,
+      ),
+      leaseSecs: _optionalNullableInt(json, 'lease_secs', schemaName),
+      challengeNonce: _requireString(json, 'challenge_nonce', schemaName),
+      clientTimestamp: _requireInt(json, 'client_timestamp', schemaName),
+      clientSignatureEs256: _requireString(
+        json,
+        'client_signature_es256',
+        schemaName,
+      ),
+    );
+  }
+
+  final int v;
+  final String actionId;
+  final String decision;
+  final String? editedPatchJson;
+  final String? effectiveCanonicalArgsSha256;
+  final int? leaseSecs;
+  final String challengeNonce;
+  final int clientTimestamp;
+  final String clientSignatureEs256;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'action_id': actionId,
+        'decision': decision,
+        'edited_patch_json': editedPatchJson,
+        'effective_canonical_args_sha256': ?effectiveCanonicalArgsSha256,
+        'lease_secs': ?leaseSecs,
+        'challenge_nonce': challengeNonce,
+        'client_timestamp': clientTimestamp,
+        'client_signature_es256': clientSignatureEs256,
+      };
+}
+
+class L3InquiryResponseRequestDto {
+  L3InquiryResponseRequestDto({
+    required this.v,
+    required this.actionId,
+    required this.inquiryResponse,
+    required this.challengeNonce,
+    required this.clientTimestamp,
+    required this.clientSignatureEs256,
+  }) {
+    if (v != 1) {
+      throw const FormatException(
+        'L3InquiryResponseRequest: field "v" must be integer 1',
+      );
+    }
+  }
+
+  factory L3InquiryResponseRequestDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'L3InquiryResponseRequest';
+    const keys = <String>{
+      'v',
+      'action_id',
+      'inquiry_response',
+      'challenge_nonce',
+      'client_timestamp',
+      'client_signature_es256',
+    };
+    _validateKeys(json, keys, keys, schemaName);
+    return L3InquiryResponseRequestDto(
+      v: _requireV1(json, schemaName),
+      actionId: _requireString(json, 'action_id', schemaName),
+      inquiryResponse: _requireString(json, 'inquiry_response', schemaName),
+      challengeNonce: _requireString(json, 'challenge_nonce', schemaName),
+      clientTimestamp: _requireInt(json, 'client_timestamp', schemaName),
+      clientSignatureEs256: _requireString(
+        json,
+        'client_signature_es256',
+        schemaName,
+      ),
+    );
+  }
+
+  final int v;
+  final String actionId;
+  final String inquiryResponse;
+  final String challengeNonce;
+  final int clientTimestamp;
+  final String clientSignatureEs256;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'action_id': actionId,
+        'inquiry_response': inquiryResponse,
+        'challenge_nonce': challengeNonce,
+        'client_timestamp': clientTimestamp,
+        'client_signature_es256': clientSignatureEs256,
+      };
+}
+
+class L3ReconcileRequestDto {
+  L3ReconcileRequestDto({
+    required this.v,
+    required this.actionId,
+    required this.reconciledOutcome,
+    this.evidenceNote0Pii,
+    required this.clientTimestamp,
+    required this.clientSignatureEs256,
+  }) {
+    if (v != 1) {
+      throw const FormatException(
+        'L3ReconcileRequest: field "v" must be integer 1',
+      );
+    }
+  }
+
+  factory L3ReconcileRequestDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'L3ReconcileRequest';
+    const allowed = <String>{
+      'v',
+      'action_id',
+      'reconciled_outcome',
+      'evidence_note_0pii',
+      'client_timestamp',
+      'client_signature_es256',
+    };
+    const required = <String>{
+      'v',
+      'action_id',
+      'reconciled_outcome',
+      'client_timestamp',
+      'client_signature_es256',
+    };
+    _validateKeys(json, allowed, required, schemaName);
+    return L3ReconcileRequestDto(
+      v: _requireV1(json, schemaName),
+      actionId: _requireString(json, 'action_id', schemaName),
+      reconciledOutcome: _requireString(json, 'reconciled_outcome', schemaName),
+      evidenceNote0Pii: _optionalNullableString(
+        json,
+        'evidence_note_0pii',
+        schemaName,
+      ),
+      clientTimestamp: _requireInt(json, 'client_timestamp', schemaName),
+      clientSignatureEs256: _requireString(
+        json,
+        'client_signature_es256',
+        schemaName,
+      ),
+    );
+  }
+
+  final int v;
+  final String actionId;
+  final String reconciledOutcome;
+  final String? evidenceNote0Pii;
+  final int clientTimestamp;
+  final String clientSignatureEs256;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'action_id': actionId,
+        'reconciled_outcome': reconciledOutcome,
+        'evidence_note_0pii': evidenceNote0Pii,
+        'client_timestamp': clientTimestamp,
+        'client_signature_es256': clientSignatureEs256,
+      };
+}
+
+class L3ActionStatusResponseDto {
+  const L3ActionStatusResponseDto({
+    required this.v,
+    required this.actionId,
+    required this.status,
+    required this.traceId,
+    this.challengeNonce,
+    this.executionLeaseId,
+    this.externalIdempotencyKey,
+    this.decision,
+    this.reconciledOutcome,
+  });
+
+  factory L3ActionStatusResponseDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'L3ActionStatusResponse';
+    const allowed = <String>{
+      'v',
+      'action_id',
+      'status',
+      'trace_id',
+      'challenge_nonce',
+      'execution_lease_id',
+      'external_idempotency_key',
+      'decision',
+      'reconciled_outcome',
+    };
+    const required = <String>{'v', 'action_id', 'status', 'trace_id'};
+    _validateKeys(json, allowed, required, schemaName);
+    return L3ActionStatusResponseDto(
+      v: _requireV1(json, schemaName),
+      actionId: _requireString(json, 'action_id', schemaName),
+      status: _requireString(json, 'status', schemaName),
+      traceId: _requireString(json, 'trace_id', schemaName),
+      challengeNonce: _optionalNullableString(
+        json,
+        'challenge_nonce',
+        schemaName,
+      ),
+      executionLeaseId: _optionalNullableString(
+        json,
+        'execution_lease_id',
+        schemaName,
+      ),
+      externalIdempotencyKey: _optionalNullableString(
+        json,
+        'external_idempotency_key',
+        schemaName,
+      ),
+      decision: _optionalNullableString(json, 'decision', schemaName),
+      reconciledOutcome: _optionalNullableString(
+        json,
+        'reconciled_outcome',
+        schemaName,
+      ),
+    );
+  }
+
+  final int v;
+  final String actionId;
+  final String status;
+  final String traceId;
+  final String? challengeNonce;
+  final String? executionLeaseId;
+  final String? externalIdempotencyKey;
+  final String? decision;
+  final String? reconciledOutcome;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'action_id': actionId,
+        'status': status,
+        'trace_id': traceId,
+        'challenge_nonce': ?challengeNonce,
+        'execution_lease_id': ?executionLeaseId,
+        'external_idempotency_key': ?externalIdempotencyKey,
+        'decision': ?decision,
+        'reconciled_outcome': ?reconciledOutcome,
+      };
+}
+
+class DevicePushEndpointRequestDto {
+  DevicePushEndpointRequestDto({
+    required this.v,
+    required this.provider,
+    required this.endpointUrl,
+  }) {
+    if (v != 1) {
+      throw const FormatException(
+        'DevicePushEndpointRequest: field "v" must be integer 1',
+      );
+    }
+  }
+
+  factory DevicePushEndpointRequestDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'DevicePushEndpointRequest';
+    const keys = <String>{'v', 'provider', 'endpoint_url'};
+    _validateKeys(json, keys, keys, schemaName);
+    return DevicePushEndpointRequestDto(
+      v: _requireV1(json, schemaName),
+      provider: _requireString(json, 'provider', schemaName),
+      endpointUrl: _requireString(json, 'endpoint_url', schemaName),
+    );
+  }
+
+  final int v;
+  final String provider;
+  final String endpointUrl;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'provider': provider,
+        'endpoint_url': endpointUrl,
       };
 }

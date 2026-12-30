@@ -664,6 +664,258 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'El almacenamiento seguro de claves no está disponible en esta plataforma.'**
   String get devicesErrorSignerUnavailable;
+
+  /// No description provided for @approvalsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Aprobaciones pendientes'**
+  String get approvalsTitle;
+
+  /// No description provided for @approvalsSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Revisa con cuidado cada acción sensible antes de firmarla con tu dispositivo.'**
+  String get approvalsSubtitle;
+
+  /// No description provided for @approvalsRefreshTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Actualizar bandeja'**
+  String get approvalsRefreshTooltip;
+
+  /// No description provided for @approvalsStatusPending.
+  ///
+  /// In es, this message translates to:
+  /// **'Pendiente de revisión'**
+  String get approvalsStatusPending;
+
+  /// No description provided for @approvalsStatusWaitingData.
+  ///
+  /// In es, this message translates to:
+  /// **'Faltan datos'**
+  String get approvalsStatusWaitingData;
+
+  /// No description provided for @approvalsStatusUnknownOutcome.
+  ///
+  /// In es, this message translates to:
+  /// **'Resultado desconocido'**
+  String get approvalsStatusUnknownOutcome;
+
+  /// No description provided for @approvalsStatusExecuting.
+  ///
+  /// In es, this message translates to:
+  /// **'En ejecución'**
+  String get approvalsStatusExecuting;
+
+  /// No description provided for @approvalsStatusExecuted.
+  ///
+  /// In es, this message translates to:
+  /// **'Ejecutada'**
+  String get approvalsStatusExecuted;
+
+  /// No description provided for @approvalsStatusRejected.
+  ///
+  /// In es, this message translates to:
+  /// **'Rechazada'**
+  String get approvalsStatusRejected;
+
+  /// No description provided for @approvalsStatusReconciledNotExecuted.
+  ///
+  /// In es, this message translates to:
+  /// **'Confirmada como no ejecutada'**
+  String get approvalsStatusReconciledNotExecuted;
+
+  /// No description provided for @approvalsApproveAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Aprobar'**
+  String get approvalsApproveAction;
+
+  /// No description provided for @approvalsApproveEditedAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Aprobar con cambios'**
+  String get approvalsApproveEditedAction;
+
+  /// No description provided for @approvalsRejectAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Rechazar'**
+  String get approvalsRejectAction;
+
+  /// No description provided for @approvalsTaintedNotice.
+  ///
+  /// In es, this message translates to:
+  /// **'Incluye contenido externo protegido.'**
+  String get approvalsTaintedNotice;
+
+  /// No description provided for @approvalsClassificationLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Clasificación'**
+  String get approvalsClassificationLabel;
+
+  /// No description provided for @approvalsTargetLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Destino'**
+  String get approvalsTargetLabel;
+
+  /// No description provided for @approvalsPunycodeWarning.
+  ///
+  /// In es, this message translates to:
+  /// **'Aviso de seguridad: el destino usa caracteres especiales (Punycode) o no coincide con el texto visible.'**
+  String get approvalsPunycodeWarning;
+
+  /// No description provided for @approvalsIntegrityMismatchError.
+  ///
+  /// In es, this message translates to:
+  /// **'Aviso de seguridad: la firma de integridad de los datos no coincide. Aprobar está desactivado.'**
+  String get approvalsIntegrityMismatchError;
+
+  /// No description provided for @approvalsEditableFieldsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Campos editables'**
+  String get approvalsEditableFieldsTitle;
+
+  /// No description provided for @approvalsInquiryPromptLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Pregunta pendiente'**
+  String get approvalsInquiryPromptLabel;
+
+  /// No description provided for @approvalsInquiryInputLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu respuesta'**
+  String get approvalsInquiryInputLabel;
+
+  /// No description provided for @approvalsInquiryInputHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe la aclaración para continuar'**
+  String get approvalsInquiryInputHint;
+
+  /// No description provided for @approvalsInquirySubmitAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Enviar respuesta'**
+  String get approvalsInquirySubmitAction;
+
+  /// No description provided for @approvalsUnknownOutcomeWarning.
+  ///
+  /// In es, this message translates to:
+  /// **'No pudimos confirmar si esta acción se completó fuera de Nuka. Nuka no la reintentará automáticamente.'**
+  String get approvalsUnknownOutcomeWarning;
+
+  /// No description provided for @approvalsEvidenceNoteLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Nota de comprobación sin datos personales (opcional)'**
+  String get approvalsEvidenceNoteLabel;
+
+  /// No description provided for @approvalsEvidenceNoteHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Ej.: revisada bandeja de enviados'**
+  String get approvalsEvidenceNoteHint;
+
+  /// No description provided for @approvalsReconcileExecutedAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Confirmar que se ejecutó'**
+  String get approvalsReconcileExecutedAction;
+
+  /// No description provided for @approvalsReconcileNotExecutedAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Confirmar que no se ejecutó'**
+  String get approvalsReconcileNotExecutedAction;
+
+  /// No description provided for @approvalsErrorIntegrityMismatch.
+  ///
+  /// In es, this message translates to:
+  /// **'La verificación de integridad falló. No se envió ninguna firma.'**
+  String get approvalsErrorIntegrityMismatch;
+
+  /// No description provided for @approvalsErrorUnprocessableEdit.
+  ///
+  /// In es, this message translates to:
+  /// **'El cambio solicitado no es válido. Revisa los campos editados.'**
+  String get approvalsErrorUnprocessableEdit;
+
+  /// No description provided for @approvalsErrorUnauthorized.
+  ///
+  /// In es, this message translates to:
+  /// **'Autorización rechazada. Comprueba tu sesión o dispositivo.'**
+  String get approvalsErrorUnauthorized;
+
+  /// No description provided for @approvalsErrorConflict.
+  ///
+  /// In es, this message translates to:
+  /// **'El estado de la acción cambió. Actualiza la bandeja.'**
+  String get approvalsErrorConflict;
+
+  /// No description provided for @approvalsErrorRateLimited.
+  ///
+  /// In es, this message translates to:
+  /// **'Demasiados intentos. Espera un momento e inténtalo de nuevo.'**
+  String get approvalsErrorRateLimited;
+
+  /// No description provided for @approvalsErrorSignerUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'El almacenamiento seguro de claves no está disponible en esta plataforma.'**
+  String get approvalsErrorSignerUnavailable;
+
+  /// No description provided for @approvalsErrorSessionRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Debes vincular y autenticar este dispositivo antes de firmar.'**
+  String get approvalsErrorSessionRequired;
+
+  /// No description provided for @approvalsErrorInvalidState.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta acción ya no permite esta operación.'**
+  String get approvalsErrorInvalidState;
+
+  /// No description provided for @approvalsErrorInvalidInput.
+  ///
+  /// In es, this message translates to:
+  /// **'Introduce una respuesta válida antes de continuar.'**
+  String get approvalsErrorInvalidInput;
+
+  /// No description provided for @approvalsErrorNetworkOrServer.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo completar la operación con el servidor.'**
+  String get approvalsErrorNetworkOrServer;
+
+  /// No description provided for @approvalsTechActionId.
+  ///
+  /// In es, this message translates to:
+  /// **'ID de acción'**
+  String get approvalsTechActionId;
+
+  /// No description provided for @approvalsTechToolName.
+  ///
+  /// In es, this message translates to:
+  /// **'Herramienta'**
+  String get approvalsTechToolName;
+
+  /// No description provided for @approvalsTechOriginalHash.
+  ///
+  /// In es, this message translates to:
+  /// **'Hash original SHA-256'**
+  String get approvalsTechOriginalHash;
+
+  /// No description provided for @approvalsTechExpiresAt.
+  ///
+  /// In es, this message translates to:
+  /// **'Caduca'**
+  String get approvalsTechExpiresAt;
 }
 
 class _AppLocalizationsDelegate

@@ -32,7 +32,7 @@ use nuka_infra_common::crypto::kdf::{
 use nuka_infra_common::crypto::paseto::{PasetoClaims, verify_paseto_v4_public};
 use nuka_infra_common::crypto::signing::{validate_dr_ack_epoch_window, verify_domain_jcs_es256};
 use nuka_infra_common::crypto::tags;
-use nuka_ports::{Clock, EmbeddingProvider, LlmProvider, RerankProvider};
+use nuka_ports::{Clock, EmbeddingProvider, LlmProvider, PushProvider, RerankProvider};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -45,6 +45,7 @@ use crate::http::auth::{
     PairingBootstrapEntry, PairingQrPayload, RevocationNotice, derive_audit_pubkey,
     derive_paseto_pubkey, generate_otp_8_digits,
 };
+use crate::http::l3::{L3WsNotice, MAX_CONCURRENT_PUSH_TASKS};
 use crate::http::metrics::MetricsRegistry;
 
 pub const MAX_DR_CHALLENGES: usize = 1024;
@@ -219,6 +220,16 @@ impl RerankProvider for UnavailableRerankProvider {
     }
 }
 
+struct UnconfiguredPushProvider;
+
+impl PushProvider for UnconfiguredPushProvider {
+    fn send_opaque_wake(&self, _target: &str, _wake_id: &str) -> Result<(), DomainError> {
+        Err(DomainError::PortFailure(
+            "no push provider configured".to_owned(),
+        ))
+    }
+}
+
 /// Shared state for the `nuka-server` Axum router (`/api/v1/*`, probes, metrics, WS).
 pub struct AuditHttpState {
     pub pool: Arc<DualStoragePool>,
@@ -230,6 +241,8 @@ pub struct AuditHttpState {
     pub(crate) llm: Arc<dyn LlmProvider>,
     pub(crate) embedder: Arc<dyn EmbeddingProvider>,
     pub(crate) reranker: Arc<dyn RerankProvider>,
+    pub(crate) push_provider: Arc<dyn PushProvider>,
+    pub(crate) push_dispatch_sem: Arc<tokio::sync::Semaphore>,
     #[cfg(feature = "eval-harness")]
     pub(crate) eval_token: Option<Zeroizing<String>>,
     max_dr_challenges: usize,
@@ -241,6 +254,7 @@ pub struct AuditHttpState {
     active_turns: Mutex<HashMap<(String, String, String), Arc<AtomicBool>>>,
     pub(crate) pairing_bootstraps: Mutex<HashMap<String, PairingBootstrapEntry>>,
     revocation_tx: tokio::sync::broadcast::Sender<RevocationNotice>,
+    l3_event_tx: tokio::sync::broadcast::Sender<L3WsNotice>,
     trace_seq: AtomicU64,
 }
 
@@ -318,6 +332,8 @@ impl AuditHttpState {
             llm: Arc::new(UnavailableLlmProvider),
             embedder: Arc::new(UnavailableEmbeddingProvider),
             reranker: Arc::new(UnavailableRerankProvider),
+            push_provider: Arc::new(UnconfiguredPushProvider),
+            push_dispatch_sem: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_PUSH_TASKS)),
             #[cfg(feature = "eval-harness")]
             eval_token: None,
             max_dr_challenges,
@@ -334,6 +350,7 @@ impl AuditHttpState {
             active_turns: Mutex::new(HashMap::new()),
             pairing_bootstraps: Mutex::new(HashMap::new()),
             revocation_tx: tokio::sync::broadcast::channel(256).0,
+            l3_event_tx: tokio::sync::broadcast::channel(256).0,
             trace_seq: AtomicU64::new(1),
         }
     }
@@ -346,6 +363,22 @@ impl AuditHttpState {
     /// Broadcasts a revocation or auth-epoch notification to all active WebSocket sessions.
     pub fn broadcast_revocation(&self, notice: RevocationNotice) {
         let _ = self.revocation_tx.send(notice);
+    }
+
+    /// Subscribes to tenant/user-scoped L3 inbox and assistant state notifications.
+    pub fn subscribe_l3_events(&self) -> tokio::sync::broadcast::Receiver<L3WsNotice> {
+        self.l3_event_tx.subscribe()
+    }
+
+    /// Broadcasts an L3 or assistant state notice to matching active WebSocket sessions.
+    pub fn broadcast_l3_event(&self, notice: L3WsNotice) {
+        let _ = self.l3_event_tx.send(notice);
+    }
+
+    /// Attaches a [`PushProvider`] for blind zero-PII `UnifiedPush/ntfy` wake delivery.
+    pub fn with_push_provider(mut self, push_provider: Arc<dyn PushProvider>) -> Self {
+        self.push_provider = push_provider;
+        self
     }
 
     /// Creates a short-lived QR pairing bootstrap bundle with out-of-band 8-digit OTP.

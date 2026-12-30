@@ -1,6 +1,6 @@
 # Module: `nuka-infra-common` (`core/nuka-infra-common`)
 
-- **Status:** `G4-PASS` (`#![deny(unsafe_code)]`, `crypto` + `http-client` features, direct `PASETO v4.public`, `SafeHttpClient` 6 profiles + `.no_proxy()`/timeouts/`read_bounded_bytes`/custom header strip, `RedactingJsonLayer` w/ 32+ hex/API-key/field-name scrubbing, `NuktLedger`; 48 tests)
+- **Status:** `G4-PASS` (`#![deny(unsafe_code)]`, `crypto` + `http-client` features, direct `PASETO v4.public`, `SafeHttpClient` 6 profiles + strict IPv4-mapped IPv6 `::ffff:0:0/96` rejection + `.no_proxy()`/timeouts/`read_bounded_bytes`/custom header strip, `RedactingJsonLayer` w/ 32+ hex/API-key/field-name scrubbing, `NuktLedger`; `48` tests)
 - **Owner Skill:** `nuka-crypto-storage`
 - **Phase:** `F0` Step 3 (`c2pa`, `ota`, `otel` declared empty in F0-F3; activated in F4.0)
 - **Requirements:** `RNF-07, RNF-08, RNF-09, RNF-13, RLEG-04, RLEG-05, RLEG-06`
@@ -31,7 +31,7 @@ Shared cross-cutting infrastructure behind 5 orthogonal Cargo features (`default
 ## Invariants Enforced
 - Domain tags match `nuka-<domain>-v1\0`; `app_aead_kek` is strictly decoupled from `sqlcipher_key_epoch`
 - Direct `PASETO v4.public` on `ed25519-dalek 3.0` + `base64` (`0 pasetors`, `0 orion`, 0 CVEs under 7-day publish cooldown)
-- `SafeHttpClient` enforces HTTPS-only on strict profiles, CIDR/IP validation, and hop-by-hop redirect checks
+- `SafeHttpClient` enforces strict IPv4-mapped IPv6 (`::ffff:0:0/96`) rejection across all 6 profiles, HTTPS-only on strict profiles, CIDR/IP validation, and hop-by-hop redirect checks
 - `WgInternalPinned` enforces strict fail-closed TLS 1.3 mTLS + leaf SPKI SHA-256 primary/backup pinning (strict DER, `UnixTime` validity window, constant-time compare, explicit `ring` TLS 1.3 signature verification, TLS 1.2 rejected, zeroized `WgClientIdentity` key, single-load `CertifiedKey::keys_match()`). `SafeHttpClient::new()` rejects missing/zeroed/mismatched `wg_tls` on `WgInternalPinned` and rejects `wg_tls: Some(...)` on non-`WgInternalPinned` profiles
 - `Redacted<T>` masks `Debug`/`Display` as `[REDACTED]`; `RedactingJsonLayer` scrubs PEM blocks, BIP-39 seeds, 32+ char hex secrets, vendor API keys, sensitive JSON/tracing field names, tokens, and PII patterns
 - Only `SystemClock` touches wall clock

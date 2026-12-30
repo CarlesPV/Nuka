@@ -2,6 +2,7 @@
 
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
 
 /// Security warnings raised while sanitizing untrusted Markdown AST nodes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -50,7 +51,14 @@ fn percent_decode_lossy(input: &str) -> String {
 }
 
 fn is_dangerous_uri_inner(raw: &str, block_protocol_relative: bool) -> bool {
-    let cleaned: String = raw.chars().filter(|ch| !ch.is_control()).collect();
+    let no_inv: String = raw
+        .chars()
+        .filter(|ch| !ch.is_control() && !crate::barrier1::is_forbidden_invisible(*ch))
+        .collect();
+    let cleaned: String = no_inv
+        .nfkc()
+        .filter(|ch| !ch.is_control() && !crate::barrier1::is_forbidden_invisible(*ch))
+        .collect();
     let trimmed = cleaned.trim();
     let lower = trimmed.to_ascii_lowercase();
 
@@ -491,6 +499,8 @@ mod tests {
     #[test]
     fn handles_control_obfuscation_encoded_and_split_mailto_and_punycode() {
         assert!(is_dangerous_uri("java\tscript:alert(1)"));
+        assert!(is_dangerous_uri("java\u{200B}script:alert(1)"));
+        assert!(is_dangerous_uri("\u{FF4A}avascript:alert(1)"));
         assert!(is_dangerous_uri("\x01javascript:alert(1)"));
         assert!(is_dangerous_uri("//evil.example/x"));
         assert!(!is_dangerous_uri("https://example.com/?a=1"));

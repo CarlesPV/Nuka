@@ -11,3 +11,10 @@ publish = false
 nuka-domain.workspace = true
 nuka-ports.workspace = true
 nuka-infra-common = { workspace = true, features = ["crypto", "http-client"] }
+base64.workspace = true
+ring.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+url.workspace = true
