@@ -15,6 +15,7 @@ pub mod migrations;
 pub mod nukt_store;
 pub mod pool;
 pub mod pragmas;
+pub mod rag_store;
 pub mod reencrypt;
 pub mod rekey;
 pub mod repositories;

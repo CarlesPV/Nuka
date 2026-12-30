@@ -32,7 +32,7 @@ use nuka_infra_common::crypto::kdf::{
 use nuka_infra_common::crypto::paseto::{PasetoClaims, verify_paseto_v4_public};
 use nuka_infra_common::crypto::signing::{validate_dr_ack_epoch_window, verify_domain_jcs_es256};
 use nuka_infra_common::crypto::tags;
-use nuka_ports::{Clock, LlmProvider};
+use nuka_ports::{Clock, EmbeddingProvider, LlmProvider, RerankProvider};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -199,6 +199,26 @@ impl LlmProvider for UnavailableLlmProvider {
     }
 }
 
+struct UnavailableEmbeddingProvider;
+
+impl EmbeddingProvider for UnavailableEmbeddingProvider {
+    fn embed_768(&self, _text: &str) -> Result<Vec<f32>, DomainError> {
+        Err(DomainError::PortFailure(
+            "no local embedding provider configured".to_owned(),
+        ))
+    }
+}
+
+struct UnavailableRerankProvider;
+
+impl RerankProvider for UnavailableRerankProvider {
+    fn score(&self, _query: &str, _candidates: &[String]) -> Result<Vec<f32>, DomainError> {
+        Err(DomainError::PortFailure(
+            "no local rerank provider configured".to_owned(),
+        ))
+    }
+}
+
 /// Shared state for the `nuka-server` Axum router (`/api/v1/*`, probes, metrics, WS).
 pub struct AuditHttpState {
     pub pool: Arc<DualStoragePool>,
@@ -208,6 +228,8 @@ pub struct AuditHttpState {
     pub metrics: Arc<MetricsRegistry>,
     pub(crate) seed_512: Zeroizing<[u8; 64]>,
     pub(crate) llm: Arc<dyn LlmProvider>,
+    pub(crate) embedder: Arc<dyn EmbeddingProvider>,
+    pub(crate) reranker: Arc<dyn RerankProvider>,
     #[cfg(feature = "eval-harness")]
     pub(crate) eval_token: Option<Zeroizing<String>>,
     max_dr_challenges: usize,
@@ -294,6 +316,8 @@ impl AuditHttpState {
             metrics: Arc::new(MetricsRegistry::new()),
             seed_512,
             llm: Arc::new(UnavailableLlmProvider),
+            embedder: Arc::new(UnavailableEmbeddingProvider),
+            reranker: Arc::new(UnavailableRerankProvider),
             #[cfg(feature = "eval-harness")]
             eval_token: None,
             max_dr_challenges,
@@ -423,6 +447,17 @@ impl AuditHttpState {
     /// Attaches a local [`LlmProvider`] implementation (e.g. `SyncLlamaProvider` or fake).
     pub fn with_llm(mut self, llm: Arc<dyn LlmProvider>) -> Self {
         self.llm = llm;
+        self
+    }
+
+    /// Attaches local [`EmbeddingProvider`] and [`RerankProvider`] implementations (or fakes).
+    pub fn with_rag_providers(
+        mut self,
+        embedder: Arc<dyn EmbeddingProvider>,
+        reranker: Arc<dyn RerankProvider>,
+    ) -> Self {
+        self.embedder = embedder;
+        self.reranker = reranker;
         self
     }
 

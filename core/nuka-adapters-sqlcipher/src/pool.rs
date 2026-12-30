@@ -404,12 +404,13 @@ impl DualStoragePool {
         Ok(new_header)
     }
 
-    fn send_cmd_sync(&self, cmd: WriterCommand) -> Result<(), StorageError> {
+    fn send_cmd_sync_to(
+        tx: Option<&mpsc::Sender<WriterCommand>>,
+        queue_label: &str,
+        cmd: WriterCommand,
+    ) -> Result<(), StorageError> {
         const MAX_RETRIES: usize = 20_000;
-        let tx = self
-            .writer_tx_high
-            .as_ref()
-            .ok_or_else(|| StorageError::Pool("writer actor closed".to_owned()))?;
+        let tx = tx.ok_or_else(|| StorageError::Pool("writer actor closed".to_owned()))?;
         let mut cmd_opt = Some(cmd);
         let mut attempts = 0usize;
         loop {
@@ -421,10 +422,9 @@ impl DualStoragePool {
                 Err(mpsc::error::TrySendError::Full(returned)) => {
                     attempts += 1;
                     if attempts >= MAX_RETRIES {
-                        return Err(StorageError::Pool(
-                            "high-priority writer queue remained full after bounded backoff"
-                                .to_owned(),
-                        ));
+                        return Err(StorageError::Pool(format!(
+                            "{queue_label} writer queue remained full after bounded backoff"
+                        )));
                     }
                     cmd_opt = Some(returned);
                     thread::sleep(std::time::Duration::from_micros(50));
@@ -434,6 +434,10 @@ impl DualStoragePool {
                 }
             }
         }
+    }
+
+    fn send_cmd_sync(&self, cmd: WriterCommand) -> Result<(), StorageError> {
+        Self::send_cmd_sync_to(self.writer_tx_high.as_ref(), "high-priority", cmd)
     }
 
     /// Submits a high-priority write job to the bounded writer actor queue.
@@ -492,6 +496,22 @@ impl DualStoragePool {
             let _ = tx.send(f(conn));
         }));
         self.send_cmd_sync(cmd)?;
+        rx.recv()
+            .map_err(|_| StorageError::Pool("writer reply dropped".to_owned()))?
+    }
+
+    /// Executes a low-priority write (e.g. RAG batch ingestion <= 50 chunks) synchronously
+    /// via the dedicated `low_priority` writer queue.
+    pub fn write_low_priority_sync<F, T>(&self, f: F) -> Result<T, StorageError>
+    where
+        F: FnOnce(&mut Connection) -> Result<T, StorageError> + Send + 'static,
+        T: Send + 'static,
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let cmd = WriterCommand::Run(Box::new(move |conn| {
+            let _ = tx.send(f(conn));
+        }));
+        Self::send_cmd_sync_to(self.writer_tx_low.as_ref(), "low-priority", cmd)?;
         rx.recv()
             .map_err(|_| StorageError::Pool("writer reply dropped".to_owned()))?
     }

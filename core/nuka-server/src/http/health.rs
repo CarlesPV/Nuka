@@ -10,7 +10,7 @@ use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, State};
 use axum::http::{Response, StatusCode};
 use axum::middleware;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use nuka_adapters_sqlcipher::migrations::verify_schema_version_skew;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -35,6 +35,10 @@ use crate::http::chat::{
 use crate::http::eval_harness::{handle_eval_agent_turn, handle_eval_chat_completions};
 use crate::http::metrics::{
     handle_get_metrics, metrics_http_middleware, tag_matched_route_middleware,
+};
+use crate::http::rag::{
+    handle_delete_rag_document, handle_ingest_rag_document, handle_list_rag_documents,
+    handle_search_rag,
 };
 use crate::http::ws::{handle_issue_ws_ticket, handle_ws_upgrade};
 
@@ -165,6 +169,15 @@ pub fn build_server_router(state: Arc<AuditHttpState>) -> Router {
             "/api/v1/reports/ai-abuse",
             post(handle_post_ai_abuse_report),
         )
+        .route(
+            "/api/v1/rag/documents",
+            get(handle_list_rag_documents).post(handle_ingest_rag_document),
+        )
+        .route(
+            "/api/v1/rag/documents/{id}",
+            delete(handle_delete_rag_document),
+        )
+        .route("/api/v1/rag/search", post(handle_search_rag))
         .route("/api/v1/devices/pair", post(handle_pair_device))
         .route("/api/v1/devices/{id}/confirm-sas", post(handle_confirm_sas))
         .route(
