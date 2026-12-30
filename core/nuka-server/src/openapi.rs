@@ -24,6 +24,10 @@ use utoipa::openapi::{
 
 use crate::http::audit::{AuditSealDto, DrAckRequest, DrChallengeRequest};
 use crate::http::health::{HealthzResponse, ReadyzResponse};
+use crate::http::rag::{
+    RagChunkResultDto, RagDocumentIngestRequest, RagDocumentIngestResponse,
+    RagDocumentListResponse, RagDocumentSummaryDto, RagSearchRequest, RagSearchResponse,
+};
 
 const PROBLEM_JSON: &str = "application/problem+json";
 const APPLICATION_JSON: &str = "application/json";
@@ -772,6 +776,13 @@ fn build_components() -> utoipa::openapi::Components {
         .schema_from::<AiAbuseReportResponse>()
         .schema_from::<SystemHealthResponse>()
         .schema_from::<GenericOkResponse>()
+        .schema_from::<RagDocumentIngestRequest>()
+        .schema_from::<RagDocumentSummaryDto>()
+        .schema_from::<RagDocumentIngestResponse>()
+        .schema_from::<RagDocumentListResponse>()
+        .schema_from::<RagSearchRequest>()
+        .schema_from::<RagChunkResultDto>()
+        .schema_from::<RagSearchResponse>()
         .build()
 }
 
@@ -1216,6 +1227,81 @@ fn build_paths() -> utoipa::openapi::Paths {
         ));
         paths = paths.path("/api/v1/rules", item);
     }
+
+    // Encrypted Hybrid RAG (F1B).
+    {
+        let mut item = PathItem::new(
+            HttpMethod::Get,
+            build_op(
+                "list_rag_documents",
+                "List encrypted RAG documents scoped to caller (cursor pagination)",
+                "rag",
+                "F1B",
+                "implemented",
+                true,
+                vec![
+                    query_cursor_param(),
+                    query_limit_param(),
+                    optional_query_param(
+                        "include_ephemeral",
+                        "Include ephemeral TERCEROS documents (true or false)",
+                    ),
+                ],
+                None,
+                "RagDocumentListResponse",
+                true,
+            ),
+        );
+        item.post = Some(build_op(
+            "ingest_rag_document",
+            "Chunk, embed, encrypt, and index a document into hybrid RAG storage",
+            "rag",
+            "F1B",
+            "implemented",
+            true,
+            vec![idempotency_header_param()],
+            Some(json_body("RagDocumentIngestRequest")),
+            "RagDocumentIngestResponse",
+            true,
+        ));
+        paths = paths.path("/api/v1/rag/documents", item);
+    }
+    paths = paths.path(
+        "/api/v1/rag/documents/{id}",
+        PathItem::new(
+            HttpMethod::Delete,
+            build_op(
+                "delete_rag_document",
+                "Forensically delete an encrypted RAG document and rebuild vec0",
+                "rag",
+                "F1B",
+                "implemented",
+                true,
+                vec![path_param("id", "Document identifier")],
+                None,
+                "GenericOkResponse",
+                true,
+            ),
+        ),
+    );
+    paths = paths.path(
+        "/api/v1/rag/search",
+        PathItem::new(
+            HttpMethod::Post,
+            build_op(
+                "search_rag_documents",
+                "Hybrid vector + FTS5 search with RRF, reranking, citations, and taint propagation",
+                "rag",
+                "F1B",
+                "implemented",
+                true,
+                vec![],
+                Some(json_body("RagSearchRequest")),
+                "RagSearchResponse",
+                true,
+            ),
+        ),
+    );
 
     // Meetings & streaming ingestion (F1C).
     {

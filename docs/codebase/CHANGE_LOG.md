@@ -2,6 +2,19 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-30 - Phase 1B Step 1: Encrypted Hybrid RAG, `rag_ner_worker_py` UDS & Linux `SandboxRunner` (`feat/f1b-step1-rag-sandbox`)
+
+- **Requirements:** `RF-04`, `RF-09`, `RF-13`, `RNF-03`, `RNF-04`, `RNF-08`, `RNF-10`, `RNF-13`, `RNF-16`, `RLEG-01`, `RLEG-04`
+- **Summary:**
+  - Branched `feat/f1b-step1-rag-sandbox` from `develop` @ `0a08b8e` (uncommitted working tree awaiting user review before commit).
+  - `core/nuka-application/src/rag_service.rs` (+ `tests/f1b_step1_rag_pipeline_tdd.rs`) & `chat_service.rs`: implemented deterministic document chunking (`chunk_document_deterministic`), `reciprocal_rank_fusion` (RRF), confidence gating, `sanitize_citation_component`, and `RagRetrievalPipeline` (`56` tests, `86.69%` line cov).
+  - `core/nuka-adapters-sqlcipher/src/rag_store.rs` (+ `tests/f1b_step1_rag_store_tdd.rs`), `pool.rs`, `vector_fts.rs`: implemented `ingest_document_encrypted` (`<= 50 chunks/tx` via `write_low_priority_sync`), `list_documents_scoped`, `hybrid_search_encrypted` (3-key `vec0` + `sanitize_fts5_query`), and `delete_document_forensic` (`66` tests + `2` nightly skipped, `85.49%` line cov).
+  - `core/nuka-adapters-ai/src/sandbox.rs` & `rag_worker_client.rs` (+ `tests/f1b_step1_rag_client_and_sandbox_tdd.rs`): implemented `LinuxBwrapSandboxRunner` (`bwrap --unshare-all --unshare-net --clearenv --cap-drop ALL`, compiled `seccomp` BPF w/ x32 ABI denylist `0x4000_0000` + `socketpair`/`io_uring_*`) and `RagWorkerUdsClient` (`0600`+`O_NOFOLLOW` UDS IPC, 4 MiB frame cap, live `bwrap --seccomp` + UDS tests; `36` tests, `75.47%` line cov).
+  - `core/nuka-server/src/http/rag.rs` (+ `tests/f1b_step1_rag_http_tdd.rs`), `ws.rs`, `audit.rs`, `health.rs`, `metrics.rs`, `mod.rs`, `openapi.rs`, `contracts/openapi.v1.json`: added 4 RAG HTTP routes (`31` total implemented HTTP ops, non-breaking OpenAPI 3.1 update), `MAX_CHUNKS_PER_DOCUMENT = 512`, `namespaces.len() <= 2` dedup, and WS `TERCEROS` RAG atomic 2-phase spillover (`used_terceros_rag`) (`57` `sku-personal`, `58` `sku-b2b-f40`, `57` `sku-b2c-f4x`, `58` `eval-harness`, `76.15%` line cov, idle `VmRSS = 18.48 MiB <= 192 MiB`).
+  - `workers/rag_ner_worker_py/src/rag_ner_worker/{server,onnx_engine}.py` (+ `tests/test_f1b_rag_worker_tdd.py`, `tests/test_onnx_engine_unit.py`): implemented `RagUdsServer` (`umask(0o177)`, `0600` socket, `O_NOFOLLOW` token loading, strict 4 MiB frame cap) and `LazyModelManager` (`OnnxEmbeddingBackend`, `OnnxRerankBackend`, deterministic test backends, `verify_artifact_sha256` w/ `O_NOFOLLOW`, `69` tests, `97%` cov).
+- **Gate Status:** Gate 3A (`nuka-cybersecurity`) `2H/5M` remediated -> re-audit `PASS` (`0 Critical / 0 High / 0 Medium`). Gate 3B (`nuka-compliance-licensing`) `PASS` (`0` blockers). Gate 4 (`nuka-qa-testing`) `PASS` (`ci-pre-push` PASS, `18/18` `cargo-deny` PASS, `gitleaks` `0` leaks, idle `VmRSS = 18.48 MiB`). Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (strictly additive/non-breaking OpenAPI 3.1 update with 4 new RAG routes).
+
 ## 2026-12-30 - Phase 1A Auth, Devices & QR PoP/SAS Pairing Closure (`feat/f1a-auth-devices-pairing`)
 
 - **Requirements:** `RF-23`, `RF-27`, `RNF-08`, `RNF-09`, `RNF-13`, `RNF-16`, `RLEG-05`, `RLEG-13`, `RHW-03`

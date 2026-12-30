@@ -10,7 +10,7 @@
 //! - Strips 100% of `<think>...</think>` blocks and sanitizes Markdown via Barrier 3.
 //! - Zero raw SQL, zero direct wall-clock calls, zero `unwrap()`/`expect()`.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -23,13 +23,16 @@ use nuka_adapters_sqlcipher::chat_store::{
     AppendMessageInput, append_conversation_message, get_conversation, list_conversation_messages,
     list_memories,
 };
+use nuka_adapters_sqlcipher::rag_store::hybrid_search_encrypted;
 use nuka_application::chat_service::{
     ChatHistoryEntry, ChatTurnOrchestrator, ChatTurnRequest, VerifiedMemoryFact,
 };
 use nuka_application::context_budget::ContextWindowProfile;
+use nuka_application::rag_service::RagRetrievalPipeline;
 use nuka_application::router::SlotBoundaryKey;
 use nuka_domain::{
-    DataClassification, DeviceId, ScopedUserCtx, SessionId, TaintState, TenantId, UserId,
+    DataClassification, DeviceId, DomainError, ScopedUserCtx, SessionId, TaintState, TenantId,
+    UserId,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -39,6 +42,7 @@ use crate::http::audit::{
     problem_response, random_nonce_hex_16,
 };
 use crate::http::auth::RevocationNotice;
+use crate::http::rag::{embed_768_array, map_decrypted_to_candidates};
 
 const WS_FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_WS_BINARY_BYTES: usize = 65_536;
@@ -70,6 +74,12 @@ struct InboundFrame {
     text: Option<String>,
     #[serde(default)]
     language: Option<String>,
+    #[serde(default)]
+    rag_enabled: bool,
+    #[serde(default)]
+    rag_namespaces: Option<Vec<String>>,
+    #[serde(default)]
+    rag_include_ephemeral: bool,
 }
 
 /// `POST /api/v1/ws/ticket`
@@ -450,6 +460,9 @@ async fn run_ws_session(mut socket: WebSocket, state: Arc<AuditHttpState>) {
                             &conv_id,
                             &user_text,
                             &lang_tag,
+                            frame.rag_enabled,
+                            frame.rag_namespaces,
+                            frame.rag_include_ephemeral,
                             &mut seq,
                         )
                         .await
@@ -523,6 +536,9 @@ async fn handle_chat_send(
     conv_id: &str,
     user_text: &str,
     lang_tag: &str,
+    rag_enabled: bool,
+    rag_namespaces: Option<Vec<String>>,
+    rag_include_ephemeral: bool,
     seq: &mut u64,
 ) -> bool {
     let conv = match get_conversation(&state.pool, ctx, &state.seed_512, conv_id) {
@@ -540,6 +556,32 @@ async fn handle_chat_send(
             )
             .await;
         }
+    };
+
+    let dedup_rag_namespaces = if rag_enabled {
+        let raw_ns =
+            rag_namespaces.unwrap_or_else(|| vec!["personal".to_owned(), "trabajo".to_owned()]);
+        if raw_ns.len() > 2 {
+            let s = next_seq(seq);
+            return send_json_frame(
+                socket,
+                &json!({
+                    "v": 1,
+                    "type": "error",
+                    "code": "too_many_namespaces",
+                    "detail": "at most 2 vault namespaces are allowed",
+                    "seq": s,
+                }),
+            )
+            .await;
+        }
+        raw_ns
+            .into_iter()
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
     };
 
     let Some(cancel_flag) =
@@ -621,9 +663,10 @@ async fn handle_chat_send(
         force_thinking: None,
     };
 
-    // Run blocking LLM inference on spawn_blocking while polling socket for cancel/close.
+    // Run blocking RAG retrieval + LLM inference on spawn_blocking while polling socket for cancel/close.
     let state_for_task = Arc::clone(state);
     let cancel_for_task = Arc::clone(&cancel_flag);
+    let ctx_for_task = ctx.clone();
     let mut handle = tokio::task::spawn_blocking(move || {
         if cancel_for_task.load(Ordering::Acquire) {
             return None;
@@ -635,7 +678,53 @@ async fn handle_chat_send(
             ContextWindowProfile::Ctx4096,
             || random_nonce_hex_16().unwrap_or_default(),
         );
-        Some(orch.run_turn(&turn_req))
+        if rag_enabled {
+            let query_emb =
+                match embed_768_array(state_for_task.embedder.as_ref(), &turn_req.user_text) {
+                    Ok(e) => e,
+                    Err(_) => {
+                        return Some(Err(DomainError::PortFailure(
+                            "embedding provider unavailable or returned invalid vector".to_owned(),
+                        )));
+                    }
+                };
+            let hits = match hybrid_search_encrypted(
+                &state_for_task.pool,
+                &ctx_for_task,
+                &state_for_task.seed_512,
+                state_for_task.clock.as_ref(),
+                &dedup_rag_namespaces,
+                rag_include_ephemeral,
+                &turn_req.user_text,
+                &query_emb,
+                30,
+            ) {
+                Ok(h) => h,
+                Err(err) => {
+                    return Some(Err(DomainError::PortFailure(format!(
+                        "RAG hybrid search failed: {err}"
+                    ))));
+                }
+            };
+            let candidates = map_decrypted_to_candidates(hits.chunks);
+            let pipeline = RagRetrievalPipeline::new(
+                state_for_task.reranker.as_ref(),
+                ContextWindowProfile::Ctx4096,
+            );
+            let retrieved = match pipeline.select_chunks(
+                &turn_req.user_text,
+                &hits.vec_ids,
+                &hits.fts_ids,
+                hits.top_vec_distance,
+                &candidates,
+            ) {
+                Ok(r) => r,
+                Err(err) => return Some(Err(err)),
+            };
+            Some(orch.run_turn_with_rag(&turn_req, &retrieved.chunks))
+        } else {
+            Some(orch.run_turn(&turn_req))
+        }
     });
 
     let mut socket_closed = false;
@@ -883,7 +972,9 @@ async fn handle_chat_send(
         }
     };
 
-    let persist_cls = if output.effective_taint.is_tainted() {
+    let persist_cls = if output.used_terceros_rag {
+        DataClassification::Terceros
+    } else if output.effective_taint.is_tainted() {
         conv.data_classification
             .max(DataClassification::Confidential)
     } else {
@@ -1074,6 +1165,7 @@ async fn handle_chat_send(
             "level": output.level,
             "language": output.language.as_iso639_1(),
             "is_tainted": output.effective_taint.is_tainted(),
+            "citations": output.citations_used,
             "seq": s_done,
         }),
     )

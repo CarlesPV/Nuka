@@ -538,13 +538,13 @@ fn purge_vec0_atomic_inner(
         }
     }
 
-    let stats = wal_checkpoint_truncate(conn, true)?;
     incremental_vacuum(conn, 200)?;
+    let stats = wal_checkpoint_truncate(conn, true)?;
     Ok(stats)
 }
 
 /// Atomically rebuilds `vec_rag_chunks` to forensically purge deleted vectors,
-/// then runs `wal_checkpoint(TRUNCATE)` (`busy == 0`) and `incremental_vacuum(200)`.
+/// then runs `incremental_vacuum(200)` and `wal_checkpoint(TRUNCATE)` (`busy == 0`).
 pub fn purge_vault_vec0_atomic(conn: &Connection) -> Result<CheckpointStats, StorageError> {
     #[cfg(not(feature = "sqlite-vec"))]
     {
@@ -564,7 +564,7 @@ pub fn purge_vault_vec0_atomic(conn: &Connection) -> Result<CheckpointStats, Sto
 }
 
 /// Atomically rebuilds `ephem_vec_rag_chunks` to forensically purge deleted vectors,
-/// then runs `wal_checkpoint(TRUNCATE)` (`busy == 0`) and `incremental_vacuum(200)`.
+/// then runs `incremental_vacuum(200)` and `wal_checkpoint(TRUNCATE)` (`busy == 0`).
 pub fn purge_ephem_vec0_atomic(conn: &Connection) -> Result<CheckpointStats, StorageError> {
     #[cfg(not(feature = "sqlite-vec"))]
     {

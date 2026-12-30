@@ -1,9 +1,9 @@
 # Module: `nuka-application` (`core/nuka-application`)
 
-- **Status:** `G4-PASS` (`47` tests, `95.23%` line coverage; `99` tests across `domain+ports+application`)
+- **Status:** `G4-PASS` (`56` tests, `86.69%` line coverage)
 - **Owner Skill:** `nuka-rust-core`
-- **Phase:** `F1A` Step 2A (backend E2E chat orchestration; expanded F1B-F4.0)
-- **Requirements:** `RF-01, RF-04, RF-05, RF-09, RF-10, RF-17, RF-27, RNF-04, RNF-08, RNF-16`
+- **Phase:** `F1B` Step 1 (hybrid RAG pipeline `rag_service.rs`; plus `F1A` Step 2A chat orchestration)
+- **Requirements:** `RF-01, RF-04, RF-05, RF-09, RF-10, RF-13, RF-17, RF-27, RNF-03, RNF-04, RNF-08, RNF-16`
 - **ADRs:** `ADR-001`
 
 ## Responsibility
@@ -14,6 +14,7 @@ Application orchestration layer: `ContextBudget` with `TokenCounter`, `CascadeRo
 - `core/nuka-application/src/context_budget.rs`: `ContextBudget` (`-c 4096` / `-c 8192`), `TokenCounter` trait, `HeuristicTokenCounter` (dense-JSON/code weighting, `rag_chunk_max_tokens`)
 - `core/nuka-application/src/router.rs`: L0-L1 `CascadeRouter`, `SlotBoundaryTracker::force_erase_and_reset`, `CascadeRouter::reset_slot_boundary`, required `NonceProvider`, fail-closed `LlmProvider::erase_slot`
 - `core/nuka-application/src/chat_service.rs`: `ChatTurnOrchestrator` (L0 deterministic turns, L1 routed generation, `<think>` stripping, Barrier 3 `sanitize_markdown_ast`, tainted history nonce-wrapping, `untrusted_context` `ContextBudget` enforcement, `system` history role rejection, `<verified_user_facts>` angle-bracket escaping)
+- `core/nuka-application/src/rag_service.rs`: `ChunkingConfig`, `DocumentChunkDraft`, `RrfConfig`, `ConfidenceGatingConfig`, `RagCandidate`, `RetrievedRagChunk`, `RagRetrievalResult`, `chunk_document_deterministic`, `reciprocal_rank_fusion`, `format_citation_label`, `sanitize_citation_component`, `RagRetrievalPipeline`
 
 ## Dependencies & Forbidden Imports
 - Allowed: `nuka-domain`, `nuka-ports`
@@ -27,5 +28,6 @@ Application orchestration layer: `ContextBudget` with `TokenCounter`, `CascadeRo
 - Fail-closed `LlmProvider::erase_slot` invocation on context switches and `fork-clean`
 
 ## Tests & Gates
-- Unit/integration: `core/nuka-application/tests/f1a_step1_router_and_budget_tdd.rs` + unit tests in `chat_service.rs`, `router.rs`, `context_budget.rs`
-- Test count & measured coverage: `47` tests passing (`99` across `domain+ports+application`), `95.23%` line coverage (target `>= 85%`)
+- Unit/integration: `core/nuka-application/tests/f1a_step1_router_and_budget_tdd.rs`, `core/nuka-application/tests/f1b_step1_rag_pipeline_tdd.rs` + unit tests in `chat_service.rs`, `router.rs`, `context_budget.rs`, `rag_service.rs`
+- Gate 3A/3B: re-audit `PASS` (`0 Critical / 0 High / 0 Medium`)
+- Test count & measured coverage: `56` tests passing, `86.69%` line coverage (target `>= 85%`)

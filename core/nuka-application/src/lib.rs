@@ -5,6 +5,7 @@
 
 pub mod chat_service;
 pub mod context_budget;
+pub mod rag_service;
 pub mod router;
 
 use nuka_domain::{DomainError, LanguageCode, RiskLevel, TaintState, validate_cloud_byo_allowed};

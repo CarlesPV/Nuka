@@ -7,6 +7,7 @@ pub mod chat;
 pub mod eval_harness;
 pub mod health;
 pub mod metrics;
+pub mod rag;
 pub mod ws;
 
 pub use audit::{AuditHttpState, build_audit_router};
