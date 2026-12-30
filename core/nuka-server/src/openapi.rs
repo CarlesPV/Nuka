@@ -104,6 +104,8 @@ pub struct AuthRefreshResponse {
     pub v: u32,
     pub access_token_paseto: String,
     pub refresh_token: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
     pub expires_in_secs: u32,
     pub auth_epoch: u32,
 }
@@ -196,6 +198,10 @@ pub struct DevicePairRequest {
     pub attestation_chain_b64: Vec<String>,
     pub pop_signature_es256: String,
     pub device_label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub platform: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_url: Option<String>,
 }
 
 /// Device pairing SAS confirmation request (`POST /api/v1/devices/{id}/confirm-sas`).
@@ -219,6 +225,8 @@ pub struct DeviceRotateKeyRequest {
     pub outgoing_signature_es256: String,
     pub incoming_signature_es256: String,
     pub client_timestamp: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attestation_challenge_hex: Option<String>,
 }
 
 /// Device revocation request (`POST /api/v1/devices/{id}/revoke`).
@@ -240,6 +248,25 @@ pub struct DeviceSummaryDto {
     pub crl_verification_status: String,
     pub host_spki_confirmed: bool,
     pub revoked_at: Option<String>,
+}
+
+/// Flat response for `POST /api/v1/devices/{id}/confirm-sas`.
+/// Strict non-breaking structural superset of `DeviceSummaryDto`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DeviceConfirmSasResponse {
+    pub device_id: String,
+    pub user_id: String,
+    pub pairing_state: String,
+    pub hardware_attestation_tier: String,
+    pub crl_verification_status: String,
+    pub host_spki_confirmed: bool,
+    pub revoked_at: Option<String>,
+    pub access_token_paseto: String,
+    pub refresh_token: String,
+    pub session_id: String,
+    pub expires_in_secs: u32,
+    pub auth_epoch: u32,
 }
 
 /// Paginated device inventory response.
@@ -719,6 +746,7 @@ fn build_components() -> utoipa::openapi::Components {
         .schema_from::<DeviceRotateKeyRequest>()
         .schema_from::<DeviceRevokeRequest>()
         .schema_from::<DeviceSummaryDto>()
+        .schema_from::<DeviceConfirmSasResponse>()
         .schema_from::<DeviceListResponse>()
         .schema_from::<WsTicketResponse>()
         .schema_from::<SupportedLanguageDto>()
@@ -847,7 +875,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "Register device with QR PoP and X.509 attestation",
                 "devices",
                 "F1B",
-                "planned",
+                "implemented",
                 false,
                 vec![idempotency_header_param()],
                 Some(json_body("DevicePairRequest")),
@@ -865,11 +893,11 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "One-shot fail-closed SAS + 8-digit OTP confirmation",
                 "devices",
                 "F1B",
-                "planned",
+                "implemented",
                 false,
                 vec![path_param("id", "Device identifier")],
                 Some(json_body("DeviceConfirmSasRequest")),
-                "DeviceSummaryDto",
+                "DeviceConfirmSasResponse",
                 true,
             ),
         ),
@@ -883,7 +911,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "Dual-signed ES256 device key rotation",
                 "devices",
                 "F1B",
-                "planned",
+                "implemented",
                 true,
                 vec![
                     path_param("id", "Device identifier"),
@@ -904,7 +932,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "Paginated device inventory",
                 "devices",
                 "F1B",
-                "planned",
+                "implemented",
                 true,
                 vec![query_cursor_param(), query_limit_param()],
                 None,
@@ -922,7 +950,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "Immediate device revocation (<500 ms WSS disconnect)",
                 "devices",
                 "F1B",
-                "planned",
+                "implemented",
                 true,
                 vec![
                     path_param("id", "Device identifier"),
@@ -943,7 +971,7 @@ fn build_paths() -> utoipa::openapi::Paths {
                 "Rotate opaque refresh token with ES256 PoP",
                 "auth",
                 "F1B",
-                "planned",
+                "implemented",
                 false,
                 vec![],
                 Some(json_body("AuthRefreshRequest")),

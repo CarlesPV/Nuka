@@ -478,6 +478,192 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Conectado'**
   String get connectionOnlineLabel;
+
+  /// No description provided for @devicesTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Dispositivos vinculados'**
+  String get devicesTitle;
+
+  /// No description provided for @devicesSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Vincula un nuevo dispositivo con QR y código de verificación, o gestiona tus claves activas.'**
+  String get devicesSubtitle;
+
+  /// No description provided for @devicesEmptySubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay dispositivos vinculados todavía.'**
+  String get devicesEmptySubtitle;
+
+  /// No description provided for @devicesQrInputLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Datos del código QR (JSON)'**
+  String get devicesQrInputLabel;
+
+  /// No description provided for @devicesQrInputHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Pega aquí el contenido JSON del QR de vinculación'**
+  String get devicesQrInputHint;
+
+  /// No description provided for @devicesPairAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Vincular dispositivo'**
+  String get devicesPairAction;
+
+  /// No description provided for @devicesSasLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Código de verificación (SAS)'**
+  String get devicesSasLabel;
+
+  /// No description provided for @devicesSasInstruction.
+  ///
+  /// In es, this message translates to:
+  /// **'Comprueba que este código de 6 dígitos coincide en el servidor antes de continuar.'**
+  String get devicesSasInstruction;
+
+  /// No description provided for @devicesOtpInputLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Código de un solo uso del servidor (8 dígitos)'**
+  String get devicesOtpInputLabel;
+
+  /// No description provided for @devicesOtpInputHint.
+  ///
+  /// In es, this message translates to:
+  /// **'00000000'**
+  String get devicesOtpInputHint;
+
+  /// No description provided for @devicesConfirmSasAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Confirmar y activar'**
+  String get devicesConfirmSasAction;
+
+  /// No description provided for @devicesRotateKeyAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Rotar clave'**
+  String get devicesRotateKeyAction;
+
+  /// No description provided for @devicesRevokeAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Revocar'**
+  String get devicesRevokeAction;
+
+  /// No description provided for @devicesRevokeDialogTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Revocar dispositivo'**
+  String get devicesRevokeDialogTitle;
+
+  /// No description provided for @devicesRevokeDialogBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Este dispositivo perderá el acceso inmediatamente. Tendrás que volver a vincularlo si lo necesitas de nuevo.'**
+  String get devicesRevokeDialogBody;
+
+  /// No description provided for @devicesStateActive.
+  ///
+  /// In es, this message translates to:
+  /// **'Activo'**
+  String get devicesStateActive;
+
+  /// No description provided for @devicesStatePending.
+  ///
+  /// In es, this message translates to:
+  /// **'Pendiente de confirmación'**
+  String get devicesStatePending;
+
+  /// No description provided for @devicesStateRevoked.
+  ///
+  /// In es, this message translates to:
+  /// **'Revocado'**
+  String get devicesStateRevoked;
+
+  /// No description provided for @devicesSpkiConfirmed.
+  ///
+  /// In es, this message translates to:
+  /// **'Clave del servidor confirmada'**
+  String get devicesSpkiConfirmed;
+
+  /// No description provided for @devicesSpkiPending.
+  ///
+  /// In es, this message translates to:
+  /// **'Clave del servidor pendiente'**
+  String get devicesSpkiPending;
+
+  /// No description provided for @devicesKeyRotatedSuccess.
+  ///
+  /// In es, this message translates to:
+  /// **'Clave rotada correctamente.'**
+  String get devicesKeyRotatedSuccess;
+
+  /// No description provided for @devicesPairInvalidQrError.
+  ///
+  /// In es, this message translates to:
+  /// **'El QR no es válido o contiene campos no permitidos.'**
+  String get devicesPairInvalidQrError;
+
+  /// No description provided for @devicesOtpInvalidError.
+  ///
+  /// In es, this message translates to:
+  /// **'El código debe tener exactamente 8 dígitos.'**
+  String get devicesOtpInvalidError;
+
+  /// No description provided for @devicesPairingRequiredError.
+  ///
+  /// In es, this message translates to:
+  /// **'Primero inicia la vinculación desde un código QR.'**
+  String get devicesPairingRequiredError;
+
+  /// No description provided for @devicesErrorNetworkOrServer.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo completar la solicitud con el servidor.'**
+  String get devicesErrorNetworkOrServer;
+
+  /// No description provided for @devicesErrorUnauthorized.
+  ///
+  /// In es, this message translates to:
+  /// **'Autorización rechazada. Revisa tu sesión o código de vinculación.'**
+  String get devicesErrorUnauthorized;
+
+  /// No description provided for @devicesErrorRateLimited.
+  ///
+  /// In es, this message translates to:
+  /// **'Demasiados intentos. Espera un momento e inténtalo de nuevo.'**
+  String get devicesErrorRateLimited;
+
+  /// No description provided for @devicesErrorConflict.
+  ///
+  /// In es, this message translates to:
+  /// **'El estado del dispositivo no permite esta acción. Actualiza e inténtalo de nuevo.'**
+  String get devicesErrorConflict;
+
+  /// No description provided for @devicesErrorRotationFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo rotar la clave del dispositivo. Se conservó la clave actual.'**
+  String get devicesErrorRotationFailed;
+
+  /// No description provided for @devicesErrorRevokeFailed.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo revocar el dispositivo.'**
+  String get devicesErrorRevokeFailed;
+
+  /// No description provided for @devicesErrorSignerUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'El almacenamiento seguro de claves no está disponible en esta plataforma.'**
+  String get devicesErrorSignerUnavailable;
 }
 
 class _AppLocalizationsDelegate

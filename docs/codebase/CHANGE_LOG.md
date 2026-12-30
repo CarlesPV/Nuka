@@ -2,6 +2,18 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2026-12-30 - Phase 1A Auth, Devices & QR PoP/SAS Pairing Closure (`feat/f1a-auth-devices-pairing`)
+
+- **Requirements:** `RF-23`, `RF-27`, `RNF-08`, `RNF-09`, `RNF-13`, `RNF-16`, `RLEG-05`, `RLEG-13`, `RHW-03`
+- **Summary:**
+  - Branched `feat/f1a-auth-devices-pairing` from `develop` @ `a0d9ee1` (uncommitted working tree awaiting user review before commit).
+  - `core/nuka-adapters-sqlcipher/src/device_store.rs` (+ `tests/f1a_auth_devices_tdd.rs`): implemented `register_pending_device`, `confirm_device_sas_and_create_session` (atomic one-shot SAS + 8-digit OTP -> session creation, `MAX_ACTIVE_SESSIONS_PER_DEVICE = 3`), `fail_pending_device_sas`, `lookup_session_by_refresh_hash`, `rotate_refresh_session` (opaque refresh rotation + family reuse detection), `revoke_token_family`, `list_devices_paginated`, `get_user_role_and_active`, `get_device_with_user_role`, `rotate_device_pubkey`, and `revoke_device_api` (`86.41%` crate line cov).
+  - `core/nuka-server/src/http/auth.rs` (+ `tests/f1a_auth_devices_http_tdd.rs`), `audit.rs`, `health.rs`, `metrics.rs`, `mod.rs`, `ws.rs`: implemented all 6 Auth/Devices REST endpoints (`POST /api/v1/devices/pair`, `POST /api/v1/devices/{id}/confirm-sas`, `POST /api/v1/devices/{id}/rotate-key`, `GET /api/v1/devices`, `POST /api/v1/devices/{id}/revoke`, `POST /api/v1/auth/refresh`), `PairingQrPayload` (`60 s` TTL), `PAIR_OTP_TTL_MS` (`120 s`), `MAX_PAIR_ATTEMPTS = 3`, `MAX_PAIRING_BOOTSTRAPS = 256`, rate limits (`10/min/IP` pair, `60/min/IP` & `30/min/device` refresh), `SESSION_TTL_30D_MS`, `RevocationNotice` real-time WSS disconnect, and `MatchedPath` metrics normalization (`75.10%` crate line cov, `18.43 MiB` idle `VmRSS <= 192 MiB`).
+  - `core/nuka-server/src/openapi.rs` + `contracts/openapi.v1.json`: non-breaking OpenAPI 3.1 update marking all 6 Auth/Devices endpoints `x-nuka-status: "implemented"` (27 implemented HTTP operations incl. all 6 Auth/Devices routes), adding `DeviceConfirmSasResponse` (strict non-breaking structural superset of `DeviceSummaryDto`), and optional `session_id`, `platform`, `server_url`, and `attestation_challenge_hex` fields.
+  - `client_flutter/`: added `lib/core/security/jcs_canonicalizer.dart` (`JcsCanonicalizer`), `lib/core/security/pairing_crypto.dart` (`PairingCrypto`, `NukaHardwareSigner`, `NukaPendingKeyRotation`, `SoftwareTestP256Signer`), `lib/features/system_audit/devices_controller.dart` (`DevicesController`, `DevicesState`, `DevicesErrorCode`), `lib/features/system_audit/device_management_card.dart` (`DeviceManagementCard`), and `test/f1a_auth_devices_pairing_test.dart`; updated `api_v1_models.dart`, `nuka_api_client.dart`, `nuka_api_repository.dart`, `session_config.dart`, `app.dart`, and ES/EN `l10n/*.arb` + generated localizations. Zero new `pubspec.yaml` dependencies.
+- **Gate Status:** Gate 3A (`nuka-cybersecurity`) re-audit `PASS` (`0 CRITICAL / 0 HIGH / 0 MEDIUM` after remediating `5H / 5M / 6L + R-1`). Gate 3B (`nuka-compliance-licensing`) `PASS` (`0` blockers). Gate 4 (`nuka-qa-testing`) `PASS`: `280` workspace Rust tests + `2` nightly skipped, `49` `sku-b2b-f40`, `48` `sku-b2c-f4x`, `49` `eval-harness`, `nuka-adapters-sqlcipher` `86.41%` cov, `nuka-server` `75.10%` cov, `18.43 MiB` idle `VmRSS`, `88/88` Flutter tests (`89.15%` overall / `89.90%` `lib/core/` cov). Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (strictly additive/non-breaking OpenAPI 3.1 update).
+
 ## 2026-12-30 - Phase 1A Closure: Router L1 500 ms SLA Recalibration & Garak 0.18.0 F1A Air-Gap Harness (`feat/f1a-garak-harness`)
 
 - **Requirements:** `RF-01`, `RF-02`, `RF-10`, `RNF-01`, `RNF-11`, `RNF-13`, `RNF-16`

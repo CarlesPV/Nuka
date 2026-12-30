@@ -207,4 +207,111 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get connectionOnlineLabel => 'Conectado';
+
+  @override
+  String get devicesTitle => 'Dispositivos vinculados';
+
+  @override
+  String get devicesSubtitle =>
+      'Vincula un nuevo dispositivo con QR y código de verificación, o gestiona tus claves activas.';
+
+  @override
+  String get devicesEmptySubtitle => 'No hay dispositivos vinculados todavía.';
+
+  @override
+  String get devicesQrInputLabel => 'Datos del código QR (JSON)';
+
+  @override
+  String get devicesQrInputHint =>
+      'Pega aquí el contenido JSON del QR de vinculación';
+
+  @override
+  String get devicesPairAction => 'Vincular dispositivo';
+
+  @override
+  String get devicesSasLabel => 'Código de verificación (SAS)';
+
+  @override
+  String get devicesSasInstruction =>
+      'Comprueba que este código de 6 dígitos coincide en el servidor antes de continuar.';
+
+  @override
+  String get devicesOtpInputLabel =>
+      'Código de un solo uso del servidor (8 dígitos)';
+
+  @override
+  String get devicesOtpInputHint => '00000000';
+
+  @override
+  String get devicesConfirmSasAction => 'Confirmar y activar';
+
+  @override
+  String get devicesRotateKeyAction => 'Rotar clave';
+
+  @override
+  String get devicesRevokeAction => 'Revocar';
+
+  @override
+  String get devicesRevokeDialogTitle => 'Revocar dispositivo';
+
+  @override
+  String get devicesRevokeDialogBody =>
+      'Este dispositivo perderá el acceso inmediatamente. Tendrás que volver a vincularlo si lo necesitas de nuevo.';
+
+  @override
+  String get devicesStateActive => 'Activo';
+
+  @override
+  String get devicesStatePending => 'Pendiente de confirmación';
+
+  @override
+  String get devicesStateRevoked => 'Revocado';
+
+  @override
+  String get devicesSpkiConfirmed => 'Clave del servidor confirmada';
+
+  @override
+  String get devicesSpkiPending => 'Clave del servidor pendiente';
+
+  @override
+  String get devicesKeyRotatedSuccess => 'Clave rotada correctamente.';
+
+  @override
+  String get devicesPairInvalidQrError =>
+      'El QR no es válido o contiene campos no permitidos.';
+
+  @override
+  String get devicesOtpInvalidError =>
+      'El código debe tener exactamente 8 dígitos.';
+
+  @override
+  String get devicesPairingRequiredError =>
+      'Primero inicia la vinculación desde un código QR.';
+
+  @override
+  String get devicesErrorNetworkOrServer =>
+      'No se pudo completar la solicitud con el servidor.';
+
+  @override
+  String get devicesErrorUnauthorized =>
+      'Autorización rechazada. Revisa tu sesión o código de vinculación.';
+
+  @override
+  String get devicesErrorRateLimited =>
+      'Demasiados intentos. Espera un momento e inténtalo de nuevo.';
+
+  @override
+  String get devicesErrorConflict =>
+      'El estado del dispositivo no permite esta acción. Actualiza e inténtalo de nuevo.';
+
+  @override
+  String get devicesErrorRotationFailed =>
+      'No se pudo rotar la clave del dispositivo. Se conservó la clave actual.';
+
+  @override
+  String get devicesErrorRevokeFailed => 'No se pudo revocar el dispositivo.';
+
+  @override
+  String get devicesErrorSignerUnavailable =>
+      'El almacenamiento seguro de claves no está disponible en esta plataforma.';
 }

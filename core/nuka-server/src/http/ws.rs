@@ -38,6 +38,7 @@ use crate::http::audit::{
     AuditHttpState, WS_TICKET_TTL_MS, WsTicketRecord, authenticate_request, json_response,
     problem_response, random_nonce_hex_16,
 };
+use crate::http::auth::RevocationNotice;
 
 const WS_FIRST_FRAME_TIMEOUT: Duration = Duration::from_secs(3);
 const MAX_WS_BINARY_BYTES: usize = 65_536;
@@ -209,6 +210,26 @@ fn split_utf8_chunks(text: &str, max_chars: usize) -> Vec<&str> {
     chunks
 }
 
+fn revocation_notice_matches(notice: &RevocationNotice, rec: &WsTicketRecord) -> bool {
+    match notice {
+        RevocationNotice::Device {
+            tenant_id,
+            device_id,
+        } => tenant_id == &rec.tenant_id && device_id == &rec.device_id,
+        RevocationNotice::Session {
+            tenant_id,
+            session_id,
+        } => tenant_id == &rec.tenant_id && session_id == &rec.session_id,
+        RevocationNotice::User { tenant_id, user_id } => {
+            tenant_id == &rec.tenant_id && user_id == &rec.user_id
+        }
+        RevocationNotice::AuthEpoch {
+            tenant_id,
+            new_epoch,
+        } => tenant_id == &rec.tenant_id && *new_epoch != rec.auth_epoch,
+    }
+}
+
 async fn run_ws_session(mut socket: WebSocket, state: Arc<AuditHttpState>) {
     // 1. Wait up to 3 seconds for the first JSON auth frame containing a single-use ticket.
     let first_msg = tokio::time::timeout(WS_FIRST_FRAME_TIMEOUT, socket.recv()).await;
@@ -266,6 +287,8 @@ async fn run_ws_session(mut socket: WebSocket, state: Arc<AuditHttpState>) {
         .await;
         return;
     };
+    // Subscribe BEFORE checking revocation cache so no notice can slip between check and loop.
+    let mut rev_rx = state.subscribe_revocations();
     if ticket_rec.tenant_id != state.tenant_id || !verify_ticket_revocation(&state, &ticket_rec) {
         send_close(&mut socket, WS_CLOSE_POLICY_VIOLATION, "access revoked").await;
         return;
@@ -282,8 +305,31 @@ async fn run_ws_session(mut socket: WebSocket, state: Arc<AuditHttpState>) {
 
     let mut seq: u64 = 1;
 
-    // 2. Main message loop: re-check RevocationCache on every inbound frame.
-    while let Some(incoming) = socket.recv().await {
+    // 2. Main message loop: react immediately to broadcast revocations and re-check on frames.
+    loop {
+        let incoming = tokio::select! {
+            biased;
+            rev = rev_rx.recv() => {
+                match rev {
+                    Ok(notice) if revocation_notice_matches(&notice, &ticket_rec) => {
+                        send_close(&mut socket, WS_CLOSE_POLICY_VIOLATION, "access revoked").await;
+                        break;
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                        if !verify_ticket_revocation(&state, &ticket_rec) {
+                            send_close(&mut socket, WS_CLOSE_POLICY_VIOLATION, "access revoked").await;
+                            break;
+                        }
+                        continue;
+                    }
+                    _ => continue,
+                }
+            }
+            maybe_msg = socket.recv() => match maybe_msg {
+                Some(m) => m,
+                None => break,
+            },
+        };
         let msg = match incoming {
             Ok(m) => m,
             Err(_) => break,
@@ -396,6 +442,7 @@ async fn run_ws_session(mut socket: WebSocket, state: Arc<AuditHttpState>) {
                         if !handle_chat_send(
                             &mut socket,
                             &state,
+                            &mut rev_rx,
                             &ctx,
                             &ticket_rec,
                             &tenant_id,
@@ -468,6 +515,7 @@ fn load_newest_history(
 async fn handle_chat_send(
     socket: &mut WebSocket,
     state: &Arc<AuditHttpState>,
+    rev_rx: &mut tokio::sync::broadcast::Receiver<RevocationNotice>,
     ctx: &ScopedUserCtx,
     ticket_rec: &WsTicketRecord,
     tenant_id: &TenantId,
@@ -594,6 +642,26 @@ async fn handle_chat_send(
     let mut cancelled_in_flight = false;
     let turn_join = loop {
         tokio::select! {
+            biased;
+            rev = rev_rx.recv() => {
+                match rev {
+                    Ok(notice) if revocation_notice_matches(&notice, ticket_rec) => {
+                        cancel_flag.store(true, Ordering::Release);
+                        send_close(socket, WS_CLOSE_POLICY_VIOLATION, "access revoked").await;
+                        socket_closed = true;
+                        break None;
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_))
+                        if !verify_ticket_revocation(state, ticket_rec) =>
+                    {
+                        cancel_flag.store(true, Ordering::Release);
+                        send_close(socket, WS_CLOSE_POLICY_VIOLATION, "access revoked").await;
+                        socket_closed = true;
+                        break None;
+                    }
+                    _ => {}
+                }
+            }
             res = &mut handle => break Some(res),
             incoming = socket.recv() => {
                 match incoming {

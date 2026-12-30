@@ -206,4 +206,109 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionOnlineLabel => 'Connected';
+
+  @override
+  String get devicesTitle => 'Paired devices';
+
+  @override
+  String get devicesSubtitle =>
+      'Pair a new device using a QR code and verification code, or manage your active keys.';
+
+  @override
+  String get devicesEmptySubtitle => 'No devices paired yet.';
+
+  @override
+  String get devicesQrInputLabel => 'QR code payload (JSON)';
+
+  @override
+  String get devicesQrInputHint =>
+      'Paste the JSON payload from the pairing QR code';
+
+  @override
+  String get devicesPairAction => 'Pair device';
+
+  @override
+  String get devicesSasLabel => 'Verification code (SAS)';
+
+  @override
+  String get devicesSasInstruction =>
+      'Verify that this 6-digit code matches the server before continuing.';
+
+  @override
+  String get devicesOtpInputLabel => 'Server one-time code (8 digits)';
+
+  @override
+  String get devicesOtpInputHint => '00000000';
+
+  @override
+  String get devicesConfirmSasAction => 'Confirm and activate';
+
+  @override
+  String get devicesRotateKeyAction => 'Rotate key';
+
+  @override
+  String get devicesRevokeAction => 'Revoke';
+
+  @override
+  String get devicesRevokeDialogTitle => 'Revoke device';
+
+  @override
+  String get devicesRevokeDialogBody =>
+      'This device will lose access immediately. You will need to pair it again to use it later.';
+
+  @override
+  String get devicesStateActive => 'Active';
+
+  @override
+  String get devicesStatePending => 'Pending confirmation';
+
+  @override
+  String get devicesStateRevoked => 'Revoked';
+
+  @override
+  String get devicesSpkiConfirmed => 'Server key confirmed';
+
+  @override
+  String get devicesSpkiPending => 'Server key pending';
+
+  @override
+  String get devicesKeyRotatedSuccess => 'Key rotated successfully.';
+
+  @override
+  String get devicesPairInvalidQrError =>
+      'The QR payload is invalid or contains forbidden fields.';
+
+  @override
+  String get devicesOtpInvalidError => 'The code must be exactly 8 digits.';
+
+  @override
+  String get devicesPairingRequiredError =>
+      'Start pairing from a QR code first.';
+
+  @override
+  String get devicesErrorNetworkOrServer =>
+      'Unable to complete the request with the server.';
+
+  @override
+  String get devicesErrorUnauthorized =>
+      'Authorization failed. Check your session or pairing code.';
+
+  @override
+  String get devicesErrorRateLimited =>
+      'Too many attempts. Please wait a moment and try again.';
+
+  @override
+  String get devicesErrorConflict =>
+      'The device state conflicts with this action. Refresh and try again.';
+
+  @override
+  String get devicesErrorRotationFailed =>
+      'Could not rotate the device key. The current key was kept.';
+
+  @override
+  String get devicesErrorRevokeFailed => 'Could not revoke the device.';
+
+  @override
+  String get devicesErrorSignerUnavailable =>
+      'Secure device key storage is unavailable on this platform.';
 }

@@ -416,15 +416,18 @@ class HttpNukaApiClient {
     Map<String, String>? queryParameters,
     Map<String, dynamic>? body,
     String? idempotencyKey,
+    bool includeAuth = true,
   }) async {
     final uri = _buildUri(path, queryParameters: queryParameters);
     final req = await _httpClient.openUrl(method, uri);
     req.followRedirects = false;
     req.maxRedirects = 0;
-    req.headers.set(
-      HttpHeaders.authorizationHeader,
-      'Bearer ${config.bearerToken}',
-    );
+    if (includeAuth) {
+      req.headers.set(
+        HttpHeaders.authorizationHeader,
+        'Bearer ${config.bearerToken}',
+      );
+    }
     req.headers.set(HttpHeaders.acceptHeader, 'application/json');
 
     const mutatingMethods = <String>{'POST', 'PATCH', 'PUT', 'DELETE'};
@@ -483,6 +486,102 @@ class HttpNukaApiClient {
   Future<CapabilitiesResponseDto> getCapabilities() async {
     final json = await _requestJson(method: 'GET', path: '/api/v1/capabilities');
     return CapabilitiesResponseDto.fromJson(json);
+  }
+
+  /// Unauthenticated pairing initiation (`POST /api/v1/devices/pair`).
+  Future<DeviceSummaryDto> pairDevice(
+    DevicePairRequestDto request, {
+    String? idempotencyKey,
+  }) async {
+    final json = await _requestJson(
+      method: 'POST',
+      path: '/api/v1/devices/pair',
+      body: request.toJson(),
+      idempotencyKey: idempotencyKey,
+      includeAuth: false,
+    );
+    return DeviceSummaryDto.fromJson(json);
+  }
+
+  /// Unauthenticated SAS + OTP confirmation (`POST /api/v1/devices/{id}/confirm-sas`).
+  Future<DeviceConfirmSasResponseDto> confirmDeviceSas(
+    String deviceId,
+    DeviceConfirmSasRequestDto request, {
+    String? idempotencyKey,
+  }) async {
+    _validatePathSegmentId(deviceId, 'deviceId');
+    final json = await _requestJson(
+      method: 'POST',
+      path: '/api/v1/devices/${Uri.encodeComponent(deviceId)}/confirm-sas',
+      body: request.toJson(),
+      idempotencyKey: idempotencyKey,
+      includeAuth: false,
+    );
+    return DeviceConfirmSasResponseDto.fromJson(json);
+  }
+
+  /// Unauthenticated PoP refresh token rotation (`POST /api/v1/auth/refresh`).
+  Future<AuthRefreshResponseDto> refreshAuth(
+    AuthRefreshRequestDto request, {
+    String? idempotencyKey,
+  }) async {
+    final json = await _requestJson(
+      method: 'POST',
+      path: '/api/v1/auth/refresh',
+      body: request.toJson(),
+      idempotencyKey: idempotencyKey,
+      includeAuth: false,
+    );
+    return AuthRefreshResponseDto.fromJson(json);
+  }
+
+  /// Lists paired devices (`GET /api/v1/devices`).
+  Future<DeviceListResponseDto> listDevices({
+    String? cursor,
+    int? limit,
+  }) async {
+    final query = <String, String>{
+      'cursor': ?cursor,
+      if (limit != null) 'limit': '$limit',
+    };
+    final json = await _requestJson(
+      method: 'GET',
+      path: '/api/v1/devices',
+      queryParameters: query,
+    );
+    return DeviceListResponseDto.fromJson(json);
+  }
+
+  /// Dual-signed device key rotation (`POST /api/v1/devices/{id}/rotate-key`).
+  Future<DeviceSummaryDto> rotateDeviceKey(
+    String deviceId,
+    DeviceRotateKeyRequestDto request, {
+    String? idempotencyKey,
+  }) async {
+    _validatePathSegmentId(deviceId, 'deviceId');
+    final json = await _requestJson(
+      method: 'POST',
+      path: '/api/v1/devices/${Uri.encodeComponent(deviceId)}/rotate-key',
+      body: request.toJson(),
+      idempotencyKey: idempotencyKey,
+    );
+    return DeviceSummaryDto.fromJson(json);
+  }
+
+  /// Revokes a device (`POST /api/v1/devices/{id}/revoke`).
+  Future<GenericOkResponseDto> revokeDevice(
+    String deviceId,
+    DeviceRevokeRequestDto request, {
+    String? idempotencyKey,
+  }) async {
+    _validatePathSegmentId(deviceId, 'deviceId');
+    final json = await _requestJson(
+      method: 'POST',
+      path: '/api/v1/devices/${Uri.encodeComponent(deviceId)}/revoke',
+      body: request.toJson(),
+      idempotencyKey: idempotencyKey,
+    );
+    return GenericOkResponseDto.fromJson(json);
   }
 
   Future<ConversationSummaryDto> createConversation({
