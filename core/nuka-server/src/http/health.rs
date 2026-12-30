@@ -21,6 +21,10 @@ use crate::http::audit::{
     AuditHttpState, handle_get_epochs, handle_post_dr_ack, handle_post_dr_challenge, json_response,
     load_latest_audit_seal, problem_response, security_headers_middleware,
 };
+use crate::http::auth::{
+    handle_auth_refresh, handle_confirm_sas, handle_list_devices, handle_pair_device,
+    handle_revoke_device, handle_rotate_device_key,
+};
 use crate::http::chat::{
     handle_cancel_conversation, handle_create_conversation, handle_delete_memory,
     handle_delete_rule, handle_fork_clean, handle_get_capabilities, handle_list_conversations,
@@ -161,6 +165,15 @@ pub fn build_server_router(state: Arc<AuditHttpState>) -> Router {
             "/api/v1/reports/ai-abuse",
             post(handle_post_ai_abuse_report),
         )
+        .route("/api/v1/devices/pair", post(handle_pair_device))
+        .route("/api/v1/devices/{id}/confirm-sas", post(handle_confirm_sas))
+        .route(
+            "/api/v1/devices/{id}/rotate-key",
+            post(handle_rotate_device_key),
+        )
+        .route("/api/v1/devices", get(handle_list_devices))
+        .route("/api/v1/devices/{id}/revoke", post(handle_revoke_device))
+        .route("/api/v1/auth/refresh", post(handle_auth_refresh))
         .route("/api/v1/ws/ticket", post(handle_issue_ws_ticket))
         .route("/api/v1/ws", get(handle_ws_upgrade))
         .route("/api/v1/audit/epochs", get(handle_get_epochs))
@@ -233,8 +246,11 @@ pub async fn serve_loopback(
     }
 
     let router = build_server_router(state);
-    axum::serve(listener, router)
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
     Ok(())
 }

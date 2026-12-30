@@ -9,12 +9,20 @@ class NukaSessionConfig {
     required this.bearerToken,
     this.spkiPinConfig,
     this.languageCode = 'es',
+    this.tenantId,
+    this.deviceId,
+    this.sessionId,
+    this.refreshToken,
   });
 
   final Uri baseUri;
   final String bearerToken;
   final SpkiPinConfig? spkiPinConfig;
   final String languageCode;
+  final String? tenantId;
+  final String? deviceId;
+  final String? sessionId;
+  final String? refreshToken;
 
   /// True strictly for loopback targets permitted to use cleartext HTTP/WS in dev.
   bool get isLoopback {
@@ -25,10 +33,34 @@ class NukaSessionConfig {
         host == '[::1]';
   }
 
+  NukaSessionConfig copyWith({
+    Uri? baseUri,
+    String? bearerToken,
+    SpkiPinConfig? spkiPinConfig,
+    String? languageCode,
+    String? tenantId,
+    String? deviceId,
+    String? sessionId,
+    String? refreshToken,
+  }) {
+    return NukaSessionConfig(
+      baseUri: baseUri ?? this.baseUri,
+      bearerToken: bearerToken ?? this.bearerToken,
+      spkiPinConfig: spkiPinConfig ?? this.spkiPinConfig,
+      languageCode: languageCode ?? this.languageCode,
+      tenantId: tenantId ?? this.tenantId,
+      deviceId: deviceId ?? this.deviceId,
+      sessionId: sessionId ?? this.sessionId,
+      refreshToken: refreshToken ?? this.refreshToken,
+    );
+  }
+
   @override
   String toString() =>
       'NukaSessionConfig(baseUri: $baseUri, pinned: ${spkiPinConfig != null}, '
-      'languageCode: $languageCode, bearerToken: [REDACTED])';
+      'languageCode: $languageCode, tenantId: $tenantId, deviceId: $deviceId, '
+      'sessionId: $sessionId, bearerToken: [REDACTED], '
+      'refreshToken: ${refreshToken == null ? 'null' : '[REDACTED]'})';
 }
 
 class SessionConfigNotifier extends Notifier<NukaSessionConfig?> {

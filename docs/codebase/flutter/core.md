@@ -1,9 +1,9 @@
 # Module: `flutter/core` (`client_flutter/lib/core`)
 
-- **Status:** `G4-PASS` (Flutter `3.50.4` / Dart `3.14.4` / `flutter_riverpod 3.5.0`, `material_ui`/`cupertino_ui`, WCAG 2.2 AA/AAA Palette A "Hielo" + `controlBorder >= 3:1` + high-contrast themes, adaptive M3 `NukaShell`, `FLAG_SECURE` on initial mount & tab switches, `NukaSha256`, `SpkiPinVerifier`, `HttpNukaApiClient`, `SafeMarkdownView`, `api_v1_models.dart`; `64/64` Flutter tests PASS, `89.90%` overall / `88.77%` `lib/core/` line coverage, `0` analyzer issues, `0` new deps in `pubspec.yaml`)
+- **Status:** `G4-PASS` (Flutter `3.50.4` / Dart `3.14.4` / `flutter_riverpod 3.5.0`, `material_ui`/`cupertino_ui`, WCAG 2.2 AA/AAA Palette A "Hielo" + `controlBorder >= 3:1` + high-contrast themes, adaptive M3 `NukaShell`, `FLAG_SECURE` on initial mount & tab switches, `NukaSha256`, `SpkiPinVerifier`, `JcsCanonicalizer`, `PairingCrypto`, `HttpNukaApiClient`, `SafeMarkdownView`, `api_v1_models.dart`; `88/88` Flutter tests PASS, `89.15%` overall / `89.90%` `lib/core/` line coverage, `0` analyzer issues, `0` new deps in `pubspec.yaml`)
 - **Owner Skill:** `nuka-flutter-client`
-- **Phase:** `F1A` Step 2B (hardening F1B-F4.0)
-- **Requirements:** `RF-23, RF-24, RNF-08, RNF-09, RNF-16, RLEG-13, RHW-03`
+- **Phase:** `F1A` Auth/Devices/Pairing (plus Step 2B; hardening F1B-F4.0)
+- **Requirements:** `RF-23, RF-24, RF-27, RNF-08, RNF-09, RNF-16, RLEG-13, RHW-03`
 - **ADRs:** `ADR-001`
 
 ## Responsibility
@@ -17,6 +17,8 @@ Shared Flutter foundation: Design System v3.0 tokens (`Palette A "Hielo"`), Mate
 - `client_flutter/lib/core/security/session_config.dart`: session/endpoint configuration
 - `client_flutter/lib/core/security/sha256.dart`: `NukaSha256` pure-Dart digest helper
 - `client_flutter/lib/core/security/spki_pinning.dart`: `SpkiPinVerifier` using `SecurityContext(withTrustedRoots: false)`
+- `client_flutter/lib/core/security/jcs_canonicalizer.dart`: `JcsCanonicalizer` (RFC 8785 deterministic canonical JSON, zero floats)
+- `client_flutter/lib/core/security/pairing_crypto.dart`: `PairingCrypto`, `NukaHardwareSigner`, `NukaPendingKeyRotation`, `SoftwareTestP256Signer` (ES256 PoP, SAS/OTP verification, dual-signed key rotation)
 - `client_flutter/lib/core/api/api_v1_models.dart`: strict immutable Dart DTOs (`v == 1`, status/epoch bounds, unknown-key rejection, zero new `pubspec.yaml` deps) matching `contracts/openapi.v1.json`
 - `client_flutter/lib/core/api/nuka_api_client.dart`: `HttpNukaApiClient` (1 MiB response cap, redirects disabled, zero raw error reflection, WS first-frame JSON auth, 64 KiB frame cap, monotonic `seq`)
 - `client_flutter/lib/core/api/nuka_api_repository.dart`: repository abstraction over API client
@@ -39,7 +41,7 @@ Shared Flutter foundation: Design System v3.0 tokens (`Palette A "Hielo"`), Mate
 - EAA / EN 301 549 / WCAG 2.2 AA/AAA (`ColorScheme.outline` >= 3:1, `>= 48x48 dp`, 200% reflow, TalkBack/NVDA semantics, adaptive `Compact`/`Medium`/`Large` shell)
 
 ## Tests & Gates
-- `flutter analyze` (`0` issues) + `flutter test` (`64/64` PASS, `89.90%` overall / `88.77%` `lib/core/` line coverage) under `client_flutter/test/`:
+- `flutter analyze` (`0` issues) + `flutter test` (`88/88` PASS, `89.15%` overall / `89.90%` `lib/core/` line coverage) under `client_flutter/test/`:
   - `api_v1_contract_test.dart`, `tokens_parity_test.dart`, `app_smoke_test.dart`, `a11y_and_adaptive_test.dart`, `mascot_state_machine_test.dart`
-  - `f1a_step2b_api_and_ws_test.dart`, `f1a_step2b_security_and_markdown_test.dart`
-- Coverage target: `>= 80%` (`lib/core/` achieved `88.77%`)
+  - `f1a_step2b_api_and_ws_test.dart`, `f1a_step2b_security_and_markdown_test.dart`, `f1a_auth_devices_pairing_test.dart`
+- Coverage target: `>= 80%` (`lib/core/` achieved `89.90%`)

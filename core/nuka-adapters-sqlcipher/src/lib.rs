@@ -8,6 +8,7 @@
 pub mod admin_ops;
 pub mod audit;
 pub mod chat_store;
+pub mod device_store;
 pub mod error;
 pub mod ffi;
 pub mod migrations;

@@ -1,9 +1,9 @@
 # Module: `nuka-adapters-sqlcipher` (`core/nuka-adapters-sqlcipher`)
 
-- **Status:** `G4-PASS` (`53` normal + `2/2` nightly section 2.2 tests, `86.00%` line cov)
+- **Status:** `G4-PASS` (`86.41%` line cov)
 - **Owner Skill:** `nuka-crypto-storage`
-- **Phase:** `F1A` Step 2A (`chat_store.rs` spillover, fork-clean, memories, rules, AI-abuse report)
-- **Requirements:** `RF-09, RF-10, RF-11, RF-12, RF-13, RNF-05, RNF-07, RNF-12, RLEG-04, RLEG-05, RLEG-09`
+- **Phase:** `F1A` Auth/Devices/Pairing (`device_store.rs` pairing, sessions, rotation, revocation; plus Step 2A `chat_store.rs`)
+- **Requirements:** `RF-09, RF-10, RF-11, RF-12, RF-13, RF-27, RNF-05, RNF-07, RNF-12, RLEG-04, RLEG-05, RLEG-09`
 - **ADRs:** `ADR-002`
 
 ## Responsibility
@@ -28,6 +28,7 @@ Dual encrypted SQLCipher storage adapter (`nuka_vault.db` + `nuka_ephemeral.db`)
 - `core/nuka-adapters-sqlcipher/src/pool.rs`: `DualStoragePool` `RwLock` barrier + bounded 2-queue `mpsc` writer actor (`high_priority` > `low_priority <= 50 chunks/tx`), lock-free `pending_writer_queue_depth(&self) -> usize`, `Online Backup API` (`0600` + `integrity_check` + `fsync`), persistent `0600` sibling `.key` for ephemeral across clean restarts, `rekey_ephemeral` error recovery, `Drop` full-queue shutdown deadlock fix (`Option<mpsc::Sender>` dropped before `join`), fail-closed missing header
 - `core/nuka-adapters-sqlcipher/src/repositories.rs`: `SqlCipherVaultRepo`, `SqlCipherEphemeralRepo`, `SqlCipherVectorStore`, `SqlCipherAuditRepo` implementing remaining 4 `nuka-ports` traits, 12-month `retain_until`, length-prefixed audit HMAC chain, `ScopedUserCtx`-enforced taint spillover & Art. 17 erasure
 - `core/nuka-adapters-sqlcipher/src/chat_store.rs`: `conversations`/`messages` + 2-phase atomic `TERCEROS` Taint Spillover (`72 h` ephemeral chat TTL per Unified Retention Table) + `CONFIDENTIAL` vault freeze + chronological vault/ephemeral merge + `fork_clean_conversation` (0 inherited context/title/summary) + Layer 2 `user_profile_memories` quarantine (`is_tainted = 0`) + `user_context_rules` (`OWNER`/`ADMIN` corporate floor, 0 caller PK oracle) + `record_ai_abuse_report` (0-PII `note_present`/`note_sha256`, closed category allowlist, `trace_id` validation)
+- `core/nuka-adapters-sqlcipher/src/device_store.rs`: `register_pending_device`, `confirm_device_sas_and_create_session` (`MAX_ACTIVE_SESSIONS_PER_DEVICE = 3`), `fail_pending_device_sas`, `lookup_session_by_refresh_hash`, `rotate_refresh_session` (opaque refresh rotation + family reuse revocation), `revoke_token_family`, `list_devices_paginated`, `get_user_role_and_active`, `get_device_with_user_role`, `rotate_device_pubkey`, `revoke_device_api`
 
 ## Dependencies & Forbidden Imports
 - Allowed: `nuka-domain`, `nuka-ports`, `nuka-infra-common` (`crypto`), `rusqlite 0.44.0`, `sqlite-vec 0.1.9`, `jiff`, `zeroize`, `subtle`, `tokio`
@@ -41,6 +42,6 @@ Dual encrypted SQLCipher storage adapter (`nuka_vault.db` + `nuka_ephemeral.db`)
 - `nuka_ephemeral.db.key` excluded alongside `nuka_ephemeral.db*` in `nuka-server/src/admin.rs` `restic` backups; blind-index HMAC re-indexing handled directly inside `reencrypt.rs`
 
 ## Tests & Gates
-- 7 integration TDD suites (`core/nuka-adapters-sqlcipher/tests/` + `common/mod.rs`): `step4_schema_invariants_tdd.rs`, `step4_forensic_vec_fts_tdd.rs`, `step4_pool_rekey_dr_tdd.rs`, `step4_reencrypt_nukt_ports_tdd.rs`, `step4_pool_repos_errors_tdd.rs`, `step5_audit_dr_nightly_tdd.rs` (incl. `#[ignore]` section 2.2 #3 `nightly_concurrency_stress_10s_backup_checkpoint_and_rekey` and #5 `nightly_heavy_reencrypt_all_multi_blob_and_resume`), `step6_metrics_storage_tdd.rs` (`3/3` tests), plus `error.rs` unit test
+- 8 integration TDD suites (`core/nuka-adapters-sqlcipher/tests/` + `common/mod.rs`): `step4_schema_invariants_tdd.rs`, `step4_forensic_vec_fts_tdd.rs`, `step4_pool_rekey_dr_tdd.rs`, `step4_reencrypt_nukt_ports_tdd.rs`, `step4_pool_repos_errors_tdd.rs`, `step5_audit_dr_nightly_tdd.rs` (incl. `#[ignore]` section 2.2 #3 `nightly_concurrency_stress_10s_backup_checkpoint_and_rekey` and #5 `nightly_heavy_reencrypt_all_multi_blob_and_resume`), `step6_metrics_storage_tdd.rs` (`3/3` tests), `f1a_auth_devices_tdd.rs`, plus `error.rs` unit test
 - Gate 3A/3B audits: `PASS` (0 Critical, 0 High, 0 Medium; `18/18` `cargo-deny` PASS; `gitleaks` 0 leaks; 0 forbidden chars; SQL clock lint clean)
-- Gate 4: `53` normal + `2/2` nightly section 2.2 stress tests passing (`86.00%` line cov, target `>= 75%`); both `bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec` and `ci-system-sqlite` clean
+- Gate 4: `2` nightly section 2.2 stress tests skipped in normal run (`86.41%` line cov, target `>= 75%`); both `bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec` and `ci-system-sqlite` clean

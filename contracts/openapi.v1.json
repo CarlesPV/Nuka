@@ -221,6 +221,12 @@
           "refresh_token": {
             "type": "string"
           },
+          "session_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "v": {
             "format": "int32",
             "minimum": 0,
@@ -370,6 +376,69 @@
         ],
         "type": "object"
       },
+      "DeviceConfirmSasResponse": {
+        "additionalProperties": false,
+        "description": "Flat response for `POST /api/v1/devices/{id}/confirm-sas`.\nStrict non-breaking structural superset of `DeviceSummaryDto`.",
+        "properties": {
+          "access_token_paseto": {
+            "type": "string"
+          },
+          "auth_epoch": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "crl_verification_status": {
+            "type": "string"
+          },
+          "device_id": {
+            "type": "string"
+          },
+          "expires_in_secs": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "hardware_attestation_tier": {
+            "type": "string"
+          },
+          "host_spki_confirmed": {
+            "type": "boolean"
+          },
+          "pairing_state": {
+            "type": "string"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "revoked_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "user_id",
+          "pairing_state",
+          "hardware_attestation_tier",
+          "crl_verification_status",
+          "host_spki_confirmed",
+          "access_token_paseto",
+          "refresh_token",
+          "session_id",
+          "expires_in_secs",
+          "auth_epoch"
+        ],
+        "type": "object"
+      },
       "DeviceListResponse": {
         "additionalProperties": false,
         "description": "Paginated device inventory response.",
@@ -417,8 +486,20 @@
           "device_pubkey_spki_b64": {
             "type": "string"
           },
+          "platform": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "pop_signature_es256": {
             "type": "string"
+          },
+          "server_url": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "v": {
             "format": "int32",
@@ -464,6 +545,12 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "attestation_challenge_hex": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "client_timestamp": {
             "format": "int64",
@@ -1879,7 +1966,7 @@
           "auth"
         ],
         "x-nuka-phase": "F1B",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/capabilities": {
@@ -2551,7 +2638,7 @@
           "devices"
         ],
         "x-nuka-phase": "F1B",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/devices/pair": {
@@ -2645,7 +2732,7 @@
           "devices"
         ],
         "x-nuka-phase": "F1B",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/devices/{id}/confirm-sas": {
@@ -2677,7 +2764,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeviceSummaryDto"
+                  "$ref": "#/components/schemas/DeviceConfirmSasResponse"
                 }
               }
             },
@@ -2739,7 +2826,7 @@
           "devices"
         ],
         "x-nuka-phase": "F1B",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/devices/{id}/revoke": {
@@ -2847,7 +2934,7 @@
           "devices"
         ],
         "x-nuka-phase": "F1B",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/devices/{id}/rotate-key": {
@@ -2955,7 +3042,7 @@
           "devices"
         ],
         "x-nuka-phase": "F1B",
-        "x-nuka-status": "planned"
+        "x-nuka-status": "implemented"
       }
     },
     "/api/v1/ingest/stream": {

@@ -1138,3 +1138,658 @@ class GenericOkResponseDto {
         'status': status,
       };
 }
+
+// ============================================================================
+// F1A Auth, Pairing & Device Management DTOs (OpenAPI 3.1 parity).
+// ============================================================================
+
+class PairingQrPayloadDto {
+  const PairingQrPayloadDto({
+    required this.v,
+    required this.tenantId,
+    required this.serverUrl,
+    required this.spkiSha256Primary,
+    required this.spkiSha256Backup,
+    required this.bootstrapToken,
+    required this.serverEd25519PasetoPubkey,
+    required this.serverEd25519AuditPubkey,
+    required this.authEpoch,
+    required this.auditKeyEpoch,
+    this.expiresAt,
+  });
+
+  factory PairingQrPayloadDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'PairingQrPayload';
+    // Security invariant: server_confirm_otp must NEVER travel in the QR payload.
+    if (json.containsKey('server_confirm_otp')) {
+      throw const FormatException(
+        '$schemaName: forbidden field "server_confirm_otp" must never appear in QR payload',
+      );
+    }
+    const allowed = <String>{
+      'v',
+      'tenant_id',
+      'server_url',
+      'spki_sha256_primary',
+      'spki_sha256_backup',
+      'bootstrap_token',
+      'server_ed25519_paseto_pubkey',
+      'server_ed25519_audit_pubkey',
+      'auth_epoch',
+      'audit_key_epoch',
+      'expires_at',
+    };
+    const required = <String>{
+      'v',
+      'tenant_id',
+      'server_url',
+      'spki_sha256_primary',
+      'spki_sha256_backup',
+      'bootstrap_token',
+      'server_ed25519_paseto_pubkey',
+      'server_ed25519_audit_pubkey',
+      'auth_epoch',
+      'audit_key_epoch',
+    };
+    _validateKeys(json, allowed, required, schemaName);
+    return PairingQrPayloadDto(
+      v: _requireV1(json, schemaName),
+      tenantId: _requireString(json, 'tenant_id', schemaName),
+      serverUrl: _requireString(json, 'server_url', schemaName),
+      spkiSha256Primary:
+          _requireString(json, 'spki_sha256_primary', schemaName),
+      spkiSha256Backup: _requireString(json, 'spki_sha256_backup', schemaName),
+      bootstrapToken: _requireString(json, 'bootstrap_token', schemaName),
+      serverEd25519PasetoPubkey:
+          _requireString(json, 'server_ed25519_paseto_pubkey', schemaName),
+      serverEd25519AuditPubkey:
+          _requireString(json, 'server_ed25519_audit_pubkey', schemaName),
+      authEpoch: _requireInt(
+        json,
+        'auth_epoch',
+        schemaName,
+        min: 0,
+        max: 0xFFFFFFFF,
+      ),
+      auditKeyEpoch: _requireInt(
+        json,
+        'audit_key_epoch',
+        schemaName,
+        min: 0,
+        max: 0xFFFFFFFF,
+      ),
+      expiresAt: _optionalNullableString(json, 'expires_at', schemaName),
+    );
+  }
+
+  final int v;
+  final String tenantId;
+  final String serverUrl;
+  final String spkiSha256Primary;
+  final String spkiSha256Backup;
+  final String bootstrapToken;
+  final String serverEd25519PasetoPubkey;
+  final String serverEd25519AuditPubkey;
+  final int authEpoch;
+  final int auditKeyEpoch;
+  final String? expiresAt;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'tenant_id': tenantId,
+        'server_url': serverUrl,
+        'spki_sha256_primary': spkiSha256Primary,
+        'spki_sha256_backup': spkiSha256Backup,
+        'bootstrap_token': bootstrapToken,
+        'server_ed25519_paseto_pubkey': serverEd25519PasetoPubkey,
+        'server_ed25519_audit_pubkey': serverEd25519AuditPubkey,
+        'auth_epoch': authEpoch,
+        'audit_key_epoch': auditKeyEpoch,
+        'expires_at': ?expiresAt,
+      };
+}
+
+class AuthRefreshRequestDto {
+  const AuthRefreshRequestDto({
+    required this.v,
+    required this.deviceId,
+    required this.refreshToken,
+    required this.clientTimestamp,
+    required this.clientSignatureEs256,
+  });
+
+  factory AuthRefreshRequestDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'AuthRefreshRequest';
+    const keys = <String>{
+      'v',
+      'device_id',
+      'refresh_token',
+      'client_timestamp',
+      'client_signature_es256',
+    };
+    _validateKeys(json, keys, keys, schemaName);
+    return AuthRefreshRequestDto(
+      v: _requireV1(json, schemaName),
+      deviceId: _requireString(json, 'device_id', schemaName),
+      refreshToken: _requireString(json, 'refresh_token', schemaName),
+      clientTimestamp: _requireInt(json, 'client_timestamp', schemaName),
+      clientSignatureEs256:
+          _requireString(json, 'client_signature_es256', schemaName),
+    );
+  }
+
+  final int v;
+  final String deviceId;
+  final String refreshToken;
+  final int clientTimestamp;
+  final String clientSignatureEs256;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'device_id': deviceId,
+        'refresh_token': refreshToken,
+        'client_timestamp': clientTimestamp,
+        'client_signature_es256': clientSignatureEs256,
+      };
+}
+
+class AuthRefreshResponseDto {
+  const AuthRefreshResponseDto({
+    required this.v,
+    required this.accessTokenPaseto,
+    required this.refreshToken,
+    required this.expiresInSecs,
+    required this.authEpoch,
+    this.sessionId,
+  });
+
+  factory AuthRefreshResponseDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'AuthRefreshResponse';
+    const allowed = <String>{
+      'v',
+      'access_token_paseto',
+      'refresh_token',
+      'expires_in_secs',
+      'auth_epoch',
+      'session_id',
+    };
+    const required = <String>{
+      'v',
+      'access_token_paseto',
+      'refresh_token',
+      'expires_in_secs',
+      'auth_epoch',
+    };
+    _validateKeys(json, allowed, required, schemaName);
+    return AuthRefreshResponseDto(
+      v: _requireV1(json, schemaName),
+      accessTokenPaseto:
+          _requireString(json, 'access_token_paseto', schemaName),
+      refreshToken: _requireString(json, 'refresh_token', schemaName),
+      expiresInSecs: _requireInt(json, 'expires_in_secs', schemaName, min: 0),
+      authEpoch: _requireInt(
+        json,
+        'auth_epoch',
+        schemaName,
+        min: 0,
+        max: 0xFFFFFFFF,
+      ),
+      sessionId: _optionalNullableString(json, 'session_id', schemaName),
+    );
+  }
+
+  final int v;
+  final String accessTokenPaseto;
+  final String refreshToken;
+  final int expiresInSecs;
+  final int authEpoch;
+  final String? sessionId;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'access_token_paseto': accessTokenPaseto,
+        'refresh_token': refreshToken,
+        'expires_in_secs': expiresInSecs,
+        'auth_epoch': authEpoch,
+        'session_id': ?sessionId,
+      };
+}
+
+class DevicePairRequestDto {
+  const DevicePairRequestDto({
+    required this.v,
+    required this.bootstrapToken,
+    required this.devicePubkeySpkiB64,
+    required this.attestationChainB64,
+    required this.popSignatureEs256,
+    required this.deviceLabel,
+    this.platform,
+    this.serverUrl,
+  });
+
+  factory DevicePairRequestDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'DevicePairRequest';
+    const allowed = <String>{
+      'v',
+      'bootstrap_token',
+      'device_pubkey_spki_b64',
+      'attestation_chain_b64',
+      'pop_signature_es256',
+      'device_label',
+      'platform',
+      'server_url',
+    };
+    const required = <String>{
+      'v',
+      'bootstrap_token',
+      'device_pubkey_spki_b64',
+      'attestation_chain_b64',
+      'pop_signature_es256',
+      'device_label',
+    };
+    _validateKeys(json, allowed, required, schemaName);
+    return DevicePairRequestDto(
+      v: _requireV1(json, schemaName),
+      bootstrapToken: _requireString(json, 'bootstrap_token', schemaName),
+      devicePubkeySpkiB64:
+          _requireString(json, 'device_pubkey_spki_b64', schemaName),
+      attestationChainB64:
+          _requireStringList(json, 'attestation_chain_b64', schemaName),
+      popSignatureEs256:
+          _requireString(json, 'pop_signature_es256', schemaName),
+      deviceLabel: _requireString(json, 'device_label', schemaName),
+      platform: _optionalNullableString(json, 'platform', schemaName),
+      serverUrl: _optionalNullableString(json, 'server_url', schemaName),
+    );
+  }
+
+  final int v;
+  final String bootstrapToken;
+  final String devicePubkeySpkiB64;
+  final List<String> attestationChainB64;
+  final String popSignatureEs256;
+  final String deviceLabel;
+  final String? platform;
+  final String? serverUrl;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'bootstrap_token': bootstrapToken,
+        'device_pubkey_spki_b64': devicePubkeySpkiB64,
+        'attestation_chain_b64': attestationChainB64,
+        'pop_signature_es256': popSignatureEs256,
+        'device_label': deviceLabel,
+        'platform': ?platform,
+        'server_url': ?serverUrl,
+      };
+}
+
+class DeviceConfirmSasRequestDto {
+  const DeviceConfirmSasRequestDto({
+    required this.v,
+    required this.bootstrapToken,
+    required this.sasCode6,
+    required this.serverConfirmOtp,
+    required this.popSignatureEs256,
+  });
+
+  factory DeviceConfirmSasRequestDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'DeviceConfirmSasRequest';
+    const keys = <String>{
+      'v',
+      'bootstrap_token',
+      'sas_code_6',
+      'server_confirm_otp',
+      'pop_signature_es256',
+    };
+    _validateKeys(json, keys, keys, schemaName);
+    return DeviceConfirmSasRequestDto(
+      v: _requireV1(json, schemaName),
+      bootstrapToken: _requireString(json, 'bootstrap_token', schemaName),
+      sasCode6: _requireString(json, 'sas_code_6', schemaName),
+      serverConfirmOtp: _requireString(json, 'server_confirm_otp', schemaName),
+      popSignatureEs256:
+          _requireString(json, 'pop_signature_es256', schemaName),
+    );
+  }
+
+  final int v;
+  final String bootstrapToken;
+  final String sasCode6;
+  final String serverConfirmOtp;
+  final String popSignatureEs256;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'bootstrap_token': bootstrapToken,
+        'sas_code_6': sasCode6,
+        'server_confirm_otp': serverConfirmOtp,
+        'pop_signature_es256': popSignatureEs256,
+      };
+}
+
+class DeviceSummaryDto {
+  const DeviceSummaryDto({
+    required this.deviceId,
+    required this.userId,
+    required this.pairingState,
+    required this.hardwareAttestationTier,
+    required this.crlVerificationStatus,
+    required this.hostSpkiConfirmed,
+    this.revokedAt,
+  });
+
+  factory DeviceSummaryDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'DeviceSummaryDto';
+    const allowed = <String>{
+      'device_id',
+      'user_id',
+      'pairing_state',
+      'hardware_attestation_tier',
+      'crl_verification_status',
+      'host_spki_confirmed',
+      'revoked_at',
+    };
+    const required = <String>{
+      'device_id',
+      'user_id',
+      'pairing_state',
+      'hardware_attestation_tier',
+      'crl_verification_status',
+      'host_spki_confirmed',
+    };
+    _validateKeys(json, allowed, required, schemaName);
+    return DeviceSummaryDto(
+      deviceId: _requireString(json, 'device_id', schemaName),
+      userId: _requireString(json, 'user_id', schemaName),
+      pairingState: _requireString(json, 'pairing_state', schemaName),
+      hardwareAttestationTier:
+          _requireString(json, 'hardware_attestation_tier', schemaName),
+      crlVerificationStatus:
+          _requireString(json, 'crl_verification_status', schemaName),
+      hostSpkiConfirmed: _requireBool(json, 'host_spki_confirmed', schemaName),
+      revokedAt: _optionalNullableString(json, 'revoked_at', schemaName),
+    );
+  }
+
+  final String deviceId;
+  final String userId;
+  final String pairingState;
+  final String hardwareAttestationTier;
+  final String crlVerificationStatus;
+  final bool hostSpkiConfirmed;
+  final String? revokedAt;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'device_id': deviceId,
+        'user_id': userId,
+        'pairing_state': pairingState,
+        'hardware_attestation_tier': hardwareAttestationTier,
+        'crl_verification_status': crlVerificationStatus,
+        'host_spki_confirmed': hostSpkiConfirmed,
+        'revoked_at': revokedAt,
+      };
+}
+
+/// Flat OpenAPI wire format for `POST /api/v1/devices/{id}/confirm-sas`
+/// (strict superset of [DeviceSummaryDto] plus session tokens).
+class DeviceConfirmSasResponseDto {
+  const DeviceConfirmSasResponseDto({
+    required this.deviceId,
+    required this.userId,
+    required this.pairingState,
+    required this.hardwareAttestationTier,
+    required this.crlVerificationStatus,
+    required this.hostSpkiConfirmed,
+    this.revokedAt,
+    required this.accessTokenPaseto,
+    required this.refreshToken,
+    required this.sessionId,
+    required this.expiresInSecs,
+    required this.authEpoch,
+  });
+
+  factory DeviceConfirmSasResponseDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'DeviceConfirmSasResponse';
+    const allowed = <String>{
+      'device_id',
+      'user_id',
+      'pairing_state',
+      'hardware_attestation_tier',
+      'crl_verification_status',
+      'host_spki_confirmed',
+      'revoked_at',
+      'access_token_paseto',
+      'refresh_token',
+      'session_id',
+      'expires_in_secs',
+      'auth_epoch',
+    };
+    const required = <String>{
+      'device_id',
+      'user_id',
+      'pairing_state',
+      'hardware_attestation_tier',
+      'crl_verification_status',
+      'host_spki_confirmed',
+      'access_token_paseto',
+      'refresh_token',
+      'session_id',
+      'expires_in_secs',
+      'auth_epoch',
+    };
+    _validateKeys(json, allowed, required, schemaName);
+    return DeviceConfirmSasResponseDto(
+      deviceId: _requireString(json, 'device_id', schemaName),
+      userId: _requireString(json, 'user_id', schemaName),
+      pairingState: _requireString(json, 'pairing_state', schemaName),
+      hardwareAttestationTier:
+          _requireString(json, 'hardware_attestation_tier', schemaName),
+      crlVerificationStatus:
+          _requireString(json, 'crl_verification_status', schemaName),
+      hostSpkiConfirmed: _requireBool(json, 'host_spki_confirmed', schemaName),
+      revokedAt: _optionalNullableString(json, 'revoked_at', schemaName),
+      accessTokenPaseto:
+          _requireString(json, 'access_token_paseto', schemaName),
+      refreshToken: _requireString(json, 'refresh_token', schemaName),
+      sessionId: _requireString(json, 'session_id', schemaName),
+      expiresInSecs: _requireInt(json, 'expires_in_secs', schemaName, min: 0),
+      authEpoch: _requireInt(
+        json,
+        'auth_epoch',
+        schemaName,
+        min: 0,
+        max: 0xFFFFFFFF,
+      ),
+    );
+  }
+
+  final String deviceId;
+  final String userId;
+  final String pairingState;
+  final String hardwareAttestationTier;
+  final String crlVerificationStatus;
+  final bool hostSpkiConfirmed;
+  final String? revokedAt;
+  final String accessTokenPaseto;
+  final String refreshToken;
+  final String sessionId;
+  final int expiresInSecs;
+  final int authEpoch;
+
+  DeviceSummaryDto get device => DeviceSummaryDto(
+        deviceId: deviceId,
+        userId: userId,
+        pairingState: pairingState,
+        hardwareAttestationTier: hardwareAttestationTier,
+        crlVerificationStatus: crlVerificationStatus,
+        hostSpkiConfirmed: hostSpkiConfirmed,
+        revokedAt: revokedAt,
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'device_id': deviceId,
+        'user_id': userId,
+        'pairing_state': pairingState,
+        'hardware_attestation_tier': hardwareAttestationTier,
+        'crl_verification_status': crlVerificationStatus,
+        'host_spki_confirmed': hostSpkiConfirmed,
+        'revoked_at': revokedAt,
+        'access_token_paseto': accessTokenPaseto,
+        'refresh_token': refreshToken,
+        'session_id': sessionId,
+        'expires_in_secs': expiresInSecs,
+        'auth_epoch': authEpoch,
+      };
+}
+
+class DeviceRotateKeyRequestDto {
+  const DeviceRotateKeyRequestDto({
+    required this.v,
+    required this.newDevicePubkeySpkiB64,
+    required this.attestationChainB64,
+    required this.outgoingSignatureEs256,
+    required this.incomingSignatureEs256,
+    required this.clientTimestamp,
+    this.attestationChallengeHex,
+  });
+
+  factory DeviceRotateKeyRequestDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'DeviceRotateKeyRequest';
+    const allowed = <String>{
+      'v',
+      'new_device_pubkey_spki_b64',
+      'attestation_chain_b64',
+      'outgoing_signature_es256',
+      'incoming_signature_es256',
+      'client_timestamp',
+      'attestation_challenge_hex',
+    };
+    const required = <String>{
+      'v',
+      'new_device_pubkey_spki_b64',
+      'attestation_chain_b64',
+      'outgoing_signature_es256',
+      'incoming_signature_es256',
+      'client_timestamp',
+    };
+    _validateKeys(json, allowed, required, schemaName);
+    return DeviceRotateKeyRequestDto(
+      v: _requireV1(json, schemaName),
+      newDevicePubkeySpkiB64:
+          _requireString(json, 'new_device_pubkey_spki_b64', schemaName),
+      attestationChainB64:
+          _requireStringList(json, 'attestation_chain_b64', schemaName),
+      outgoingSignatureEs256:
+          _requireString(json, 'outgoing_signature_es256', schemaName),
+      incomingSignatureEs256:
+          _requireString(json, 'incoming_signature_es256', schemaName),
+      clientTimestamp: _requireInt(json, 'client_timestamp', schemaName),
+      attestationChallengeHex: _optionalNullableString(
+        json,
+        'attestation_challenge_hex',
+        schemaName,
+      ),
+    );
+  }
+
+  final int v;
+  final String newDevicePubkeySpkiB64;
+  final List<String> attestationChainB64;
+  final String outgoingSignatureEs256;
+  final String incomingSignatureEs256;
+  final int clientTimestamp;
+  final String? attestationChallengeHex;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'new_device_pubkey_spki_b64': newDevicePubkeySpkiB64,
+        'attestation_chain_b64': attestationChainB64,
+        'outgoing_signature_es256': outgoingSignatureEs256,
+        'incoming_signature_es256': incomingSignatureEs256,
+        'client_timestamp': clientTimestamp,
+        'attestation_challenge_hex': ?attestationChallengeHex,
+      };
+}
+
+class DeviceRevokeRequestDto {
+  DeviceRevokeRequestDto({
+    required this.v,
+    required this.reasonCode,
+  }) {
+    if (v != 1) {
+      throw const FormatException(
+        'DeviceRevokeRequest: field "v" must be integer 1',
+      );
+    }
+    if (!allowedReasonCodes.contains(reasonCode)) {
+      throw FormatException(
+        'DeviceRevokeRequest: reason_code "$reasonCode" is not in the closed allowlist',
+      );
+    }
+  }
+
+  factory DeviceRevokeRequestDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'DeviceRevokeRequest';
+    const keys = <String>{'v', 'reason_code'};
+    _validateKeys(json, keys, keys, schemaName);
+    final reasonCode = _requireString(json, 'reason_code', schemaName);
+    if (!allowedReasonCodes.contains(reasonCode)) {
+      throw FormatException(
+        '$schemaName: reason_code "$reasonCode" is not in the closed allowlist',
+      );
+    }
+    return DeviceRevokeRequestDto(
+      v: _requireV1(json, schemaName),
+      reasonCode: reasonCode,
+    );
+  }
+
+  static const Set<String> allowedReasonCodes = <String>{
+    'user_lost_device',
+    'compromised',
+    'device_replaced',
+    'admin_policy',
+    'user_requested',
+    'key_rotation_failure',
+  };
+
+  final int v;
+  final String reasonCode;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'reason_code': reasonCode,
+      };
+}
+
+class DeviceListResponseDto {
+  const DeviceListResponseDto({
+    required this.v,
+    required this.devices,
+    this.nextCursor,
+  });
+
+  factory DeviceListResponseDto.fromJson(Map<String, dynamic> json) {
+    const schemaName = 'DeviceListResponse';
+    const allowed = <String>{'v', 'devices', 'next_cursor'};
+    const required = <String>{'v', 'devices'};
+    _validateKeys(json, allowed, required, schemaName);
+    final raw = _requireObjectList(json, 'devices', schemaName);
+    return DeviceListResponseDto(
+      v: _requireV1(json, schemaName),
+      devices: raw.map(DeviceSummaryDto.fromJson).toList(growable: false),
+      nextCursor: _optionalNullableString(json, 'next_cursor', schemaName),
+    );
+  }
+
+  final int v;
+  final List<DeviceSummaryDto> devices;
+  final String? nextCursor;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'v': v,
+        'devices': devices.map((d) => d.toJson()).toList(growable: false),
+        'next_cursor': nextCursor,
+      };
+}

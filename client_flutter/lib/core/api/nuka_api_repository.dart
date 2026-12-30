@@ -10,6 +10,21 @@ import 'package:nuka_client/core/security/session_config.dart';
 
 abstract interface class NukaApiRepository {
   Future<CapabilitiesResponseDto> getCapabilities();
+  Future<DeviceSummaryDto> pairDevice(DevicePairRequestDto request);
+  Future<DeviceConfirmSasResponseDto> confirmDeviceSas(
+    String deviceId,
+    DeviceConfirmSasRequestDto request,
+  );
+  Future<AuthRefreshResponseDto> refreshAuth(AuthRefreshRequestDto request);
+  Future<DeviceListResponseDto> listDevices({String? cursor, int? limit});
+  Future<DeviceSummaryDto> rotateDeviceKey(
+    String deviceId,
+    DeviceRotateKeyRequestDto request,
+  );
+  Future<GenericOkResponseDto> revokeDevice(
+    String deviceId,
+    DeviceRevokeRequestDto request,
+  );
   Future<ConversationSummaryDto> createConversation({String? title});
   Future<ConversationListResponseDto> listConversations({
     String? cursor,
@@ -55,6 +70,39 @@ class HttpNukaApiRepository implements NukaApiRepository {
   @override
   Future<CapabilitiesResponseDto> getCapabilities() =>
       _client.getCapabilities();
+
+  @override
+  Future<DeviceSummaryDto> pairDevice(DevicePairRequestDto request) =>
+      _client.pairDevice(request);
+
+  @override
+  Future<DeviceConfirmSasResponseDto> confirmDeviceSas(
+    String deviceId,
+    DeviceConfirmSasRequestDto request,
+  ) =>
+      _client.confirmDeviceSas(deviceId, request);
+
+  @override
+  Future<AuthRefreshResponseDto> refreshAuth(AuthRefreshRequestDto request) =>
+      _client.refreshAuth(request);
+
+  @override
+  Future<DeviceListResponseDto> listDevices({String? cursor, int? limit}) =>
+      _client.listDevices(cursor: cursor, limit: limit);
+
+  @override
+  Future<DeviceSummaryDto> rotateDeviceKey(
+    String deviceId,
+    DeviceRotateKeyRequestDto request,
+  ) =>
+      _client.rotateDeviceKey(deviceId, request);
+
+  @override
+  Future<GenericOkResponseDto> revokeDevice(
+    String deviceId,
+    DeviceRevokeRequestDto request,
+  ) =>
+      _client.revokeDevice(deviceId, request);
 
   @override
   Future<ConversationSummaryDto> createConversation({String? title}) =>
@@ -188,6 +236,7 @@ class InMemoryNukaApiRepository implements NukaApiRepository {
     Map<String, List<MessageDto>>? initialMessages,
     List<MemorySummaryDto>? initialMemories,
     List<String>? initialRules,
+    List<DeviceSummaryDto>? initialDevices,
   })  : _conversations = List<ConversationSummaryDto>.from(
           initialConversations ?? const <ConversationSummaryDto>[],
         ),
@@ -199,7 +248,10 @@ class InMemoryNukaApiRepository implements NukaApiRepository {
         _memories = List<MemorySummaryDto>.from(
           initialMemories ?? const <MemorySummaryDto>[],
         ),
-        _rules = List<String>.from(initialRules ?? const <String>[]);
+        _rules = List<String>.from(initialRules ?? const <String>[]),
+        _devices = List<DeviceSummaryDto>.from(
+          initialDevices ?? const <DeviceSummaryDto>[],
+        );
 
   final String cannedAssistantResponse;
   final bool holdStreamOpen;
@@ -208,6 +260,8 @@ class InMemoryNukaApiRepository implements NukaApiRepository {
   final Map<String, List<MessageDto>> _messages;
   final List<MemorySummaryDto> _memories;
   final List<String> _rules;
+  final List<DeviceSummaryDto> _devices;
+  int _authEpoch = 1;
 
   final List<AiAbuseReportRequestDto> submittedReports =
       <AiAbuseReportRequestDto>[];
@@ -246,6 +300,127 @@ class InMemoryNukaApiRepository implements NukaApiRepository {
         ),
       ],
     );
+  }
+
+  @override
+  Future<DeviceSummaryDto> pairDevice(DevicePairRequestDto request) async {
+    final device = DeviceSummaryDto(
+      deviceId: 'dev_paired_${_nextId++}',
+      userId: 'usr_owner',
+      pairingState: 'PENDING_SAS_CONFIRMATION',
+      hardwareAttestationTier: 'TEE',
+      crlVerificationStatus: 'VERIFIED_OFFLINE_CRL',
+      hostSpkiConfirmed: false,
+    );
+    _devices.add(device);
+    return device;
+  }
+
+  @override
+  Future<DeviceConfirmSasResponseDto> confirmDeviceSas(
+    String deviceId,
+    DeviceConfirmSasRequestDto request,
+  ) async {
+    final idx = _devices.indexWhere((d) => d.deviceId == deviceId);
+    if (idx < 0) {
+      throw const NukaApiException(
+        statusCode: 404,
+        message: 'Device not found',
+      );
+    }
+    final existing = _devices[idx];
+    final active = DeviceSummaryDto(
+      deviceId: existing.deviceId,
+      userId: existing.userId,
+      pairingState: 'ACTIVE',
+      hardwareAttestationTier: existing.hardwareAttestationTier,
+      crlVerificationStatus: existing.crlVerificationStatus,
+      hostSpkiConfirmed: true,
+    );
+    _devices[idx] = active;
+    final tokenSeq = _nextId++;
+    final sessionId = 'ses_paired_$tokenSeq';
+    return DeviceConfirmSasResponseDto(
+      deviceId: active.deviceId,
+      userId: active.userId,
+      pairingState: active.pairingState,
+      hardwareAttestationTier: active.hardwareAttestationTier,
+      crlVerificationStatus: active.crlVerificationStatus,
+      hostSpkiConfirmed: active.hostSpkiConfirmed,
+      revokedAt: active.revokedAt,
+      accessTokenPaseto: 'v4.public.inmemory_access_$tokenSeq',
+      refreshToken: 'rt_inmemory_$tokenSeq',
+      sessionId: sessionId,
+      expiresInSecs: 900,
+      authEpoch: _authEpoch,
+    );
+  }
+
+  @override
+  Future<AuthRefreshResponseDto> refreshAuth(
+    AuthRefreshRequestDto request,
+  ) async {
+    final tokenSeq = _nextId++;
+    _authEpoch++;
+    return AuthRefreshResponseDto(
+      v: 1,
+      accessTokenPaseto: 'v4.public.inmemory_refresh_$tokenSeq',
+      refreshToken: 'rt_inmemory_$tokenSeq',
+      expiresInSecs: 900,
+      authEpoch: _authEpoch,
+      sessionId: 'ses_refreshed_$tokenSeq',
+    );
+  }
+
+  @override
+  Future<DeviceListResponseDto> listDevices({
+    String? cursor,
+    int? limit,
+  }) async {
+    return DeviceListResponseDto(
+      v: 1,
+      devices: List<DeviceSummaryDto>.unmodifiable(_devices),
+    );
+  }
+
+  @override
+  Future<DeviceSummaryDto> rotateDeviceKey(
+    String deviceId,
+    DeviceRotateKeyRequestDto request,
+  ) async {
+    final idx = _devices.indexWhere((d) => d.deviceId == deviceId);
+    if (idx < 0) {
+      throw const NukaApiException(
+        statusCode: 404,
+        message: 'Device not found',
+      );
+    }
+    return _devices[idx];
+  }
+
+  @override
+  Future<GenericOkResponseDto> revokeDevice(
+    String deviceId,
+    DeviceRevokeRequestDto request,
+  ) async {
+    final idx = _devices.indexWhere((d) => d.deviceId == deviceId);
+    if (idx < 0) {
+      throw const NukaApiException(
+        statusCode: 404,
+        message: 'Device not found',
+      );
+    }
+    final existing = _devices[idx];
+    _devices[idx] = DeviceSummaryDto(
+      deviceId: existing.deviceId,
+      userId: existing.userId,
+      pairingState: 'REVOKED',
+      hardwareAttestationTier: existing.hardwareAttestationTier,
+      crlVerificationStatus: existing.crlVerificationStatus,
+      hostSpkiConfirmed: existing.hostSpkiConfirmed,
+      revokedAt: _isoStamp(),
+    );
+    return const GenericOkResponseDto(v: 1, status: 'ok');
   }
 
   @override

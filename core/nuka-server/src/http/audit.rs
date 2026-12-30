@@ -21,6 +21,7 @@ use nuka_adapters_sqlcipher::audit::{
     AuditSealRecord, append_typed_audit_event, insert_dr_restore_seal, list_audit_epoch_seals,
     sign_latest_audit_checkpoint,
 };
+use nuka_adapters_sqlcipher::device_store::get_user_role_and_active;
 use nuka_adapters_sqlcipher::pool::DualStoragePool;
 use nuka_adapters_sqlcipher::pragmas::{format_rfc3339_from_millis, format_rfc3339_utc};
 use nuka_domain::revocation::RevocationCache;
@@ -39,6 +40,11 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroizing;
 
+use crate::http::auth::{
+    MAX_PAIRING_BOOTSTRAPS, PAIR_OTP_TTL_MS, PAIR_TOKEN_TTL_MS, PairingBootstrapBundle,
+    PairingBootstrapEntry, PairingQrPayload, RevocationNotice, derive_audit_pubkey,
+    derive_paseto_pubkey, generate_otp_8_digits,
+};
 use crate::http::metrics::MetricsRegistry;
 
 pub const MAX_DR_CHALLENGES: usize = 1024;
@@ -83,20 +89,15 @@ struct IdempotencyKey {
     key: String,
 }
 
-#[derive(Hash, PartialEq, Eq)]
-struct RateLimitKey {
-    bucket: &'static str,
-    tenant_id: String,
-    scope_id: String,
-}
-
 struct RateLimitWindow {
     window_start_ms: i64,
     count: u32,
 }
 
+type RateLimitBucketMap = HashMap<(String, String), RateLimitWindow>;
+
 struct RateLimiter {
-    buckets: Mutex<HashMap<RateLimitKey, RateLimitWindow>>,
+    buckets: Mutex<HashMap<&'static str, RateLimitBucketMap>>,
     max_keys: usize,
     api_rpm: u32,
     ws_ticket_rpm: u32,
@@ -123,16 +124,13 @@ impl RateLimiter {
         now_ms: i64,
     ) -> Result<(), u64> {
         let mut guard = self.buckets.lock().unwrap_or_else(|e| e.into_inner());
-        guard.retain(|_, w| {
+        let bucket_map = guard.entry(bucket).or_default();
+        bucket_map.retain(|_, w| {
             now_ms >= w.window_start_ms
                 && now_ms.saturating_sub(w.window_start_ms) < RATE_LIMIT_WINDOW_MS
         });
-        let key = RateLimitKey {
-            bucket,
-            tenant_id: tenant_id.to_owned(),
-            scope_id: scope_id.to_owned(),
-        };
-        if let Some(entry) = guard.get_mut(&key) {
+        let key = (tenant_id.to_owned(), scope_id.to_owned());
+        if let Some(entry) = bucket_map.get_mut(&key) {
             let elapsed = now_ms.saturating_sub(entry.window_start_ms);
             if entry.count >= limit {
                 let remaining_ms = RATE_LIMIT_WINDOW_MS.saturating_sub(elapsed).max(1);
@@ -145,10 +143,10 @@ impl RateLimiter {
         if limit == 0 {
             return Err(60);
         }
-        if guard.len() >= self.max_keys {
+        if bucket_map.len() >= self.max_keys {
             return Err(60);
         }
-        guard.insert(
+        bucket_map.insert(
             key,
             RateLimitWindow {
                 window_start_ms: now_ms,
@@ -219,6 +217,8 @@ pub struct AuditHttpState {
     idempotency: Mutex<HashMap<IdempotencyKey, IdempotencyEntry>>,
     ws_tickets: Mutex<HashMap<String, WsTicketRecord>>,
     active_turns: Mutex<HashMap<(String, String, String), Arc<AtomicBool>>>,
+    pub(crate) pairing_bootstraps: Mutex<HashMap<String, PairingBootstrapEntry>>,
+    revocation_tx: tokio::sync::broadcast::Sender<RevocationNotice>,
     trace_seq: AtomicU64,
 }
 
@@ -308,8 +308,116 @@ impl AuditHttpState {
             idempotency: Mutex::new(HashMap::new()),
             ws_tickets: Mutex::new(HashMap::new()),
             active_turns: Mutex::new(HashMap::new()),
+            pairing_bootstraps: Mutex::new(HashMap::new()),
+            revocation_tx: tokio::sync::broadcast::channel(256).0,
             trace_seq: AtomicU64::new(1),
         }
+    }
+
+    /// Subscribes to immediate revocation/auth-epoch notifications for reactive WS barge-in.
+    pub fn subscribe_revocations(&self) -> tokio::sync::broadcast::Receiver<RevocationNotice> {
+        self.revocation_tx.subscribe()
+    }
+
+    /// Broadcasts a revocation or auth-epoch notification to all active WebSocket sessions.
+    pub fn broadcast_revocation(&self, notice: RevocationNotice) {
+        let _ = self.revocation_tx.send(notice);
+    }
+
+    /// Creates a short-lived QR pairing bootstrap bundle with out-of-band 8-digit OTP.
+    /// Security invariant: `qr_payload` NEVER contains `server_confirm_otp`.
+    pub fn create_pairing_bootstrap(
+        &self,
+        user_id: &str,
+        server_url: &str,
+        spki_sha256_primary: &str,
+        spki_sha256_backup: &str,
+    ) -> Result<PairingBootstrapBundle, String> {
+        if user_id.trim().is_empty()
+            || server_url.trim().is_empty()
+            || spki_sha256_primary.trim().is_empty()
+            || spki_sha256_backup.trim().is_empty()
+        {
+            return Err("pairing bootstrap parameters must be non-empty".to_owned());
+        }
+        match get_user_role_and_active(&self.pool, &self.tenant_id, user_id) {
+            Ok(Some((_, true))) => {}
+            _ => return Err("pairing bootstrap user is missing or inactive".to_owned()),
+        }
+
+        let bootstrap_token = random_nonce_hex_32().map_err(str::to_owned)?;
+        let server_confirm_otp = generate_otp_8_digits().map_err(str::to_owned)?;
+        let auth_epoch = self.pool.header().auth_epoch;
+        let audit_key_epoch = self.pool.header().audit_key_epoch;
+        let paseto_pubkey = derive_paseto_pubkey(&self.seed_512, &self.tenant_id, auth_epoch)
+            .map_err(str::to_owned)?;
+        let audit_pubkey = derive_audit_pubkey(&self.seed_512, &self.tenant_id, audit_key_epoch)
+            .map_err(str::to_owned)?;
+        let now_ms = self.clock.now_unix_millis();
+        let token_expires_at_ms = now_ms.saturating_add(PAIR_TOKEN_TTL_MS);
+        let otp_expires_at_ms = now_ms.saturating_add(PAIR_OTP_TTL_MS);
+        let expires_at = format_rfc3339_from_millis(token_expires_at_ms)
+            .map_err(|_| "failed to format pairing expiry timestamp".to_owned())?;
+
+        {
+            let mut guard = self
+                .pairing_bootstraps
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            guard.retain(|_, b| now_ms <= b.otp_expires_at_ms);
+            if guard.len() >= MAX_PAIRING_BOOTSTRAPS {
+                return Err("pairing bootstrap cache is at capacity".to_owned());
+            }
+            guard.insert(
+                bootstrap_token.clone(),
+                PairingBootstrapEntry {
+                    user_id: user_id.to_owned(),
+                    server_url: server_url.to_owned(),
+                    auth_epoch,
+                    spki_sha256_primary: spki_sha256_primary.to_owned(),
+                    server_confirm_otp: server_confirm_otp.clone(),
+                    token_expires_at_ms,
+                    otp_expires_at_ms,
+                    failed_pair_attempts: 0,
+                    used_for_pair: false,
+                    paired_device_id: None,
+                    paired_device_spki: None,
+                    expected_sas: None,
+                },
+            );
+        }
+
+        Ok(PairingBootstrapBundle {
+            qr_payload: PairingQrPayload {
+                v: 1,
+                tenant_id: self.tenant_id.clone(),
+                server_url: server_url.to_owned(),
+                auth_epoch,
+                spki_sha256_primary: spki_sha256_primary.to_owned(),
+                spki_sha256_backup: spki_sha256_backup.to_owned(),
+                server_ed25519_paseto_pubkey: STANDARD.encode(paseto_pubkey),
+                server_ed25519_audit_pubkey: STANDARD.encode(audit_pubkey),
+                audit_key_epoch,
+                bootstrap_token,
+                expires_at,
+            },
+            server_confirm_otp,
+            expires_at_ms: token_expires_at_ms,
+        })
+    }
+
+    pub(crate) fn check_custom_rate_limit(
+        &self,
+        bucket: &'static str,
+        tenant_id: &str,
+        scope_id: &str,
+        limit: u32,
+        trace_id: &str,
+    ) -> Result<(), Response<Body>> {
+        let now_ms = self.clock.now_unix_millis();
+        self.rate_limiter
+            .check_and_record(bucket, tenant_id, scope_id, limit, now_ms)
+            .map_err(|retry_after| rate_limited_response(retry_after, trace_id))
     }
 
     /// Attaches a local [`LlmProvider`] implementation (e.g. `SyncLlamaProvider` or fake).
@@ -1595,4 +1703,47 @@ pub fn build_audit_router(state: Arc<AuditHttpState>) -> Router {
             security_headers_middleware,
         ))
         .with_state(state)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rate_limiter_isolates_max_keys_per_bucket() {
+        let limiter = RateLimiter::new(2, 10, 10, 10);
+        let now = 1_798_200_000_000;
+        assert!(
+            limiter
+                .check_and_record("pair_ip", "t1", "ip1", 10, now)
+                .is_ok()
+        );
+        assert!(
+            limiter
+                .check_and_record("pair_ip", "t1", "ip2", 10, now)
+                .is_ok()
+        );
+        // pair_ip bucket is now full at max_keys=2.
+        assert!(
+            limiter
+                .check_and_record("pair_ip", "t1", "ip3", 10, now)
+                .is_err()
+        );
+        // Authenticated buckets must remain completely unaffected.
+        assert!(
+            limiter
+                .check_and_record("api", "t1", "ses1", 10, now)
+                .is_ok()
+        );
+        assert!(
+            limiter
+                .check_and_record("ws_ticket", "t1", "dev1", 10, now)
+                .is_ok()
+        );
+        assert!(
+            limiter
+                .check_and_record("ws_turn", "t1", "ses1", 10, now)
+                .is_ok()
+        );
+    }
 }

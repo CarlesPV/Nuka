@@ -16,6 +16,7 @@ import 'features/memory_manager/memory_manager_card.dart';
 import 'features/modular_packs/modular_packs_card.dart';
 import 'features/nuka_mascot/nuka_mascot_home_page.dart';
 import 'features/nuka_mascot/nuka_shiny_overlay.dart';
+import 'features/system_audit/device_management_card.dart';
 import 'features/system_audit/system_audit_card.dart';
 import 'l10n/app_localizations.dart';
 
@@ -361,6 +362,8 @@ class _SettingsTabView extends ConsumerWidget {
           const MemoryManagerCard(),
           const SizedBox(height: 8),
           const SystemAuditCard(),
+          const SizedBox(height: 8),
+          const DeviceManagementCard(),
         ],
       ),
     );
