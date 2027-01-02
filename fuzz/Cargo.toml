@@ -13,6 +13,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+nuka-adapters-mcp = { path = "../core/nuka-adapters-mcp" }
 nuka-domain = { path = "../core/nuka-domain" }
 pulldown-cmark = { version = "0.13.6", default-features = false }
 regex = "1.13.2"
@@ -35,6 +36,13 @@ bench = false
 [[bin]]
 name = "fuzz_markdown_ast"
 path = "fuzz_targets/fuzz_markdown_ast.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_mcp_ics_parser"
+path = "fuzz_targets/fuzz_mcp_ics_parser.rs"
 test = false
 doc = false
 bench = false

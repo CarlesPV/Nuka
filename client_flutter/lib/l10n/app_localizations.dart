@@ -916,6 +916,138 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Caduca'**
   String get approvalsTechExpiresAt;
+
+  /// No description provided for @packsRefreshTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Actualizar módulos y reglas'**
+  String get packsRefreshTooltip;
+
+  /// No description provided for @packsSkuLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Edición (SKU)'**
+  String get packsSkuLabel;
+
+  /// No description provided for @packsActiveTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Packs activos'**
+  String get packsActiveTitle;
+
+  /// No description provided for @packsNoActivePacks.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay packs activos registrados.'**
+  String get packsNoActivePacks;
+
+  /// No description provided for @packsB2bBoundaryNotice.
+  ///
+  /// In es, this message translates to:
+  /// **'Límite B2B (sku-b2b-f40): el módulo pack-domotics está excluido y no está disponible en esta edición.'**
+  String get packsB2bBoundaryNotice;
+
+  /// No description provided for @packsLanguagesTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Idiomas disponibles'**
+  String get packsLanguagesTitle;
+
+  /// No description provided for @packsNoLanguages.
+  ///
+  /// In es, this message translates to:
+  /// **'No hay idiomas configurados.'**
+  String get packsNoLanguages;
+
+  /// No description provided for @packsStatusNative.
+  ///
+  /// In es, this message translates to:
+  /// **'Nativo'**
+  String get packsStatusNative;
+
+  /// No description provided for @packsStatusUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'No disponible'**
+  String get packsStatusUnavailable;
+
+  /// No description provided for @packsStatusVerified.
+  ///
+  /// In es, this message translates to:
+  /// **'Verificado'**
+  String get packsStatusVerified;
+
+  /// No description provided for @packsStatusPending.
+  ///
+  /// In es, this message translates to:
+  /// **'Pendiente'**
+  String get packsStatusPending;
+
+  /// No description provided for @packsRulesLimitWarning.
+  ///
+  /// In es, this message translates to:
+  /// **'Límite alcanzado: tienes 64 reglas de contexto activas (máximo permitido). Elimina una regla antes de añadir otra.'**
+  String get packsRulesLimitWarning;
+
+  /// No description provided for @packsAddRuleAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Añadir regla'**
+  String get packsAddRuleAction;
+
+  /// No description provided for @packsRuleDialogTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Nueva regla de contexto'**
+  String get packsRuleDialogTitle;
+
+  /// No description provided for @packsRuleIdLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Identificador de regla (opcional)'**
+  String get packsRuleIdLabel;
+
+  /// No description provided for @packsRuleIdHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Ej.: rule_night'**
+  String get packsRuleIdHint;
+
+  /// No description provided for @packsAutonomyLevelLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Nivel máximo de autonomía'**
+  String get packsAutonomyLevelLabel;
+
+  /// No description provided for @packsQuietHoursLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Horario de silencio (opcional)'**
+  String get packsQuietHoursLabel;
+
+  /// No description provided for @packsQuietHoursHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Ej.: 22:00-07:00 o JSON'**
+  String get packsQuietHoursHint;
+
+  /// No description provided for @packsQuietHoursPrefix.
+  ///
+  /// In es, this message translates to:
+  /// **'Silencio'**
+  String get packsQuietHoursPrefix;
+
+  /// No description provided for @packsErrorInvalidAutonomyLevel.
+  ///
+  /// In es, this message translates to:
+  /// **'El nivel de autonomía debe ser L0, L1, L2 o L3.'**
+  String get packsErrorInvalidAutonomyLevel;
+
+  /// No description provided for @packsErrorUnexpected.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudieron actualizar los módulos y reglas. Inténtalo de nuevo.'**
+  String get packsErrorUnexpected;
 }
 
 class _AppLocalizationsDelegate

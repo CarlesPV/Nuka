@@ -246,6 +246,7 @@ fn sanitize_code_lang(lang: &str) -> String {
 
 struct PendingLink {
     dest_url: String,
+    safe_url: String,
     dangerous: bool,
     raw_label: String,
     escaped_label: String,
@@ -318,7 +319,8 @@ pub fn sanitize_markdown_ast(input: &str) -> SanitizedMarkdown {
             }
             Event::Start(Tag::Link { dest_url, .. }) => {
                 let url = dest_url.to_string();
-                let dangerous = is_dangerous_uri(&url);
+                let safe_url = render_safe_dest_url(&url);
+                let dangerous = is_dangerous_uri(&url) || is_dangerous_uri(&safe_url);
                 if dangerous {
                     warnings.push(MarkdownWarning::DangerousUriBlocked(url.clone()));
                 } else {
@@ -331,6 +333,7 @@ pub fn sanitize_markdown_ast(input: &str) -> SanitizedMarkdown {
                 }
                 link_stack.push(PendingLink {
                     dest_url: url,
+                    safe_url,
                     dangerous,
                     raw_label: String::new(),
                     escaped_label: String::new(),
@@ -353,11 +356,7 @@ pub fn sanitize_markdown_ast(input: &str) -> SanitizedMarkdown {
                     let rendered = if link.dangerous {
                         link.escaped_label.clone()
                     } else {
-                        format!(
-                            "[{}]({})",
-                            link.escaped_label,
-                            render_safe_dest_url(&link.dest_url)
-                        )
+                        format!("[{}]({})", link.escaped_label, link.safe_url)
                     };
                     if let Some(parent) = link_stack.last_mut() {
                         parent.raw_label.push_str(&link.raw_label);
@@ -583,5 +582,41 @@ mod tests {
         assert!(!once_lang.markdown.contains("<script>"));
         let twice_lang = sanitize_markdown_ast(&once_lang.markdown);
         assert_eq!(once_lang.markdown, twice_lang.markdown);
+    }
+
+    #[test]
+    fn blocks_mailto_body_that_expands_past_256_bytes_after_percent_encoding() {
+        // CommonMark unescapes `\\` inside `<...>` to a single literal `\`.
+        // 80 repetitions of `\x` produce a 160-byte raw body (< 256), which
+        // `render_safe_dest_url` encodes as `%5Cx` -> 320 bytes (>= 256).
+        let md_body = "\\\\x".repeat(80);
+        let md = format!("[email me](<mailto:a@b.test?body={md_body}>)");
+        let res = sanitize_markdown_ast(&md);
+        assert!(
+            res.warnings
+                .iter()
+                .any(|w| matches!(w, MarkdownWarning::DangerousUriBlocked(_))),
+            "expected DangerousUriBlocked for percent-expanded mailto body: {:?}",
+            res.warnings
+        );
+        assert!(!res.markdown.contains("mailto:"));
+        assert_eq!(res.markdown.trim(), "email me");
+
+        // Spaces expansion case: 90 literal spaces (90 bytes < 256) -> 270 bytes as `%20`.
+        let spaced_body = " ".repeat(90);
+        let md_spaced = format!("[spaces](<mailto:a@b.test?body={spaced_body}>)");
+        let res_spaced = sanitize_markdown_ast(&md_spaced);
+        assert!(
+            res_spaced
+                .warnings
+                .iter()
+                .any(|w| matches!(w, MarkdownWarning::DangerousUriBlocked(_)))
+        );
+        assert!(!res_spaced.markdown.contains("mailto:"));
+
+        // Also assert the direct helper invariant on the raw vs safe URLs.
+        let raw_url = format!("mailto:a@b.test?body={}", "\\x".repeat(80));
+        assert!(!is_dangerous_uri(&raw_url));
+        assert!(is_dangerous_uri(&render_safe_dest_url(&raw_url)));
     }
 }

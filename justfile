@@ -160,10 +160,11 @@ ci-pre-push: check-hygiene check-sql-clock check-dag check-openapi
     just check-cargo-tree
     just check-deny
     cargo nextest run -p nuka-domain -p nuka-ports -p nuka-application
-    cargo nextest run -p nuka-adapters-ai
+    cargo nextest run -p nuka-adapters-ai -p nuka-adapters-mcp -p nuka-adapters-push -p pack-personal -p pack-search
     cargo nextest run -p nuka-infra-common --features crypto,http-client
     cargo nextest run -p nuka-adapters-sqlcipher --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec
     cargo nextest run -p nuka-server --no-default-features --features sku-personal
+    cargo nextest run -p nuka-server --no-default-features --features sku-b2b-f40 --test f1b_step2b_capabilities_http_tdd
     python3 scripts/verify_models_lock.py --only-format prompt
     python3 -m unittest evals/generators/test_router_golden_validator.py
     python3 -m evals.generators.validate_router_golden evals/datasets/router_golden_es_en.jsonl
@@ -182,6 +183,22 @@ fuzz-f1a seconds="15":
     host_target="$(rustc -vV | awk '/^host:/{print $2}')"; \
     mkdir -p "$fuzz_dir" "$corpus_root"; \
     for target in fuzz_jcs_canonicalizer fuzz_barrier1_unicode fuzz_markdown_ast; do \
+        work_corpus="$corpus_root/$target"; \
+        mkdir -p "$work_corpus"; \
+        CARGO_TARGET_DIR="$fuzz_dir" ASAN_OPTIONS=detect_leaks=0 \
+            cargo +nightly-2026-12-01 fuzz run --target "$host_target" "$target" "$work_corpus" "evals/fuzz_corpus/$target" -- "-max_total_time=$1"; \
+    done
+
+# Run all 4 F1B MVP cargo-fuzz targets (incl. fuzz_mcp_ics_parser) in WSL2 ext4 cache.
+[positional-arguments]
+fuzz-f1b seconds="15":
+    case "$1" in ''|*[!0-9]*) echo "FAIL: seconds must be a positive integer" >&2; exit 2 ;; esac
+    test "$1" -gt 0 || { echo "FAIL: seconds must be > 0" >&2; exit 2; }
+    fuzz_dir="$HOME/.cache/nuka-fuzz-target"; \
+    corpus_root="$HOME/.cache/nuka-fuzz-corpus"; \
+    host_target="$(rustc -vV | awk '/^host:/{print $2}')"; \
+    mkdir -p "$fuzz_dir" "$corpus_root"; \
+    for target in fuzz_jcs_canonicalizer fuzz_barrier1_unicode fuzz_markdown_ast fuzz_mcp_ics_parser; do \
         work_corpus="$corpus_root/$target"; \
         mkdir -p "$work_corpus"; \
         CARGO_TARGET_DIR="$fuzz_dir" ASAN_OPTIONS=detect_leaks=0 \

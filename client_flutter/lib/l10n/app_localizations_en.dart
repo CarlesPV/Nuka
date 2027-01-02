@@ -452,4 +452,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get approvalsTechExpiresAt => 'Expires';
+
+  @override
+  String get packsRefreshTooltip => 'Refresh packs and rules';
+
+  @override
+  String get packsSkuLabel => 'Edition (SKU)';
+
+  @override
+  String get packsActiveTitle => 'Active packs';
+
+  @override
+  String get packsNoActivePacks => 'No active packs reported.';
+
+  @override
+  String get packsB2bBoundaryNotice =>
+      'B2B SKU boundary (sku-b2b-f40): pack-domotics is excluded and not available in this edition.';
+
+  @override
+  String get packsLanguagesTitle => 'Supported languages';
+
+  @override
+  String get packsNoLanguages => 'No supported languages configured.';
+
+  @override
+  String get packsStatusNative => 'Native';
+
+  @override
+  String get packsStatusUnavailable => 'Unavailable';
+
+  @override
+  String get packsStatusVerified => 'Verified';
+
+  @override
+  String get packsStatusPending => 'Pending';
+
+  @override
+  String get packsRulesLimitWarning =>
+      'Limit reached: 64 active context rules (maximum allowed). Delete a rule before adding another.';
+
+  @override
+  String get packsAddRuleAction => 'Add rule';
+
+  @override
+  String get packsRuleDialogTitle => 'New context rule';
+
+  @override
+  String get packsRuleIdLabel => 'Rule ID (optional)';
+
+  @override
+  String get packsRuleIdHint => 'E.g., rule_night';
+
+  @override
+  String get packsAutonomyLevelLabel => 'Maximum autonomy level';
+
+  @override
+  String get packsQuietHoursLabel => 'Quiet hours (optional)';
+
+  @override
+  String get packsQuietHoursHint => 'E.g., 22:00-07:00 or JSON';
+
+  @override
+  String get packsQuietHoursPrefix => 'Quiet';
+
+  @override
+  String get packsErrorInvalidAutonomyLevel =>
+      'Autonomy level must be L0, L1, L2, or L3.';
+
+  @override
+  String get packsErrorUnexpected =>
+      'Could not refresh packs and rules. Please try again.';
 }
