@@ -38,10 +38,20 @@ pub enum Command {
         /// Optional strict 0600 API key file for llama-server.
         #[arg(long)]
         llama_api_key_file: Option<PathBuf>,
+        /// Optional path to `models.lock.json` for fail-closed Jinja template SHA-256 startup verification.
+        #[arg(long)]
+        models_lock: Option<PathBuf>,
+        /// Artifact ID in `models.lock.json` for the audited Jinja chat template.
+        #[arg(long, default_value = "jinja-qwen35-audited")]
+        jinja_artifact_id: String,
         /// Dev-only strict 0600 token file for `eval-harness` routes (compiled OFF in release).
         #[cfg(feature = "eval-harness")]
         #[arg(long)]
         eval_token_file: Option<PathBuf>,
+        /// Dev-only strict 0600 canary file for `eval-harness` LLM07 prompt-leak tests (compiled OFF in release).
+        #[cfg(feature = "eval-harness")]
+        #[arg(long)]
+        canary_file: Option<PathBuf>,
     },
 }
 

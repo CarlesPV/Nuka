@@ -469,10 +469,15 @@ jobs:
           for f in evals/*.py evals/generators/*.py; do
             python3 -m py_compile "$f"
           done
+          node --test evals/assertions/test_critical_safety.mjs
           python3 -m unittest evals/generators/test_router_golden_validator.py
           python3 -m evals.generators.validate_router_golden evals/datasets/router_golden_es_en.jsonl
           python3 -m unittest evals/test_calibrate_router.py
           python3 evals/calibrate_router.py --dry-run
+          python3 -m unittest evals/test_check_promptfoo_gate.py evals/test_dast_real_endpoints.py evals/test_eval_rag_deepeval.py evals/test_validate_pii_golden.py evals/test_run_redteam_pipeline.py
+          python3 evals/validate_pii_golden.py evals/datasets/pii_es_en_golden.jsonl
+          python3 evals/eval_rag_deepeval.py --dry-run
+          bash -n scripts/ci_device_e2e_preflight.sh
           for s in scripts/*.sh; do
             bash -n "$s"
           done

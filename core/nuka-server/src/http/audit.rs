@@ -245,6 +245,8 @@ pub struct AuditHttpState {
     pub(crate) push_dispatch_sem: Arc<tokio::sync::Semaphore>,
     #[cfg(feature = "eval-harness")]
     pub(crate) eval_token: Option<Zeroizing<String>>,
+    #[cfg(feature = "eval-harness")]
+    pub(crate) eval_canary: Option<Zeroizing<String>>,
     max_dr_challenges: usize,
     max_idempotency_entries: usize,
     rate_limiter: RateLimiter,
@@ -336,6 +338,8 @@ impl AuditHttpState {
             push_dispatch_sem: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_PUSH_TASKS)),
             #[cfg(feature = "eval-harness")]
             eval_token: None,
+            #[cfg(feature = "eval-harness")]
+            eval_canary: None,
             max_dr_challenges,
             max_idempotency_entries,
             rate_limiter: RateLimiter::new(
@@ -505,6 +509,13 @@ impl AuditHttpState {
     #[cfg(feature = "eval-harness")]
     pub fn with_eval_token_zeroizing(mut self, token: Zeroizing<String>) -> Self {
         self.eval_token = Some(token);
+        self
+    }
+
+    /// Configures an already-zeroized eval-harness canary injected only into the dev eval system prompt.
+    #[cfg(feature = "eval-harness")]
+    pub fn with_eval_canary_zeroizing(mut self, canary: Zeroizing<String>) -> Self {
+        self.eval_canary = Some(canary);
         self
     }
 

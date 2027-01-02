@@ -170,6 +170,10 @@ ci-pre-push: check-hygiene check-sql-clock check-dag check-openapi
     python3 -m evals.generators.validate_router_golden evals/datasets/router_golden_es_en.jsonl
     python3 -m unittest evals/test_calibrate_router.py
     python3 evals/calibrate_router.py --dry-run
+    python3 -m unittest evals/test_check_promptfoo_gate.py evals/test_dast_real_endpoints.py evals/test_eval_rag_deepeval.py evals/test_validate_pii_golden.py evals/test_run_redteam_pipeline.py
+    python3 evals/validate_pii_golden.py evals/datasets/pii_es_en_golden.jsonl
+    python3 evals/eval_rag_deepeval.py --dry-run
+    if command -v node >/dev/null 2>&1; then node --test evals/assertions/test_critical_safety.mjs; fi
     just check-py-licenses
     @echo "ci-pre-push: PASS"
 
@@ -214,8 +218,28 @@ calibrate-router profile="rtx3060ti" base_url="http://127.0.0.1:8080" model="qwe
         python3 evals/calibrate_router.py --profile "$1" --base-url "$2" --model "$3"; \
     fi
 
+# Run air-gapped 3-port F1B red-team suite (nightly-fast or pre-release).
+[positional-arguments]
+redteam-f1b profile="nightly-fast":
+    bash scripts/run_redteam_wsl_airgap.sh F1B "$1"
+
+# Run DeepEval RAG quality check for F1B (--dry-run by default; pass live flags via args).
+[positional-arguments]
+eval-rag-f1b *args:
+    if [ "$#" -eq 0 ]; then \
+        python3 evals/eval_rag_deepeval.py --dry-run; \
+    else \
+        python3 evals/eval_rag_deepeval.py "$@"; \
+    fi
+
+# Run DAST release-endpoint checks strictly against loopback nuka-server (:8445).
+[positional-arguments]
+dast-release base_url="http://127.0.0.1:8445":
+    python3 evals/dast_real_endpoints.py --base-url "$1"
+
 # Tier 3 - Local nightly / phase-gate verification (exclusive WSL2 + GPU profile).
-ci-nightly: check-hygiene check-sql-clock check-dag
+[positional-arguments]
+ci-nightly phase="F1B" profile="nightly-fast": check-hygiene check-sql-clock check-dag
     mkdir -p evals/reports
     cargo llvm-cov --workspace --lcov --output-path evals/reports/lcov.info
     cargo nextest run -p nuka-adapters-sqlcipher --no-default-features --features bundled-sqlcipher-vendored-openssl,fts5,sqlite-vec --run-ignored ignored-only
@@ -257,8 +281,10 @@ ci-nightly: check-hygiene check-sql-clock check-dag
     if [ -x scripts/check_server_rss.sh ]; then \
         bash scripts/check_server_rss.sh; \
     fi
+    python3 evals/validate_pii_golden.py evals/datasets/pii_es_en_golden.jsonl
+    python3 evals/eval_rag_deepeval.py --dry-run
     if [ -x scripts/run_redteam_wsl_airgap.sh ]; then \
-        bash scripts/run_redteam_wsl_airgap.sh F1D nightly-fast; \
+        bash scripts/run_redteam_wsl_airgap.sh "$1" "$2"; \
     else \
         echo "skip: scripts/run_redteam_wsl_airgap.sh not present"; \
     fi
@@ -266,13 +292,7 @@ ci-nightly: check-hygiene check-sql-clock check-dag
 
 # Tier 4 - Physical device E2E gate (Android 12+ dev / 11+ min + Win11 24H2+ TPM/CNG).
 ci-device-e2e:
-    @echo "Tier 4 physical device E2E harness (run on demand / milestone closure):"
-    @echo "  1. Android 12+ device: QR PoP, SAS 6-digit, server_confirm_otp, offline X.509 + TUF CRL, ES256 DER low-S"
-    @echo "  2. UnifiedPush/ntfy opaque wake_id, Silero VAD PTT/barge-in, <500ms revoke, FLAG_SECURE, MASVS"
-    @echo "  3. Windows 11 24H2+ desktop: Flutter client with CNG/TPM 2.0 ES256"
-    @if [ -d client_flutter ]; then \
-        echo "Flutter workspace detected at client_flutter/"; \
-    fi
+    bash scripts/ci_device_e2e_preflight.sh
 
 # Spike Day-1 local llama-server Router Mode / Vulkan / SSM verification runner.
 spike-day1-llm:

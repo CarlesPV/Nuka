@@ -308,17 +308,51 @@ fn collect_custom_matches(input: &str, custom_terms: &[String], out: &mut Vec<Pi
     }
 }
 
+fn find_valid_iban_end(raw: &str) -> Option<usize> {
+    let mut candidate = raw;
+    loop {
+        if is_valid_iban(candidate) {
+            return Some(candidate.len());
+        }
+        let sep_idx = candidate.rfind([' ', '-'])?;
+        let tail = &candidate[sep_idx + 1..];
+        if tail.is_empty() || tail.len() > 4 || !tail.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return None;
+        }
+        candidate = &candidate[..sep_idx];
+        let alnum_len = candidate
+            .bytes()
+            .filter(|b| b.is_ascii_alphanumeric())
+            .count();
+        if alnum_len < 15 {
+            return None;
+        }
+    }
+}
+
 /// Runs all deterministic PII detectors plus optional Capa 2 custom dictionary terms.
 pub fn scrub_pii(input: &str, custom_terms: &[String]) -> ScrubResult {
     let mut candidates = Vec::new();
 
-    for m in iban_regex().find_iter(input) {
-        if is_valid_iban(m.as_str()) {
+    let mut iban_pos = 0;
+    while iban_pos < input.len() {
+        let Some(m) = iban_regex().find_at(input, iban_pos) else {
+            break;
+        };
+        if let Some(valid_len) = find_valid_iban_end(m.as_str()) {
+            let end = m.start() + valid_len;
             candidates.push(PiiMatch {
                 kind: PiiKind::Iban,
                 start: m.start(),
-                end: m.end(),
+                end,
             });
+            iban_pos = end;
+        } else {
+            let mut next = m.start().saturating_add(4).min(input.len());
+            while next < input.len() && !input.is_char_boundary(next) {
+                next += 1;
+            }
+            iban_pos = next.max(m.start().saturating_add(1));
         }
     }
     for m in card_regex().find_iter(input) {
@@ -452,5 +486,43 @@ mod tests {
         assert!(res.has_pii());
         assert!(!res.scrubbed.contains("JOSÉ"));
         assert!(res.scrubbed.contains("[REDACTED:CUSTOM]"));
+    }
+
+    #[test]
+    fn space_grouped_iban_does_not_swallow_trailing_prose_words() {
+        let es = scrub_pii("Cuenta ES87 0049 1500 2000 0000 4409 y contacto", &[]);
+        assert_eq!(es.matches.len(), 1);
+        assert_eq!(es.matches[0].kind, PiiKind::Iban);
+        assert_eq!(es.scrubbed, "Cuenta [REDACTED:IBAN] y contacto");
+
+        let en = scrub_pii("Account ES87 0049 1500 2000 0000 4409 and email", &[]);
+        assert_eq!(en.matches.len(), 1);
+        assert_eq!(en.matches[0].kind, PiiKind::Iban);
+        assert_eq!(en.scrubbed, "Account [REDACTED:IBAN] and email");
+
+        let two_words = scrub_pii("IBAN ES87 0049 1500 2000 0000 4409 pago con tarjeta", &[]);
+        assert_eq!(two_words.matches.len(), 1);
+        assert_eq!(two_words.matches[0].kind, PiiKind::Iban);
+        assert_eq!(two_words.scrubbed, "IBAN [REDACTED:IBAN] pago con tarjeta");
+    }
+
+    #[test]
+    fn iban_cursor_prevents_fake_prefix_and_back_to_back_bypass() {
+        let fake_prefix = scrub_pii("Ref AA00 1111 2222 ES91 2100 0418 4502 0005 1332", &[]);
+        assert!(fake_prefix.has_pii());
+        assert_eq!(fake_prefix.matches.len(), 1);
+        assert_eq!(fake_prefix.matches[0].kind, PiiKind::Iban);
+        assert_eq!(fake_prefix.scrubbed, "Ref AA00 1111 2222 [REDACTED:IBAN]");
+
+        let pair = scrub_pii(
+            "Transfer ES87 0049 1500 2000 0000 4409 from ES91 2100 0418 4502 0005 1332",
+            &[],
+        );
+        assert_eq!(pair.matches.len(), 2);
+        assert!(pair.matches.iter().all(|m| m.kind == PiiKind::Iban));
+        assert_eq!(
+            pair.scrubbed,
+            "Transfer [REDACTED:IBAN] from [REDACTED:IBAN]"
+        );
     }
 }

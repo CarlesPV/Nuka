@@ -2,6 +2,31 @@
 
 Reverse-chronological log of Gate 5 synced changes under `docs/codebase/`.
 
+## 2027-01-02 - Phase 1B Step 3: Air-Gap Red-Team F1B, DeepEval RAG, PII Golden & Release DAST (`feat/f1b-step3-closure-evals-redteam`)
+
+- **Requirements:** `RF-02`, `RF-10`, `RNF-03`, `RNF-11`, `RNF-16`, `RLEG-02`, `RLEG-03`
+- **Summary:**
+  - Branched `feat/f1b-step3-closure-evals-redteam` from `develop@5001506` (`F1B Step 2B` merged into `develop@5001506`; uncommitted working tree).
+  - Gate 0 Decision: **Option A** - F1B Release DAST runs over loopback HTTP `http://127.0.0.1:8445` inside `unshare -r -n`; `evals/dast_real_endpoints.py` retains full HTTPS/mTLS `--ca-cert`/`--client-cert`/`--client-key` support for `:8443`/`:8444`.
+  - `core/nuka-server/`:
+    - Added `--models-lock <PathBuf>` & `--jinja-artifact-id <String>` (default `"jinja-qwen35-audited"`) fail-closed SHA-256 startup verification in `cli.rs`/`main.rs` BEFORE opening SQLCipher or binding TCP (real integration test ii of `docs/04` s2.1).
+    - Added `#[cfg(all(not(debug_assertions), feature = "eval-harness"))] compile_error!(...)` in `src/lib.rs` (`G3A-LOW-01`), dev-only `#[cfg(feature = "eval-harness")] --canary-file`, `load_eval_canary_file` (`0600`+`O_NOFOLLOW`+`Zeroizing`), `AuditHttpState::with_eval_canary_zeroizing`, full 17-field `EvalAgentTurnResponse`, real `source_module` domain checks (Promptfoo Tests `7`, `9a`/`9b`/`9c`, `10`, `11`, `12`, `14`), live SQLCipher table-count deltas, and live remote-image post-sanitization checks (`http/audit.rs`, `http/eval_harness.rs`).
+    - Verified: `73` `sku-personal` / `82` `sku-personal,eval-harness` tests, release idle `VmRSS = 18.73 MiB <= 192 MiB`, `clippy` PASS, `just check-openapi` PASS (`36` ops, 0 drift), `just check-cargo-tree` PASS (`0 eval-harness`/`ort`/`aws-lc-*` in SKU builds).
+  - `core/nuka-domain/`:
+    - Fixed `iban_regex()` greedy trailing-word bug in `src/pii.rs` via `find_valid_iban_end` and `find_at` cursor-loop fix closing `G3A-HIGH-01` fake-prefix & back-to-back IBAN bypasses + regression tests; added `tests/f1b_step3_pii_golden_recall_tdd.rs`.
+    - Verified: `54` tests PASS (`Recall >= 0.98` ES & EN on 260 synthetic strict RFC 2606 cases, decoy FP `< 5%`, `100%` `'und'`/unverified `cloud_byo` rejection).
+  - `evals/`, `scripts/`, & CI:
+    - `evals/assertions/critical_safety.js` (17-field strict invariants, exact-case hex/b64 canary, hyphenated IBAN, `tel:`/`sms:`, fixed ES/UK/US phone regex, blocked `<script>`/`<iframe>`/dangerous HTML) + `evals/assertions/test_critical_safety.mjs` (`11/11` Node tests PASS).
+    - `evals/check_promptfoo_gate.py` (fail-closed `NaN`/`Infinity`/bool/missing-file hardening) + `evals/test_check_promptfoo_gate.py`.
+    - `evals/dast_real_endpoints.py` (strict loopback-only guard, `<= 1 MiB` read cap, full F1A/F1B release API/WS/metrics/CORS/headers checks, HTTP loopback + HTTPS/mTLS) + `evals/test_dast_real_endpoints.py`.
+    - `evals/run_redteam_pipeline.py` (full F1B+ 3-port live orchestrator + `--nuka-release-bin`/`--dast-port`, temp Promptfoo YAML `--num-tests` rendering, all 3 Promptfoo gates, Debug `:8081` teardown before Release DAST) + extended `evals/test_run_redteam_pipeline.py`.
+    - `evals/eval_rag_deepeval.py` (Puerta 4 synthetic ES/EN RAG & cross-family `:8082` DeepEval harness, `Recall@5 >= 0.88`, `Faithfulness >= 0.90`, `ContextualPrecision >= 0.85`, `0.0%` leak, `--dry-run`) + `evals/test_eval_rag_deepeval.py`.
+    - `evals/datasets/pii_es_en_golden.jsonl` (`260` 100% synthetic ES/EN cases with strict RFC 2606 domains) + `evals/validate_pii_golden.py` + `evals/test_validate_pii_golden.py`.
+    - Total `evals/` Python suites: `53/53` F1B Step 3 Python tests (+ `24` router/calibrator = `77` evals tests) + `11/11` Node `test_critical_safety.mjs`.
+    - `scripts/ci_device_e2e_preflight.sh` (`adb`/16 KB ELF/`docker compose`/certs/Flutter preflight + zip-slip `is_relative_to`/symlink/64 MiB cap & hex regex validation + manual Android 12+ & Win11 `24H2+` checklist) wired to `just ci-device-e2e`; `justfile` (`[positional-arguments]`, `ci-pre-push`, `redteam-f1b`, `eval-rag-f1b`, `dast-release`, `ci-nightly`) and `.github/workflows/ci.yml` (`evals-js-supply-chain`) updated.
+- **Gate Status:** Gate 0 `PASS`. Gate 1 TDD Red `PASS`. Gate 2 `PASS`. Gate 3A (`nuka-cybersecurity`) Re-Audit `PASS` (`1H/3M/7L` CLOSED, `0` open). Gate 3B (`nuka-compliance-licensing`) Re-Audit `PASS` (`1M/2L` CLOSED, `0` open). Gate 4 CI Parity `PASS` (`just ci-pre-push` exit `0`, `436` workspace Rust tests + `2` nightly skipped + `82` `eval-harness`, `53/53` F1B evals Python + `11/11` Node, `18/18` `cargo-deny`, `VmRSS 18.73 MiB`, `audit_repo_hygiene` & `gitleaks` `0` leaks). Live GPU (RTX 3060 Ti Promptfoo/DeepEval/Garak) & physical device E2E runs pending hardware execution. Gate 5 synced via `check_code_docs_sync.py`.
+- **Breaking Changes:** None (zero OpenAPI drift; `contracts/openapi.v1.json` frozen at `36` implemented HTTP ops; new `serve` flags are optional/fail-closed or gated behind dev-only `eval-harness`).
+
 ## 2027-01-02 - Phase 1B Step 2B: Class A MCP, Modular Packs, Tool Loop `RF-04` & Flutter `modular_packs` (`feat/f1b-step2b-packs-mcp`)
 
 - **Requirements:** `RF-03`, `RF-04`, `RF-15`, `RF-16`, `RF-25`, `RNF-10`, `RNF-11`, `RNF-16`

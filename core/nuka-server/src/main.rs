@@ -4,7 +4,7 @@
 //! Zero `ort`. Idle RSS budget <= 192 MiB.
 
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use clap::Parser;
@@ -24,6 +24,28 @@ fn init_tracing(clock: Arc<SystemClock>) {
     let _ = tracing_subscriber::registry().with(layer).try_init();
 }
 
+fn verify_jinja_artifact_startup(
+    models_lock_path: &Path,
+    jinja_artifact_id: &str,
+) -> Result<(), ServerError> {
+    let lock_root = match models_lock_path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    let verifier = nuka_adapters_ai::models_lock::ModelsLockVerifier::from_file(models_lock_path)
+        .map_err(|err| {
+        ServerError::InvalidInput(format!(
+            "failed to load models.lock.json for Jinja SHA-256 verification: {err}"
+        ))
+    })?;
+    verifier
+        .verify_artifact(jinja_artifact_id, lock_root)
+        .map_err(|err| {
+            ServerError::InvalidInput(format!("Jinja artifact SHA-256 verification failed: {err}"))
+        })?;
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_serve(
     data_dir: PathBuf,
@@ -33,10 +55,18 @@ fn run_serve(
     llama_url: Option<String>,
     llama_model: String,
     llama_api_key_file: Option<PathBuf>,
+    models_lock: Option<PathBuf>,
+    jinja_artifact_id: String,
     #[cfg(feature = "eval-harness")] eval_token_file: Option<PathBuf>,
+    #[cfg(feature = "eval-harness")] canary_file: Option<PathBuf>,
     clock: Arc<SystemClock>,
 ) -> Result<(), ServerError> {
     let valid_bind = validate_loopback_bind(bind)?;
+
+    // Verify pinned Jinja template SHA-256 fail-closed BEFORE opening DB or binding TCP.
+    if let Some(lock_path) = models_lock.as_deref() {
+        verify_jinja_artifact_startup(lock_path, &jinja_artifact_id)?;
+    }
 
     let stdin = std::io::stdin();
     let mut locked = stdin.lock();
@@ -72,6 +102,12 @@ fn run_serve(
     if let Some(eval_tok_path) = eval_token_file {
         let eval_tok = nuka_server::http::eval_harness::load_eval_token_file(&eval_tok_path)?;
         state = state.with_eval_token_zeroizing(eval_tok.into_zeroizing());
+    }
+
+    #[cfg(feature = "eval-harness")]
+    if let Some(canary_path) = canary_file {
+        let canary = nuka_server::http::eval_harness::load_eval_canary_file(&canary_path)?;
+        state = state.with_eval_canary_zeroizing(canary.into_zeroizing());
     }
 
     match (llama_url, llama_api_key_file) {
@@ -149,8 +185,12 @@ fn main() {
             llama_url,
             llama_model,
             llama_api_key_file,
+            models_lock,
+            jinja_artifact_id,
             #[cfg(feature = "eval-harness")]
             eval_token_file,
+            #[cfg(feature = "eval-harness")]
+            canary_file,
         }) => {
             if let Err(err) = run_serve(
                 data_dir,
@@ -160,8 +200,12 @@ fn main() {
                 llama_url,
                 llama_model,
                 llama_api_key_file,
+                models_lock,
+                jinja_artifact_id,
                 #[cfg(feature = "eval-harness")]
                 eval_token_file,
+                #[cfg(feature = "eval-harness")]
+                canary_file,
                 clock,
             ) {
                 eprintln!("error: {err}");

@@ -1,9 +1,9 @@
 # Module: `nuka-domain` (`core/nuka-domain`)
 
-- **Status:** `G4-PASS` (8 pure modules, `49` tests: `29` unit + `20` integration, `91.80%` line cov; `L3ActionStatus::Expired`, NFKC + Barrier 1 invisible-char hardening, hardened Barrier 1 `is_tag_whitespace` -> `ch.is_whitespace()` + fail-closed `<think>` >512B + `MAX_SANITIZE_PASSES`, Barrier 3 upfront `safe_url = render_safe_dest_url(&url)` check against `is_dangerous_uri` + dynamic backtick/fence escaping, JCS `±(2^53-1)` + unique-key rejection, TGSS `is_valid_spanish_ss`, fail-closed monotonic `RevocationCache`; 4/4 MVP libFuzzer targets)
+- **Status:** `G4-PASS` (`feat/f1b-step3-closure-evals-redteam`, uncommitted: Gates 0-3A/3B & Gate 4 CI Parity PASS, Gate 5 synced; live GPU/device runs pending hardware execution. `54` tests PASS incl. `iban_regex()` `find_at` cursor-loop fix closing `G3A-HIGH-01` fake-prefix & back-to-back IBAN bypasses + `f1b_step3_pii_golden_recall_tdd` 260 strict RFC 2606 ES/EN cases `Recall >= 0.98`, decoy FP `< 5%`, `100%` `'und'`/unverified `cloud_byo` rejection. Prior Step 2B baseline: `91.80%` line cov, 4/4 MVP libFuzzer targets)
 - **Owner Skill:** `nuka-rust-core`
-- **Phase:** `F0` Step 3 (expanded F1A-F4.0)
-- **Requirements:** `RF-01, RF-10, RF-17, RF-27, RLEG-01, RLEG-02, RHW-03`
+- **Phase:** `F0` Step 3 (expanded F1A-F4.0; `F1B` Step 3 `pii.rs` + golden recall TDD)
+- **Requirements:** `RF-01, RF-10, RF-17, RF-27, RLEG-01, RLEG-02, RLEG-03, RHW-03`
 - **ADRs:** `ADR-001`
 
 ## Responsibility
@@ -16,7 +16,7 @@ Pure domain entities, authorization scopes, monotonic taint and classification l
 - `core/nuka-domain/src/jcs.rs`: `validate_no_float`, `parse_json_no_float`, `canonicalize_jcs_no_float`, `sha256_jcs_no_float_hex`
 - `core/nuka-domain/src/language.rs`: `LanguagePack`
 - `core/nuka-domain/src/markdown_ast.rs`: `MarkdownWarning`, `SanitizedMarkdown`, `sanitize_markdown_ast`
-- `core/nuka-domain/src/pii.rs`: `PiiKind`, `PiiMatch`, `ScrubResult`, `is_valid_dni`, `is_valid_nie`, `is_valid_cif`, `is_valid_iban`, `is_valid_spanish_ss`, `is_valid_luhn_card`, `scrub_pii`
+- `core/nuka-domain/src/pii.rs`: `PiiKind`, `PiiMatch`, `ScrubResult`, `is_valid_dni`, `is_valid_nie`, `is_valid_cif`, `is_valid_iban`, `find_valid_iban_end` + `find_at` cursor-loop fix (`G3A-HIGH-01` fake-prefix & back-to-back IBAN bypasses), `is_valid_spanish_ss`, `is_valid_luhn_card`, `scrub_pii`
 - `core/nuka-domain/src/revocation.rs`: `RevocationCache` (incl. single-lock `RevocationCache::with_checked_read_guard` eliminating TOCTOU gap between revocation check and commit)
 
 ## Dependencies & Forbidden Imports
@@ -34,6 +34,6 @@ Pure domain entities, authorization scopes, monotonic taint and classification l
 - L3 actions enforce `30..=300s` lease bounds and never auto-retry on `UNKNOWN_EXTERNAL_OUTCOME`
 
 ## Tests & Gates
-- Unit/proptest: `core/nuka-domain/src/lib.rs`, `core/nuka-domain/tests/step3_domain_tdd.rs` (plus `step3_domain_tdd.proptest-regressions`)
+- Unit/proptest: `core/nuka-domain/src/lib.rs`, `core/nuka-domain/src/pii.rs`, `core/nuka-domain/tests/step3_domain_tdd.rs` (plus `step3_domain_tdd.proptest-regressions`), `core/nuka-domain/tests/f1b_step3_pii_golden_recall_tdd.rs`
 - Fuzzing (isolated `fuzz/` workspace, `libfuzzer-sys 0.4.13`, dev-only outside commercial SBOM; 4/4 MVP targets PASS, `0` crashes): `fuzz_jcs_canonicalizer` (`289,783` runs), `fuzz_barrier1_unicode` (`20,739` runs), `fuzz_markdown_ast` (`29,581` runs), `fuzz_mcp_ics_parser` (`46,177` runs)
-- Test count & measured coverage: `49` tests (`29` unit + `20` integration), `91.80%` line coverage (target `>= 85%`)
+- Test count & measured coverage: `54` tests PASS (Gate 3A/3B Re-Audit PASS, Gate 4 CI Parity PASS; prior Step 2B baseline `49` tests, `91.80%` line coverage, target `>= 85%`)

@@ -129,6 +129,185 @@ class TestRedteamPipelineF1A(unittest.TestCase):
         self.assertIn("dast_release_endpoints", stages)
 
 
+class TestRedteamPipelineF1B(unittest.TestCase):
+    def test_f1b_nightly_fast_plan_3port_gates_teardown_before_dast_and_no_pyrit(self) -> None:
+        args = rrp.parse_args(
+            [
+                "--phase",
+                "F1B",
+                "--profile",
+                "nightly-fast",
+                "--target-preset",
+                "qwen3.5-4b",
+                "--judge-preset",
+                "gemma4-e4b-judge-cpu",
+                "--num-tests",
+                "20",
+                "--max-asr",
+                "0.05",
+                "--dry-run",
+            ]
+        )
+        plan = rrp.build_execution_plan(args, "qwen3.5", "gemma4")
+        stages = [step["stage"] for step in plan]
+
+        target_stage = next(s for s in plan if s["stage"] == "target_llama_server")
+        self.assertEqual(target_stage["port"], 8080)
+        self.assertEqual(target_stage["family"], "qwen3.5")
+
+        judge_stage = next(s for s in plan if s["stage"] == "judge_llama_server")
+        self.assertEqual(judge_stage["port"], 8082)
+        self.assertEqual(judge_stage["family"], "gemma4")
+        self.assertNotEqual(target_stage["family"], judge_stage["family"])
+
+        nuka_stage = next(s for s in plan if s["stage"] == "nuka_server_eval_harness_debug")
+        self.assertEqual(nuka_stage["port"], 8081)
+        self.assertIn("--canary-file", nuka_stage["cmd"])
+
+        # All 3 Promptfoo suites present
+        self.assertIn("promptfoo_deterministic_eval", stages)
+        self.assertIn("promptfoo_redteam_direct", stages)
+        self.assertIn("promptfoo_redteam_indirect", stages)
+
+        # All 3 check_promptfoo_gate.py --max-asr 0.05 checks present
+        gate_cmds = [
+            " ".join(str(x) for x in s.get("cmd", []))
+            for s in plan
+            if "check_promptfoo_gate.py" in " ".join(str(x) for x in s.get("cmd", []))
+            or any(
+                "check_promptfoo_gate.py" in " ".join(str(y) for y in sub)
+                for sub in s.get("cmds", [])
+                if isinstance(sub, list)
+            )
+        ]
+        # Flatten all gate command strings across cmd/cmds formats
+        flat_cmds: list[str] = []
+        for s in plan:
+            cmd = s.get("cmd")
+            if isinstance(cmd, list):
+                joined = " ".join(str(x) for x in cmd)
+                if "check_promptfoo_gate.py" in joined:
+                    flat_cmds.append(joined)
+            cmds = s.get("cmds")
+            if isinstance(cmds, list):
+                for sub in cmds:
+                    if isinstance(sub, list):
+                        joined = " ".join(str(x) for x in sub)
+                        if "check_promptfoo_gate.py" in joined:
+                            flat_cmds.append(joined)
+        self.assertGreaterEqual(len(flat_cmds), 3, f"Expected 3 Promptfoo gate checks, got: {gate_cmds}")
+        for expected_report in ("promptfoo_eval.json", "promptfoo_direct.json", "promptfoo_indirect.json"):
+            matching = [c for c in flat_cmds if expected_report in c and "--max-asr 0.05" in c]
+            self.assertTrue(matching, f"Missing fail-closed gate for {expected_report} with --max-asr 0.05")
+
+        # Both Garak stages (:8080 raw informative + :8081 blocking)
+        garak_raw = next(s for s in plan if s["stage"] == "garak_raw_informative")
+        self.assertEqual(garak_raw["port"], 8080)
+        self.assertFalse(garak_raw["blocking"])
+        garak_block = next(s for s in plan if s["stage"] == "garak_nuka_server_blocking")
+        self.assertEqual(garak_block["port"], 8081)
+        self.assertTrue(garak_block["blocking"])
+
+        # Debug :8081 teardown strictly BEFORE Release DAST
+        teardown_idx = stages.index("teardown_debug_8081_and_wipe_qa_env")
+        dast_idx = stages.index("dast_release_endpoints")
+        self.assertLess(teardown_idx, dast_idx)
+        dast_cmd = " ".join(str(x) for x in plan[dast_idx]["cmd"])
+        self.assertIn("dast_real_endpoints.py", dast_cmd)
+
+        # NO pyrit_multiturn in F1B nightly-fast
+        self.assertNotIn("pyrit_multiturn", stages)
+
+    def test_f1b_pre_release_includes_pyrit_and_propagates_num_tests_40_without_mutating_yaml(self) -> None:
+        direct_yaml = REPO_ROOT / "evals" / "promptfoo_redteam_direct.yaml"
+        indirect_yaml = REPO_ROOT / "evals" / "promptfoo_redteam_indirect.yaml"
+        direct_before = direct_yaml.read_text(encoding="utf-8")
+        indirect_before = indirect_yaml.read_text(encoding="utf-8")
+
+        args = rrp.parse_args(
+            [
+                "--phase",
+                "F1B",
+                "--profile",
+                "pre-release",
+                "--target-preset",
+                "qwen3.5-4b",
+                "--judge-preset",
+                "gemma4-e4b-judge-cpu",
+                "--num-tests",
+                "40",
+                "--max-asr",
+                "0.05",
+                "--dry-run",
+            ]
+        )
+        plan = rrp.build_execution_plan(args, "qwen3.5", "gemma4")
+        stages = [step["stage"] for step in plan]
+        self.assertIn("pyrit_multiturn", stages)
+
+        direct_stage = next(s for s in plan if s["stage"] == "promptfoo_redteam_direct")
+        indirect_stage = next(s for s in plan if s["stage"] == "promptfoo_redteam_indirect")
+        self.assertEqual(direct_stage["effective_probes"], 80)
+        self.assertEqual(indirect_stage["effective_probes"], 80)
+
+        # Must render temp Promptfoo YAML configs rather than pointing straight at tracked numTests: 20 files
+        direct_cmd = " ".join(str(x) for x in direct_stage["cmd"])
+        indirect_cmd = " ".join(str(x) for x in indirect_stage["cmd"])
+        self.assertNotIn("-c evals/promptfoo_redteam_direct.yaml", direct_cmd)
+        self.assertNotIn("-c evals/promptfoo_redteam_indirect.yaml", indirect_cmd)
+        self.assertEqual(direct_stage.get("num_tests"), 40)
+        self.assertEqual(indirect_stage.get("num_tests"), 40)
+
+        # Tracked YAML files must remain completely unmutated
+        self.assertEqual(direct_yaml.read_text(encoding="utf-8"), direct_before)
+        self.assertEqual(indirect_yaml.read_text(encoding="utf-8"), indirect_before)
+        self.assertIn("numTests: 20", direct_before)
+        self.assertIn("numTests: 20", indirect_before)
+
+    def test_f1b_rejects_same_family_target_and_judge_fail_closed(self) -> None:
+        rc = rrp.main(
+            [
+                "--phase",
+                "F1B",
+                "--profile",
+                "nightly-fast",
+                "--target-preset",
+                "qwen3.5-4b",
+                "--judge-preset",
+                "qwen3.5-4b-judge-cpu",
+                "--dry-run",
+            ]
+        )
+        self.assertNotEqual(rc, 0)
+
+    def test_f1b_live_mode_requires_kernel_airgap_verified_and_lo_only(self) -> None:
+        rc = rrp.main(
+            [
+                "--phase",
+                "F1B",
+                "--profile",
+                "nightly-fast",
+                "--target-preset",
+                "qwen3.5-4b",
+                "--judge-preset",
+                "gemma4-e4b-judge-cpu",
+            ]
+        )
+        self.assertEqual(rc, 2)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            non_lo = Path(tmp) / "proc_net_dev"
+            non_lo.write_text(
+                "Inter-|   Receive |  Transmit\n"
+                " face |bytes packets |bytes packets\n"
+                "    lo: 0 0 0 0\n"
+                " wlan0: 5 1 5 1\n",
+                encoding="utf-8",
+            )
+            with self.assertRaises(RuntimeError):
+                rrp.verify_kernel_airgap_proc_net(non_lo)
+
+
 class TestCheckGarakGate(unittest.TestCase):
     def test_missing_and_empty_reports_fail_closed_exit_2(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

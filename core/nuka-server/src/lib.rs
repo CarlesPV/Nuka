@@ -3,6 +3,9 @@
 //! Nuka v5.4.0 backend server library and unified `nuka-server admin` operations.
 //! Zero `ort`, zero `aws-lc-*`, zero direct wall-clock calls, zero raw SQL.
 
+#[cfg(all(not(debug_assertions), feature = "eval-harness"))]
+compile_error!("eval-harness is forbidden in release builds");
+
 pub mod admin;
 pub mod cli;
 pub mod error;
