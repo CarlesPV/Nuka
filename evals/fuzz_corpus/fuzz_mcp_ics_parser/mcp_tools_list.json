@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"parse_ics","description":"Parse RFC 5545 calendar data <think>hidden</think>","inputSchema":{"type":"object","properties":{"ics":{"type":"string"}},"required":["ics"]}}]}}

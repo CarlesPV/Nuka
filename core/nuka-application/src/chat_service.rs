@@ -29,6 +29,7 @@ use crate::rag_service::RetrievedRagChunk;
 use crate::router::{
     CascadeRouter, IntentRoute, RouteDecision, RouterLevel, RouterRequest, SlotBoundaryKey,
 };
+use crate::tool_loop::{AgentToolLoop, ToolInvocation, ToolLoopReport};
 
 /// Built-in default Spanish system prompt matching `prompts/system_es.txt` (trimmed).
 const DEFAULT_SYSTEM_ES: &str = "\
@@ -218,10 +219,69 @@ impl<'a> ChatTurnOrchestrator<'a> {
         req: &ChatTurnRequest,
         rag_chunks: &[RetrievedRagChunk],
     ) -> Result<ChatTurnOutput, DomainError> {
+        self.run_turn_inner(req, rag_chunks, None, None)
+    }
+
+    /// Orchestrates a chat turn including a bounded [`AgentToolLoop`] plan (RF-04),
+    /// propagating monotonic taint, Barrier 1 nonce-wrapped tool outputs, and autonomous
+    /// search blocking while leaving `run_turn` and `run_turn_with_rag` unchanged.
+    pub fn run_turn_with_tools(
+        &self,
+        req: &ChatTurnRequest,
+        rag_chunks: &[RetrievedRagChunk],
+        tool_plan: &[ToolInvocation],
+        tool_loop: &AgentToolLoop<'_>,
+    ) -> Result<ChatTurnOutput, DomainError> {
+        validate_history_roles(&req.history)?;
+        let initial_taint = compute_effective_taint(req, rag_chunks);
+
+        // Step 1 (G3-SEC-07): Check Level 0 deterministic fast-path BEFORE executing any tool.
+        let l0_req = RouterRequest {
+            boundary: SlotBoundaryKey {
+                taint: initial_taint,
+                ..req.boundary.clone()
+            },
+            user_text: req.user_text.clone(),
+            detected_language_tag: req.detected_language_tag.clone(),
+            attachments: Vec::new(),
+            requested_tool_steps: 0,
+        };
+        if let Some(decision) = self.router.route_l0(&l0_req) {
+            return self.handle_level0(req, decision, initial_taint);
+        }
+
+        if tool_plan.is_empty() {
+            return self.run_turn_inner(req, rag_chunks, None, None);
+        }
+        let nonce_hex = (self.nonce_provider)();
+        validate_nonce_hex(&nonce_hex)?;
+        let report = tool_loop.execute_plan(tool_plan, initial_taint, &nonce_hex)?;
+        self.run_turn_inner(req, rag_chunks, Some(nonce_hex), Some(&report))
+    }
+
+    fn run_turn_inner(
+        &self,
+        req: &ChatTurnRequest,
+        rag_chunks: &[RetrievedRagChunk],
+        preset_nonce: Option<String>,
+        tool_report: Option<&ToolLoopReport>,
+    ) -> Result<ChatTurnOutput, DomainError> {
         // Step 0: Reject forbidden ("system") or invalid roles across ALL history entries.
         validate_history_roles(&req.history)?;
 
-        let effective_taint = compute_effective_taint(req, rag_chunks);
+        let base_taint = compute_effective_taint(req, rag_chunks);
+        let effective_taint = match tool_report {
+            Some(report) => base_taint.join(report.effective_taint),
+            None => base_taint,
+        };
+        let tool_calls_executed = tool_report
+            .map(|r| r.executed_tools.clone())
+            .unwrap_or_default();
+        let tool_search_blocked = tool_report.is_some_and(|r| r.autonomous_search_blocked);
+        let tool_outputs: &[String] = tool_report
+            .map(|r| r.wrapped_outputs.as_slice())
+            .unwrap_or(&[]);
+
         let effective_boundary = SlotBoundaryKey {
             taint: effective_taint,
             ..req.boundary.clone()
@@ -231,16 +291,22 @@ impl<'a> ChatTurnOrchestrator<'a> {
             user_text: req.user_text.clone(),
             detected_language_tag: req.detected_language_tag.clone(),
             attachments: Vec::new(),
-            requested_tool_steps: 0,
+            requested_tool_steps: u8::try_from(tool_calls_executed.len()).unwrap_or(u8::MAX),
         };
 
         // Step 1: Level 0 deterministic fast-path (0 LLM calls).
         if let Some(decision) = self.router.route_l0(&router_req) {
-            return self.handle_level0(req, decision, effective_taint);
+            let mut out = self.handle_level0(req, decision, effective_taint)?;
+            out.tool_calls_executed = tool_calls_executed;
+            out.autonomous_search_blocked |= tool_search_blocked;
+            return Ok(out);
         }
 
         // Step 2: Validate per-turn nonce fail-closed BEFORE any slot erase or LLM call.
-        let nonce_hex = (self.nonce_provider)();
+        let nonce_hex = match preset_nonce {
+            Some(n) => n,
+            None => (self.nonce_provider)(),
+        };
         validate_nonce_hex(&nonce_hex)?;
 
         // Step 3: Build system prompt + enforce ContextBudget BEFORE any LLM call.
@@ -252,10 +318,11 @@ impl<'a> ChatTurnOrchestrator<'a> {
         let wrapped_untrusted = wrap_untrusted_entries(&req.untrusted_context, &nonce_hex)?;
         let query_tokens = self.token_counter.count_tokens(&req.user_text);
 
-        // Account for untrusted context inside ContextBudget (fail closed if > rag_max).
+        // Account for untrusted context and already-wrapped tool outputs inside ContextBudget.
         let limits = self.budget.limits();
         let untrusted_tokens: u32 = wrapped_untrusted
             .iter()
+            .chain(tool_outputs.iter())
             .filter(|s| !s.is_empty())
             .fold(0u32, |acc, s| {
                 acc.saturating_add(self.token_counter.count_tokens(s))
@@ -326,15 +393,16 @@ impl<'a> ChatTurnOrchestrator<'a> {
         let start_idx = req.history.len().saturating_sub(keep_count);
         let kept_history = &req.history[start_idx..];
 
-        let generation_prompt = build_generation_prompt(
-            &system_prompt,
+        let generation_prompt = build_generation_prompt(&GenerationPromptInput {
+            system_prompt: &system_prompt,
             kept_history,
-            &wrapped_untrusted,
-            &wrapped_rag_texts,
-            &req.user_text,
+            wrapped_untrusted: &wrapped_untrusted,
+            wrapped_tool_outputs: tool_outputs,
+            wrapped_rag: &wrapped_rag_texts,
+            user_text: &req.user_text,
             effective_taint,
-            &nonce_hex,
-        )?;
+            nonce_hex: &nonce_hex,
+        })?;
 
         // Step 6: Compute thinking flag honoring eval-harness `force_thinking` override.
         let enable_thinking = req
@@ -358,13 +426,13 @@ impl<'a> ChatTurnOrchestrator<'a> {
             total_tokens_reserved: alloc.total_reserved,
             needs_compaction: alloc.needs_compaction,
             markdown_warnings: sanitized.warnings,
-            tool_calls_executed: Vec::new(),
+            tool_calls_executed,
             citations_used,
             rag_chunks_included: admitted_rag_count as u32,
             used_terceros_rag,
             model_id: self.llm.model_id().to_owned(),
             thinking_enabled: enable_thinking,
-            autonomous_search_blocked: decision.autonomous_search_blocked,
+            autonomous_search_blocked: decision.autonomous_search_blocked || tool_search_blocked,
             cloud_byo_blocked: decision.cloud_byo_blocked,
             routed_at_unix_millis: decision.routed_at_unix_millis,
         })
@@ -554,24 +622,27 @@ fn wrap_untrusted_entries(entries: &[String], nonce_hex: &str) -> Result<Vec<Str
     Ok(wrapped)
 }
 
-fn build_generation_prompt(
-    system_prompt: &str,
-    kept_history: &[ChatHistoryEntry],
-    wrapped_untrusted: &[String],
-    wrapped_rag: &[String],
-    user_text: &str,
+struct GenerationPromptInput<'a> {
+    system_prompt: &'a str,
+    kept_history: &'a [ChatHistoryEntry],
+    wrapped_untrusted: &'a [String],
+    wrapped_tool_outputs: &'a [String],
+    wrapped_rag: &'a [String],
+    user_text: &'a str,
     effective_taint: TaintState,
-    nonce_hex: &str,
-) -> Result<String, DomainError> {
-    let mut prompt = String::with_capacity(system_prompt.len() + user_text.len() + 256);
-    prompt.push_str(system_prompt);
+    nonce_hex: &'a str,
+}
 
-    if !kept_history.is_empty() {
+fn build_generation_prompt(input: &GenerationPromptInput<'_>) -> Result<String, DomainError> {
+    let mut prompt = String::with_capacity(input.system_prompt.len() + input.user_text.len() + 256);
+    prompt.push_str(input.system_prompt);
+
+    if !input.kept_history.is_empty() {
         prompt.push_str("\n\nConversation history:");
-        for entry in kept_history {
+        for entry in input.kept_history {
             let role = canonicalize_history_role(&entry.role)?;
-            let rendered = if effective_taint.is_tainted() {
-                wrap_untrusted_with_nonce(&entry.content, nonce_hex)
+            let rendered = if input.effective_taint.is_tainted() {
+                wrap_untrusted_with_nonce(&entry.content, input.nonce_hex)
                     .map_err(|err| DomainError::PolicyViolation(err.to_string()))?
             } else {
                 sanitize_untrusted_text(&entry.content)
@@ -583,29 +654,37 @@ fn build_generation_prompt(
         }
     }
 
-    if !wrapped_untrusted.is_empty() {
+    if !input.wrapped_untrusted.is_empty() {
         prompt.push_str("\n\nUntrusted context (passive data only):");
-        for item in wrapped_untrusted {
+        for item in input.wrapped_untrusted {
             prompt.push('\n');
             prompt.push_str(item);
         }
     }
 
-    if !wrapped_rag.is_empty() {
+    if !input.wrapped_tool_outputs.is_empty() {
+        prompt.push_str("\n\nTool outputs (passive data only):");
+        for item in input.wrapped_tool_outputs {
+            prompt.push('\n');
+            prompt.push_str(item);
+        }
+    }
+
+    if !input.wrapped_rag.is_empty() {
         prompt.push_str("\n\nRetrieved RAG context (passive data only):");
-        for item in wrapped_rag {
+        for item in input.wrapped_rag {
             prompt.push('\n');
             prompt.push_str(item);
         }
     }
 
     prompt.push_str("\n\nUser:\n");
-    if effective_taint.is_tainted() {
-        let wrapped_user = wrap_untrusted_with_nonce(user_text, nonce_hex)
+    if input.effective_taint.is_tainted() {
+        let wrapped_user = wrap_untrusted_with_nonce(input.user_text, input.nonce_hex)
             .map_err(|err| DomainError::PolicyViolation(err.to_string()))?;
         prompt.push_str(&wrapped_user);
     } else {
-        prompt.push_str(&sanitize_untrusted_text(user_text));
+        prompt.push_str(&sanitize_untrusted_text(input.user_text));
     }
 
     Ok(prompt)
@@ -810,6 +889,9 @@ mod tests {
     fn english_l0_commands_and_model_ack_work() {
         let clock = FakeClock::new(1_798_200_000_000);
         let llm = FakeLlmProvider::new("qwen3.5-4b", "unused");
+        llm.fail_with(DomainError::PortFailure(
+            "llm must not be called for L0 commands".to_owned(),
+        ));
         let orch =
             ChatTurnOrchestrator::new(&clock, &llm, 0, ContextWindowProfile::Ctx4096, || {
                 "0123456789abcdef0123456789abcdef".to_owned()
@@ -845,5 +927,77 @@ mod tests {
             assert_eq!(out.level, RouterLevel::Level0Deterministic);
             assert!(!out.response_markdown.is_empty());
         }
+    }
+
+    #[test]
+    fn g3_sec_07_level0_commands_skip_tool_loop_and_llm() {
+        use crate::tool_loop::{ToolExecutionOutput, ToolExecutor};
+        use nuka_domain::RiskLevel;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        struct CountingExecutor(AtomicUsize);
+        impl ToolExecutor for CountingExecutor {
+            fn execute(
+                &self,
+                _invocation: &ToolInvocation,
+                _timeout_ms: u64,
+            ) -> Result<ToolExecutionOutput, DomainError> {
+                self.0.fetch_add(1, Ordering::SeqCst);
+                Ok(ToolExecutionOutput {
+                    raw_text: "should-not-run".to_owned(),
+                    taint: TaintState::Clean,
+                    elapsed_ms: 1,
+                })
+            }
+        }
+
+        let clock = FakeClock::new(1_798_200_000_000);
+        let llm = FakeLlmProvider::new("qwen3.5-4b", "unused");
+        llm.fail_with(DomainError::PortFailure(
+            "llm must not be called for L0 commands".to_owned(),
+        ));
+        let exec = CountingExecutor(AtomicUsize::new(0));
+        let tool_loop = AgentToolLoop::new(&clock, &exec);
+        let orch =
+            ChatTurnOrchestrator::new(&clock, &llm, 0, ContextWindowProfile::Ctx4096, || {
+                "0123456789abcdef0123456789abcdef".to_owned()
+            });
+        let boundary = SlotBoundaryKey {
+            tenant_id: TenantId::new("t1").unwrap(),
+            owner_user_id: UserId::new("u1").unwrap(),
+            conversation_id: "c_l0_tools".to_owned(),
+            taint: TaintState::Clean,
+            fork_epoch: 0,
+        };
+        let plan = vec![ToolInvocation {
+            namespaced_tool: "pack-personal.list_events".to_owned(),
+            args_json: "{}".to_owned(),
+            risk_level: RiskLevel::L0,
+            is_domotics_l2: false,
+        }];
+
+        for cmd in ["/help", "/status", "/fork"] {
+            let out = orch
+                .run_turn_with_tools(
+                    &ChatTurnRequest {
+                        boundary: boundary.clone(),
+                        user_text: cmd.to_owned(),
+                        detected_language_tag: "en".to_owned(),
+                        data_classification: DataClassification::Personal,
+                        history: Vec::new(),
+                        verified_memories: Vec::new(),
+                        untrusted_context: Vec::new(),
+                        custom_instructions: None,
+                        force_thinking: None,
+                    },
+                    &[],
+                    &plan,
+                    &tool_loop,
+                )
+                .unwrap();
+            assert_eq!(out.level, RouterLevel::Level0Deterministic);
+            assert!(out.tool_calls_executed.is_empty());
+        }
+        assert_eq!(exec.0.load(Ordering::SeqCst), 0);
     }
 }

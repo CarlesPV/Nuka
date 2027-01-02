@@ -1,6 +1,6 @@
 # Module: `nuka-domain` (`core/nuka-domain`)
 
-- **Status:** `G4-PASS` (8 pure modules, `91.54%` line cov; `L3ActionStatus::Expired`, NFKC + Barrier 1 invisible-char hardening in `autonomy.rs`/`markdown_ast.rs`, hardened Barrier 1 `is_tag_whitespace` -> `ch.is_whitespace()` + fail-closed `<think>` >512B + `MAX_SANITIZE_PASSES`, Barrier 3 safe `dest_url` + dynamic backtick/fence escaping, JCS `±(2^53-1)` + unique-key rejection, TGSS `is_valid_spanish_ss`, fail-closed monotonic `RevocationCache`; 3 isolated F1A libFuzzer targets)
+- **Status:** `G4-PASS` (8 pure modules, `49` tests: `29` unit + `20` integration, `91.80%` line cov; `L3ActionStatus::Expired`, NFKC + Barrier 1 invisible-char hardening, hardened Barrier 1 `is_tag_whitespace` -> `ch.is_whitespace()` + fail-closed `<think>` >512B + `MAX_SANITIZE_PASSES`, Barrier 3 upfront `safe_url = render_safe_dest_url(&url)` check against `is_dangerous_uri` + dynamic backtick/fence escaping, JCS `±(2^53-1)` + unique-key rejection, TGSS `is_valid_spanish_ss`, fail-closed monotonic `RevocationCache`; 4/4 MVP libFuzzer targets)
 - **Owner Skill:** `nuka-rust-core`
 - **Phase:** `F0` Step 3 (expanded F1A-F4.0)
 - **Requirements:** `RF-01, RF-10, RF-17, RF-27, RLEG-01, RLEG-02, RHW-03`
@@ -29,11 +29,11 @@ Pure domain entities, authorization scopes, monotonic taint and classification l
 - `LanguageCode::is_pii_ner_verified` fails closed to `es` and `en` only
 - `validate_cloud_byo_allowed` and `validate_cloud_byo_policy` require `Clean` + verified language + `RiskLevel::L3`
 - Barrier 1 strips `<think>...</think>` fail-closed (incl. `is_tag_whitespace` using `ch.is_whitespace()` to close `U+000B` vertical tab and Unicode whitespace bypasses, >512B attributes, nested `<`, unclosed EOF), strips control/bidi characters, escapes nonce delimiter collisions, and caps pathological nesting at `MAX_SANITIZE_PASSES = 256`
-- Barrier 3 (`markdown_ast.rs`) escapes link `dest_url` delimiters, computes dynamic inline-code/fenced-block backtick runs, and sanitizes fenced language tags to preserve second-order idempotency
+- Barrier 3 (`markdown_ast.rs`) computes `safe_url = render_safe_dest_url(&url)` upfront on `Event::Start(Tag::Link)` and checks `is_dangerous_uri(&url) || is_dangerous_uri(&safe_url)` (preventing percent-encoding expansion pushing `mailto:body=` past `>= 256 B`), computes dynamic inline-code/fenced-block backtick runs, and sanitizes fenced language tags to preserve second-order idempotency
 - JCS (RFC 8785) strictly rejects floating-point numbers, integers outside RFC 7493 `-(2^53 - 1)..=(2^53 - 1)`, and duplicate JSON object keys
 - L3 actions enforce `30..=300s` lease bounds and never auto-retry on `UNKNOWN_EXTERNAL_OUTCOME`
 
 ## Tests & Gates
 - Unit/proptest: `core/nuka-domain/src/lib.rs`, `core/nuka-domain/tests/step3_domain_tdd.rs` (plus `step3_domain_tdd.proptest-regressions`)
-- Fuzzing (isolated `fuzz/` workspace, `libfuzzer-sys 0.4.13`, dev-only outside commercial SBOM; 30 seeds in `evals/fuzz_corpus/`): `fuzz/fuzz_targets/fuzz_jcs_canonicalizer.rs`, `fuzz/fuzz_targets/fuzz_barrier1_unicode.rs`, `fuzz/fuzz_targets/fuzz_markdown_ast.rs` (`265,559` post-hardening + `73,034` Gate 4 runs, `0` crashes)
-- Test count & measured coverage: `91.54%` line coverage (target `>= 85%`)
+- Fuzzing (isolated `fuzz/` workspace, `libfuzzer-sys 0.4.13`, dev-only outside commercial SBOM; 4/4 MVP targets PASS, `0` crashes): `fuzz_jcs_canonicalizer` (`289,783` runs), `fuzz_barrier1_unicode` (`20,739` runs), `fuzz_markdown_ast` (`29,581` runs), `fuzz_mcp_ics_parser` (`46,177` runs)
+- Test count & measured coverage: `49` tests (`29` unit + `20` integration), `91.80%` line coverage (target `>= 85%`)

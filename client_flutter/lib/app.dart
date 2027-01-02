@@ -333,38 +333,41 @@ class _SettingsTabView extends ConsumerWidget {
     final reducedMotion = effectiveReducedMotion(context, ref);
 
     return SafeArea(
-      child: ListView(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: SwitchListTile(
-              title: Text(l10n.settingsThemeDark),
-              subtitle: Text(l10n.settingsThemeLabel),
-              value: themeMode == ThemeMode.dark,
-              onChanged: (isDark) => ref
-                  .read(nukaThemeModeProvider.notifier)
-                  .setMode(isDark ? ThemeMode.dark : ThemeMode.light),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Card(
+              child: SwitchListTile(
+                title: Text(l10n.settingsThemeDark),
+                subtitle: Text(l10n.settingsThemeLabel),
+                value: themeMode == ThemeMode.dark,
+                onChanged: (isDark) => ref
+                    .read(nukaThemeModeProvider.notifier)
+                    .setMode(isDark ? ThemeMode.dark : ThemeMode.light),
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: SwitchListTile(
-              title: Text(l10n.settingsReducedMotion),
-              value: reducedMotion,
-              onChanged: (value) => ref
-                  .read(reducedMotionProvider.notifier)
-                  .setReducedMotion(value),
+            const SizedBox(height: 8),
+            Card(
+              child: SwitchListTile(
+                title: Text(l10n.settingsReducedMotion),
+                value: reducedMotion,
+                onChanged: (value) => ref
+                    .read(reducedMotionProvider.notifier)
+                    .setReducedMotion(value),
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          const ModularPacksCard(),
-          const SizedBox(height: 8),
-          const MemoryManagerCard(),
-          const SizedBox(height: 8),
-          const SystemAuditCard(),
-          const SizedBox(height: 8),
-          const DeviceManagementCard(),
-        ],
+            const SizedBox(height: 8),
+            const MemoryManagerCard(),
+            const SizedBox(height: 8),
+            const ModularPacksCard(),
+            const SizedBox(height: 8),
+            const SystemAuditCard(),
+            const SizedBox(height: 8),
+            const DeviceManagementCard(),
+          ],
+        ),
       ),
     );
   }

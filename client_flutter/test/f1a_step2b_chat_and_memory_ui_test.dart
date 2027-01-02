@@ -5,6 +5,7 @@ import 'package:nuka_client/app.dart';
 import 'package:nuka_client/core/api/api_v1_models.dart';
 import 'package:nuka_client/core/api/nuka_api_repository.dart';
 import 'package:nuka_client/core/mascot/nuka_mascot_state.dart';
+import 'package:nuka_client/features/memory_manager/memory_manager_card.dart';
 import 'package:nuka_client/features/nuka_mascot/mascot_controller.dart';
 import 'package:nuka_client/features/nuka_mascot/nuka_shiny_overlay.dart';
 
@@ -261,8 +262,13 @@ void main() {
           find.textContaining('Pendiente').evaluate().isNotEmpty;
       expect(hasQuarantineLabel, isTrue);
 
+      final memoryCard = find.byType(MemoryManagerCard);
+
       // Edit/confirm flow.
-      final editButtons = find.byIcon(Icons.edit_outlined);
+      final editButtons = find.descendant(
+        of: memoryCard,
+        matching: find.byIcon(Icons.edit_outlined),
+      );
       expect(editButtons, findsWidgets);
       await tester.tap(editButtons.first);
       await _pumpFrames(tester);
@@ -276,19 +282,26 @@ void main() {
       expect(find.text('Usa formato muy breve'), findsOneWidget);
 
       // Delete memory flow.
-      final deleteButtons = find.byIcon(Icons.delete_outline);
+      final deleteButtons = find.descendant(
+        of: memoryCard,
+        matching: find.byIcon(Icons.delete_outline),
+      );
       expect(deleteButtons, findsWidgets);
       await tester.tap(deleteButtons.first);
       await _pumpFrames(tester);
       expect(repo.deletedMemoryIds, isNotEmpty);
 
       // Context rules are listed and deletable/editable.
+      final memoryRule = find.descendant(
+        of: memoryCard,
+        matching: find.textContaining('rule_1'),
+      );
       await tester.scrollUntilVisible(
-        find.textContaining('rule_1'),
+        memoryRule,
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.textContaining('rule_1'), findsOneWidget);
+      expect(memoryRule, findsOneWidget);
     });
   });
 

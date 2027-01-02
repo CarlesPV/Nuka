@@ -458,4 +458,74 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get approvalsTechExpiresAt => 'Caduca';
+
+  @override
+  String get packsRefreshTooltip => 'Actualizar módulos y reglas';
+
+  @override
+  String get packsSkuLabel => 'Edición (SKU)';
+
+  @override
+  String get packsActiveTitle => 'Packs activos';
+
+  @override
+  String get packsNoActivePacks => 'No hay packs activos registrados.';
+
+  @override
+  String get packsB2bBoundaryNotice =>
+      'Límite B2B (sku-b2b-f40): el módulo pack-domotics está excluido y no está disponible en esta edición.';
+
+  @override
+  String get packsLanguagesTitle => 'Idiomas disponibles';
+
+  @override
+  String get packsNoLanguages => 'No hay idiomas configurados.';
+
+  @override
+  String get packsStatusNative => 'Nativo';
+
+  @override
+  String get packsStatusUnavailable => 'No disponible';
+
+  @override
+  String get packsStatusVerified => 'Verificado';
+
+  @override
+  String get packsStatusPending => 'Pendiente';
+
+  @override
+  String get packsRulesLimitWarning =>
+      'Límite alcanzado: tienes 64 reglas de contexto activas (máximo permitido). Elimina una regla antes de añadir otra.';
+
+  @override
+  String get packsAddRuleAction => 'Añadir regla';
+
+  @override
+  String get packsRuleDialogTitle => 'Nueva regla de contexto';
+
+  @override
+  String get packsRuleIdLabel => 'Identificador de regla (opcional)';
+
+  @override
+  String get packsRuleIdHint => 'Ej.: rule_night';
+
+  @override
+  String get packsAutonomyLevelLabel => 'Nivel máximo de autonomía';
+
+  @override
+  String get packsQuietHoursLabel => 'Horario de silencio (opcional)';
+
+  @override
+  String get packsQuietHoursHint => 'Ej.: 22:00-07:00 o JSON';
+
+  @override
+  String get packsQuietHoursPrefix => 'Silencio';
+
+  @override
+  String get packsErrorInvalidAutonomyLevel =>
+      'El nivel de autonomía debe ser L0, L1, L2 o L3.';
+
+  @override
+  String get packsErrorUnexpected =>
+      'No se pudieron actualizar los módulos y reglas. Inténtalo de nuevo.';
 }

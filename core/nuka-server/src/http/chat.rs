@@ -14,6 +14,7 @@ use nuka_adapters_sqlcipher::chat_store::{
     get_conversation, list_conversation_messages, list_conversations, list_memories, list_rules,
     record_ai_abuse_report, update_memory, upsert_rule,
 };
+use nuka_adapters_sqlcipher::mcp_store::list_pack_runtime_states;
 use nuka_domain::autonomy::UserRole;
 use nuka_domain::{DomainError, ScopedUserCtx, TenantId, UserId};
 use nuka_infra_common::crypto::paseto::PasetoClaims;
@@ -227,10 +228,20 @@ pub(crate) async fn handle_get_capabilities(
         return resp;
     }
 
+    let compiled = active_packs();
+    let runtime_states = match list_pack_runtime_states(&state.pool, &claims.tenant_id) {
+        Ok(s) => s,
+        Err(err) => return map_storage_error(err, &trace_id),
+    };
+    let effective_packs: Vec<&str> = compiled
+        .into_iter()
+        .filter(|pack_id| runtime_states.get(*pack_id) != Some(&false))
+        .collect();
+
     let body = json!({
         "v": 1,
         "sku": compiled_sku(),
-        "active_packs": active_packs(),
+        "active_packs": effective_packs,
         "supported_languages": [
             {
                 "code": "es",

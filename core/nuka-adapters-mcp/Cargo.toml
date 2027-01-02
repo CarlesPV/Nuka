@@ -11,3 +11,18 @@ publish = false
 nuka-domain.workspace = true
 nuka-ports.workspace = true
 nuka-infra-common = { workspace = true, features = ["crypto", "http-client"] }
+rmcp.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+libc.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["process", "io-util", "time", "rt"] }
+tracing.workspace = true
+
+[[bin]]
+name = "nuka-mcp-ics"
+path = "src/bin/nuka-mcp-ics.rs"

@@ -8,6 +8,7 @@ pub mod context_budget;
 pub mod l3_service;
 pub mod rag_service;
 pub mod router;
+pub mod tool_loop;
 
 use nuka_domain::{DomainError, LanguageCode, RiskLevel, TaintState, validate_cloud_byo_allowed};
 use nuka_ports::Clock;
